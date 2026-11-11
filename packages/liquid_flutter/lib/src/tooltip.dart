@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/notifications/notifications_controller.dart';
+import 'package:liquid_flutter/src/surface.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 
 /// Default cold hover delay when neither [LdTheme] nor the tooltip theme
 /// provides one.
@@ -27,6 +33,13 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// Warmth is shared by every [LdTooltip] through [LdTooltipWarmthRegistry],
 /// which [LdThemeProvider] mounts. Without a provider each [LdTooltip] falls
 /// back to its own private registry, so it only warms itself.
+///
+/// On macOS, Linux and Windows, when Flutter's desktop windowing API is
+/// enabled and the app is hosted in an [LdWindowRoot], the tooltip is rendered
+/// in a native tooltip window so it can extend past the parent window bounds
+/// and cannot take keyboard focus. Everywhere else — mobile, web, stable
+/// Flutter without the feature flag, or when [windowMode] is
+/// [LdWindowMode.disabled] — the existing Material [Tooltip] is used.
 ///
 /// <!-- demo:LdTooltipPlayground -->
 ///
@@ -81,6 +94,8 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// - `TooltipState.ensureTooltipVisible()` is not reachable through
 ///   [LdTooltip]; show tooltips by hovering instead.
 /// - Keyboard focus never shows tooltips; this is unchanged Material behaviour.
+/// - The native tooltip window covers hover; the Material fallback still owns
+///   long-press and mobile trigger behaviour.
 ///
 /// <!-- demo:LdTooltipWaitDuration -->
 class LdTooltip extends StatefulWidget {
@@ -105,10 +120,11 @@ class LdTooltip extends StatefulWidget {
     this.enableTapToDismiss = true,
     this.constraints,
     this.onTriggered,
+    this.windowMode = LdWindowMode.auto,
   }) : assert(
-          (message == null) != (richMessage == null),
-          'Either `message` or `richMessage` must be specified',
-        );
+         (message == null) != (richMessage == null),
+         'Either `message` or `richMessage` must be specified',
+       );
 
   /// The text to display in the tooltip.
   final String? message;
@@ -169,6 +185,12 @@ class LdTooltip extends StatefulWidget {
   /// Called when the tooltip is triggered (hover or long press).
   final TooltipTriggeredCallback? onTriggered;
 
+  /// Whether the tooltip may use a native desktop tooltip window.
+  ///
+  /// [LdWindowMode.disabled] forces the Material [Tooltip] fallback even when
+  /// native windowing is available.
+  final LdWindowMode windowMode;
+
   @override
   State<LdTooltip> createState() => _LdTooltipState();
 }
@@ -195,6 +217,15 @@ class _LdTooltipState extends State<LdTooltip> {
   Duration _dismissDelayAtEnter = _defaultExitDuration;
   Duration _warmWindowAtEnter = _defaultWarmWindow;
 
+  /// Adapter resolved during the latest build, used by native window callbacks.
+  LdWindowingAdapter? _nativeAdapter;
+
+  /// Native tooltip window bookkeeping.
+  final GlobalKey _anchorKey = GlobalKey(debugLabel: 'LdTooltip anchor');
+  LdWindowHandle? _handle;
+  LdWindowAnchorTracker? _tracker;
+  Timer? _showTimer;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -213,7 +244,21 @@ class _LdTooltipState extends State<LdTooltip> {
   }
 
   @override
+  void didUpdateWidget(covariant LdTooltip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message != widget.message ||
+        oldWidget.richMessage != widget.richMessage ||
+        oldWidget.windowMode != widget.windowMode) {
+      _closeNativeHandle();
+    }
+  }
+
+  @override
   void dispose() {
+    _showTimer?.cancel();
+    _tracker?.dispose();
+    _handle?.close();
+    _handle = null;
     _ownRegistry?.dispose();
     super.dispose();
   }
@@ -276,6 +321,182 @@ class _LdTooltipState extends State<LdTooltip> {
     );
   }
 
+  void _scheduleNativeShow(Duration delay) {
+    _showTimer?.cancel();
+    _showTimer = Timer(delay, () {
+      if (!mounted || _enteredAt == null) {
+        return;
+      }
+      _showNative();
+    });
+  }
+
+  void _showNative() {
+    final adapter = _nativeAdapter;
+    if (adapter == null || _handle != null) {
+      return;
+    }
+    final anchor = _anchorRect();
+    if (anchor == null) {
+      return;
+    }
+
+    final notifications = LdNotificationsController.maybeOf(context);
+    final surfaceInfo = LdSurfaceInfo.maybeOf(context);
+    final theme = _theme ?? LdTheme.of(context);
+    final preferBelow = widget.preferBelow ?? true;
+    final offset = widget.verticalOffset ?? 4;
+
+    final handle = adapter.showTooltip(
+      context: context,
+      anchorRect: anchor,
+      position: LdWindowPosition(
+        above: !preferBelow,
+        align: LdWindowAlign.center,
+        offset: Offset(0, preferBelow ? offset : -offset),
+      ),
+      constraints:
+          widget.constraints ??
+          const BoxConstraints(maxWidth: 360, maxHeight: 300),
+      providers: <SingleChildWidget>[
+        ListenableProvider<LdTheme>.value(value: theme),
+        if (notifications != null)
+          ListenableProvider<LdNotificationsController>.value(
+            value: notifications,
+          ),
+        if (surfaceInfo != null)
+          Provider<LdSurfaceInfo>.value(value: surfaceInfo),
+      ],
+      builder: _buildNativeWindowContent,
+    );
+    if (handle == null) {
+      return;
+    }
+
+    _handle = handle;
+    widget.onTriggered?.call();
+    _tracker = LdWindowAnchorTracker(
+      target: _anchorKey,
+      onChanged: handle.updateAnchor,
+    );
+    unawaited(
+      handle.closed.then((_) {
+        if (mounted && identical(_handle, handle)) {
+          _closeNativeHandle(closeHandle: false);
+        }
+      }),
+    );
+  }
+
+  void _closeNativeHandle({bool closeHandle = true}) {
+    _showTimer?.cancel();
+    _showTimer = null;
+    _tracker?.dispose();
+    _tracker = null;
+    final handle = _handle;
+    _handle = null;
+    if (handle != null && closeHandle) {
+      handle.close();
+    }
+  }
+
+  Rect? _anchorRect() {
+    final renderObject = _anchorKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) {
+      return null;
+    }
+    return MatrixUtils.transformRect(
+      renderObject.getTransformTo(null),
+      Offset.zero & renderObject.size,
+    );
+  }
+
+  Widget _buildNativeWindowContent(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final style =
+        widget.textStyle ??
+        ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+    final Widget content;
+    if (widget.richMessage != null) {
+      content = Text.rich(
+        widget.richMessage!,
+        style: style,
+        textAlign: widget.textAlign,
+        maxLines: 8,
+        overflow: TextOverflow.ellipsis,
+      );
+    } else {
+      content = Text(
+        widget.message ?? '',
+        style: style,
+        textAlign: widget.textAlign,
+        maxLines: 8,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    return Container(
+      padding:
+          widget.padding ??
+          const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration:
+          widget.decoration ??
+          BoxDecoration(
+            color: theme.surface,
+            borderRadius: theme.radius(LdSize.s),
+            border: Border.all(
+              color: theme.floatingBorder,
+              width: theme.borderWidth,
+              strokeAlign: BorderSide.strokeAlignOutside,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(32),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+      child: content,
+    );
+  }
+
+  Widget _buildNativeAnchor(
+    BuildContext context, {
+    required Duration delay,
+    required Duration dismissDelay,
+    required Duration warmWindow,
+    required String message,
+  }) {
+    final child = widget.child ?? const SizedBox.shrink();
+    return MouseRegion(
+      onEnter: (event) {
+        _handleMouseEnter(
+          event,
+          delay: delay,
+          dismissDelay: dismissDelay,
+          warmWindow: warmWindow,
+        );
+        if (event.kind == PointerDeviceKind.mouse) {
+          _scheduleNativeShow(delay);
+        }
+      },
+      onExit: (event) {
+        _showTimer?.cancel();
+        _showTimer = null;
+        _closeNativeHandle();
+        _handleMouseExit(event);
+      },
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _closeNativeHandle(),
+        child: Semantics(
+          tooltip: widget.excludeFromSemantics == true ? null : message,
+          child: KeyedSubtree(key: _anchorKey, child: child),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final child = widget.child;
@@ -305,13 +526,31 @@ class _LdTooltipState extends State<LdTooltip> {
         final coldDelay = _coldDelay(context);
         final warmDelay = theme?.tooltipWarmDelay ?? _defaultWarmDelay;
         final warmWindow = theme?.tooltipWarmWindow ?? _defaultWarmWindow;
-        final exitDuration = widget.exitDuration ?? TooltipTheme.of(context).exitDuration ?? _defaultExitDuration;
+        final exitDuration =
+            widget.exitDuration ??
+            TooltipTheme.of(context).exitDuration ??
+            _defaultExitDuration;
 
         // Warmth is captured together with the delay handed to [Tooltip], so
         // the pointer tracking always measures against the delay that is
         // actually in effect.
         final isWarm = registry.isWarm();
         final delay = isWarm ? warmDelay : coldDelay;
+
+        final adapter = widget.windowMode == LdWindowMode.disabled
+            ? null
+            : LdWindowingScope.maybeAdapter(context);
+        _nativeAdapter = adapter;
+        if (adapter != null) {
+          return _buildNativeAnchor(
+            context,
+            delay: delay,
+            dismissDelay: exitDuration,
+            warmWindow: warmWindow,
+            message: message,
+          );
+        }
+
         return Tooltip(
           message: widget.message,
           richMessage: widget.richMessage,
