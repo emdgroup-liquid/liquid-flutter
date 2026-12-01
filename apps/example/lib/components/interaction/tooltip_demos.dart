@@ -28,10 +28,7 @@ class LdTooltipPlaygroundDemo extends StatelessWidget {
               for (final action in _actions)
                 LdTooltip(
                   message: action,
-                  child: LdButton.outline(
-                    onPressed: () {},
-                    child: Text(action),
-                  ),
+                  child: LdButton.outline(onPressed: () {}, child: Text(action)),
                 ),
             ],
           ),
@@ -62,18 +59,12 @@ class LdTooltipWaitDurationDemo extends StatelessWidget {
               LdTooltip(
                 message: 'Shows after 1 second',
                 waitDuration: const Duration(seconds: 1),
-                child: LdButton.outline(
-                  onPressed: _noop,
-                  child: const Text('1 s delay'),
-                ),
+                child: LdButton.outline(onPressed: _noop, child: const Text('1 s delay')),
               ),
               LdTooltip(
                 message: 'Shows after 2 seconds',
                 waitDuration: const Duration(seconds: 2),
-                child: LdButton.outline(
-                  onPressed: _noop,
-                  child: const Text('2 s delay'),
-                ),
+                child: LdButton.outline(onPressed: _noop, child: const Text('2 s delay')),
               ),
             ],
           ),

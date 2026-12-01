@@ -395,20 +395,13 @@ class _TooltipTimingControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
 
-    Widget selector({
-      required String label,
-      required Duration value,
-      required ValueChanged<Duration> onChanged,
-    }) {
+    Widget selector({required String label, required Duration value, required ValueChanged<Duration> onChanged}) {
       return LdSelect<Duration>(
         label: label,
         value: value,
         items: [
           for (final duration in _durations)
-            LdSelectItem<Duration>(
-              value: duration,
-              child: Text("${duration.inMilliseconds} ms"),
-            ),
+            LdSelectItem<Duration>(value: duration, child: Text("${duration.inMilliseconds} ms")),
         ],
         onChanged: onChanged,
       );
@@ -439,10 +432,7 @@ class _TooltipTimingControls extends StatelessWidget {
             for (final label in _labels)
               LdTooltip(
                 message: label,
-                child: LdButton.outline(
-                  onPressed: () {},
-                  child: Text(label),
-                ),
+                child: LdButton.outline(onPressed: () {}, child: Text(label)),
               ),
           ],
         ),
