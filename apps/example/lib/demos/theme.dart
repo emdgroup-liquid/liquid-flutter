@@ -264,6 +264,19 @@ class _ThemeDemoState extends State<ThemeDemo> {
           ),
           LdBundle(
             children: [
+              LdText.h("Tooltip timings"),
+              LdText.p(
+                "`LdTooltip` makes the first tooltip wait for `tooltipInitialDelay`. "
+                "Once a tooltip has been shown, neighbouring tooltips appear after "
+                "`tooltipWarmDelay` until `tooltipWarmWindow` has passed since the last "
+                "tooltip was dismissed.",
+              ),
+              const _TooltipTimingControls(),
+              ComponentsAccordion(components: {"LdTooltip"}),
+            ],
+          ),
+          LdBundle(
+            children: [
               LdText.h("Building interactive components"),
               LdText.p(
                 "To build custom interactive components, you can use the `LdTouchableSurface`. This handles the different states of the component and will automatically change the color based on the theme.",
@@ -317,7 +330,7 @@ class _ThemeDemoState extends State<ThemeDemo> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Tooltip(
+                      LdTooltip(
                         message: "${shade.toString()} \n",
                         child: LdTouchableSurface(
                           active: _selectedShade == shade,
@@ -354,6 +367,84 @@ class _ThemeDemoState extends State<ThemeDemo> {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Selectors for the three tooltip timing knobs on [LdTheme].
+///
+/// Changing a value updates the shared theme at runtime, so the next hover
+/// uses the new timing without a restart.
+class _TooltipTimingControls extends StatelessWidget {
+  const _TooltipTimingControls();
+
+  static const List<Duration> _durations = [
+    Duration.zero,
+    Duration(milliseconds: 100),
+    Duration(milliseconds: 250),
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
+  static const List<String> _labels = ["Hover me", "And me", "Me too"];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+
+    Widget selector({
+      required String label,
+      required Duration value,
+      required ValueChanged<Duration> onChanged,
+    }) {
+      return LdSelect<Duration>(
+        label: label,
+        value: value,
+        items: [
+          for (final duration in _durations)
+            LdSelectItem<Duration>(
+              value: duration,
+              child: Text("${duration.inMilliseconds} ms"),
+            ),
+        ],
+        onChanged: onChanged,
+      );
+    }
+
+    return LdAutoSpace(
+      children: [
+        selector(
+          label: "Initial delay (cold)",
+          value: theme.tooltipInitialDelay,
+          onChanged: (value) => theme.tooltipInitialDelay = value,
+        ),
+        selector(
+          label: "Warm delay",
+          value: theme.tooltipWarmDelay,
+          onChanged: (value) => theme.tooltipWarmDelay = value,
+        ),
+        selector(
+          label: "Warm window",
+          value: theme.tooltipWarmWindow,
+          onChanged: (value) => theme.tooltipWarmWindow = value,
+        ),
+        const LdDivider(),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final label in _labels)
+              LdTooltip(
+                message: label,
+                child: LdButton.outline(
+                  onPressed: () {},
+                  child: Text(label),
+                ),
+              ),
+          ],
         ),
       ],
     );

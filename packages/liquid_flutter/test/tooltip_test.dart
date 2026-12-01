@@ -517,4 +517,94 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('LdTooltip inside LdReveal', () {
+    testWidgets('a collapsing control cannot warm the registry', (
+      tester,
+    ) async {
+      // [withLiquidTheme] disables animations globally; enable them so the
+      // collapse takes several frames and actually exposes the bug window.
+      ldDisableAnimations = false;
+      addTearDown(() => ldDisableAnimations = true);
+
+      final harness = _Harness(
+        theme: LdTheme()..tooltipInitialDelay = const Duration(milliseconds: 10),
+      );
+      final revealed = ValueNotifier<bool>(true);
+      addTearDown(revealed.dispose);
+
+      const target = ValueKey('reveal-target');
+
+      await tester.pumpWidget(
+        LdThemeProvider(
+          theme: harness.theme,
+          child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+            value: harness.registry,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: revealed,
+                    builder: (context, value, _) => LdReveal.quick(
+                      revealed: value,
+                      // The guard LdSpeedReader puts around its collapsing
+                      // transport buttons.
+                      child: IgnorePointer(
+                        ignoring: !value,
+                        child: const LdTooltip(
+                          message: 'Collapsing',
+                          child: SizedBox(
+                            key: target,
+                            width: 100,
+                            height: 40,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // Let the initial reveal animation settle at full size.
+      await tester.pump(const Duration(seconds: 1));
+
+      final gesture = await _mouse(tester);
+
+      // Collapse and hover while the control still occupies (most of) its
+      // space. Without the [IgnorePointer] guard [LdSpeedReader] puts around
+      // its transport buttons this hover shows the tooltip and, on leave,
+      // warms the registry.
+      revealed.value = false;
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveTo(tester.getCenter(find.byKey(target)));
+      // Advances the registry clock with the fake timers, so the hover counts
+      // as "shown" if the enter was accepted.
+      await harness.advance(tester, const Duration(milliseconds: 20));
+
+      expect(
+        find.text('Collapsing'),
+        findsNothing,
+        reason: 'a control that is collapsing must not show its tooltip',
+      );
+
+      // Leaving is what marks the registry warm, had the enter above been
+      // accepted.
+      await _hoverEmptySpace(tester, gesture);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(
+        harness.registry.isWarm(),
+        isFalse,
+        reason: 'a hidden control must not warm the shared registry',
+      );
+
+      // Finishing the collapse after the hover must not warm it retroactively
+      // either.
+      await tester.pump(const Duration(seconds: 1));
+      expect(harness.registry.isWarm(), isFalse);
+      expect(find.text('Collapsing'), findsNothing);
+    });
+  });
 }

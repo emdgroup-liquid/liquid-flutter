@@ -28,6 +28,8 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// which [LdThemeProvider] mounts. Without a provider each [LdTooltip] falls
 /// back to its own private registry, so it only warms itself.
 ///
+/// <!-- demo:LdTooltipPlayground -->
+///
 /// Timings are read when they are needed rather than cached at mount time:
 /// changing [LdTheme.tooltipInitialDelay], [LdTheme.tooltipWarmDelay] or
 /// [LdTheme.tooltipWarmWindow] applies to the next hover.
@@ -74,6 +76,8 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// - `TooltipState.ensureTooltipVisible()` is not reachable through
 ///   [LdTooltip]; show tooltips by hovering instead.
 /// - Keyboard focus never shows tooltips; this is unchanged Material behaviour.
+///
+/// <!-- demo:LdTooltipWaitDuration -->
 class LdTooltip extends StatefulWidget {
   /// Creates a tooltip with warm-up hover delays.
   const LdTooltip({

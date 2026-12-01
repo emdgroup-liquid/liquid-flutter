@@ -92,6 +92,7 @@ const components = [
   _Component("Action Runner", "/components/action-runner", LucideIcons.tableOfContents, ComponentCategory.interaction),
   _Component("Breadcrumb", "/components/breadcrumb", LucideIcons.arrowRight, ComponentCategory.interaction),
   _Component("Button", "/components/button", LucideIcons.pointer, ComponentCategory.interaction),
+  _Component("Tooltip", "/components/tooltip", LucideIcons.messageSquare, ComponentCategory.interaction),
   _Component("Context Menu", "/components/context-menu", LucideIcons.squareMousePointer, ComponentCategory.interaction),
   _Component("Conversation", "/components/conversation", LucideIcons.messagesSquare, ComponentCategory.interaction),
   _Component("Outgoing pipeline", "/components/outgoing-pipeline", LucideIcons.send, ComponentCategory.interaction),
