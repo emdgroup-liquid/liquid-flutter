@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -290,6 +290,30 @@ LdListController<TestItem, int> createTestListController({
   );
 }
 
+/// How many mount delays [pumpPastSubmitMountDelay] steps through.
+///
+/// Nested submit scopes (e.g. a child monkey route) start their mount timer
+/// after the parent already settled, so a single pump is not enough. Each
+/// iteration advances fake time by [Durations.medium1]; eight covers realistic
+/// nesting depths without hard-coding a total duration.
+const _maxNestedSubmitMountDelays = 8;
+
+/// Pumps past the delay [LdSubmit] waits before mounting its child, then
+/// settles.
+///
+/// [LdMonkeyRouteDefinitionsResolver] resolves through an [LdSubmit], so the
+/// shell below it stays unmounted until that delay has elapsed. Nothing
+/// schedules a frame in the meantime, which means [WidgetTester.pumpAndSettle]
+/// on its own returns before the clock gets there.
+Future<void> pumpPastSubmitMountDelay(WidgetTester tester) async {
+  // LdSubmit mounts after Durations.medium1. pumpAndSettle only advances fake
+  // time while frames are scheduled, so step time explicitly.
+  for (var i = 0; i < _maxNestedSubmitMountDelays; i++) {
+    await tester.pump(Durations.medium1);
+  }
+  await tester.pumpAndSettle();
+}
+
 /// Creates a test item
 TestItem createTestItem(int id, {String? name, int? value, bool? active, String? category}) {
   return TestItem(
@@ -349,7 +373,7 @@ Widget wrapMonkeyFilterTestContext<T extends Identifiable<IdType>, IdType>({
 
   return LdThemeProvider(
     child: MaterialApp.router(
-      localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+      localizationsDelegates: liquidLocalizationsDelegates,
       locale: const Locale('en'),
       routerConfig: router,
     ),
@@ -488,7 +512,7 @@ Widget wrapMonkeyMasterPage<T extends Identifiable<IdType>, IdType>({
   shellState ??= TestSortAndFilterState<T, IdType>();
   return LdThemeProvider(
     child: MaterialApp(
-      localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+      localizationsDelegates: liquidLocalizationsDelegates,
       home: ChangeNotifierProvider<LdMonkeyActionScope<T, IdType>>(
         create: (_) => LdMonkeyActionScope<T, IdType>(),
         child: Provider<LdMonkeySearchFocusNode>(
@@ -537,21 +561,24 @@ Widget wrapMonkeyDetailPage<T extends Identifiable<IdType>, IdType>({
 }) {
   return LdThemeProvider(
     child: MaterialApp(
-      localizationsDelegates: LiquidLocalizations.localizationsDelegates,
-      home: ListenableProvider<LdListController<T, IdType>>.value(
-        value: repository,
-        child: Provider<LdMonkeySelection<T, IdType>>.value(
-          value: selection,
-          child: Provider<LdMonkeyEffectiveLayoutMode>.value(
-            value: layoutMode,
-            child: Provider<LdMonkeySortAndFilterState<T, IdType>>.value(
-              value: LdMonkeySortAndFilterState<T, IdType>(
-                filters: filters,
-                sortOptions: [],
-              ),
-              child: Provider<LdMonkeyActions<T, IdType>>.value(
-                value: actions,
-                child: child,
+      localizationsDelegates: liquidLocalizationsDelegates,
+      home: ChangeNotifierProvider<LdMonkeyActionScope<T, IdType>>(
+        create: (_) => LdMonkeyActionScope<T, IdType>(),
+        child: ListenableProvider<LdListController<T, IdType>>.value(
+          value: repository,
+          child: Provider<LdMonkeySelection<T, IdType>>.value(
+            value: selection,
+            child: Provider<LdMonkeyEffectiveLayoutMode>.value(
+              value: layoutMode,
+              child: Provider<LdMonkeySortAndFilterState<T, IdType>>.value(
+                value: LdMonkeySortAndFilterState<T, IdType>(
+                  filters: filters,
+                  sortOptions: [],
+                ),
+                child: Provider<LdMonkeyActions<T, IdType>>.value(
+                  value: actions,
+                  child: child,
+                ),
               ),
             ),
           ),

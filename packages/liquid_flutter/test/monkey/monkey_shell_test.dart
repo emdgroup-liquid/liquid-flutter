@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -45,7 +45,7 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
@@ -92,14 +92,14 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         // The filter state should reflect the query parameter
         final ctx = tester.element(find.byType(LdMonkeyShell<TestItem, int>).last);
@@ -139,14 +139,14 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         final ctx = tester.element(find.byType(LdMonkeyShell<TestItem, int>).last);
         final sortAndFilterState = ctx.read<LdMonkeySortAndFilterState<TestItem, int>>();
@@ -189,14 +189,14 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         final ctx = tester.element(find.byType(LdMonkeyShell<TestItem, int>).last);
         final active = ctx
@@ -253,14 +253,14 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         final ctx = tester.element(find.byType(LdMonkeyShell<TestItem, int>).last);
         final sortAndFilterState = ctx.read<LdMonkeySortAndFilterState<TestItem, int>>();
@@ -303,7 +303,7 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
@@ -360,7 +360,7 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
@@ -103,7 +103,7 @@ void main() {
 
         Widget buildTree() => LdThemeProvider(
               child: MaterialApp(
-                localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+                localizationsDelegates: liquidLocalizationsDelegates,
                 home: ListenableProvider<LdListController<TestItem, int>>.value(
                   value: repository,
                   child: Provider<LdMonkeySelection<TestItem, int>>.value(
@@ -148,13 +148,14 @@ void main() {
         await tester.pumpWidget(
           LdThemeProvider(
             child: MaterialApp(
-              localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+              localizationsDelegates: liquidLocalizationsDelegates,
               home: ListenableProvider<LdListController<TestItem, int>>.value(
                 value: repository,
                 child: Provider<LdMonkeySelection<TestItem, int>>.value(
                   value: selection,
                   child: LdMonkeyViewingBuilder<TestItem, int>(
                     builder: (context, items) => Column(
+                      key: const ValueKey('viewing-items'),
                       children: items
                           .map((item) => Text(item.value?.name ?? ''))
                           .toList(),
@@ -167,7 +168,7 @@ void main() {
         );
 
         await _pumpStream(tester);
-        expect(find.byType(SizedBox), findsWidgets);
+        expect(find.byKey(const ValueKey('viewing-items')), findsOneWidget);
         expect(find.textContaining('Item'), findsNothing);
       });
     });
@@ -361,9 +362,7 @@ void main() {
           ),
         );
 
-        await tester.pump();
-        await tester.pump();
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         expect(find.byKey(const Key('retry-button')), findsOneWidget);
         expect(find.byType(LdExceptionView), findsOneWidget);

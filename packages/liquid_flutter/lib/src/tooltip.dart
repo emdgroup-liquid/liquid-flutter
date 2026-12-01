@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/src/notifications/notifications_controller.dart';
 import 'package:liquid_flutter/src/surface.dart';
 import 'package:liquid_flutter/src/text.dart';
