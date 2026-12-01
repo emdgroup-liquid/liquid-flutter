@@ -63,6 +63,7 @@ ThemeData getMaterialTheme(LdTheme theme) {
       color: theme.text,
     ),
     padding: theme.balPad(LdSize.s),
+    waitDuration: theme.tooltipInitialDelay,
   );
 
   if (palette.isDark) {
