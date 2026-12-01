@@ -80,6 +80,7 @@ import 'components/layout/divider.dart';
 import 'components/generated/hint_doc_page.doc.g.dart';
 import 'components/generated/button_doc_page.doc.g.dart';
 import 'components/generated/markdown_doc_page.doc.g.dart';
+import 'components/generated/tooltip_doc_page.doc.g.dart';
 import 'window/app_scaffold.dart';
 
 final projectRouteConfig = LdMonkeyRouteConfig.identifiableInt<Project>(itemName: "project");
@@ -357,6 +358,10 @@ class AppRouter {
           GoRoute(
             path: "/components/hint",
             pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LdHintDocPage()),
+          ),
+          GoRoute(
+            path: "/components/tooltip",
+            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
           ),
           GoRoute(
             path: "/components/avatar",

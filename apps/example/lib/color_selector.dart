@@ -24,7 +24,7 @@ class ColorSelctor extends StatelessWidget {
               decoration: BoxDecoration(
                 boxShadow: [if (e.value == active) ldShadowSticky],
               ),
-              child: Tooltip(
+              child: LdTooltip(
                 message: e.key,
                 child: LdButton(
                   color: e.value,

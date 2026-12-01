@@ -60,6 +60,7 @@ class LdThemeProvider extends StatefulWidget {
 
 class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingObserver {
   final LdLocationLockRegistry _locationLockRegistry = LdLocationLockRegistry();
+  final LdTooltipWarmthRegistry _tooltipWarmthRegistry = LdTooltipWarmthRegistry();
 
   LdPalette? _palette;
 
@@ -244,6 +245,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _windowMaximizedSubscription?.cancel();
     _locationLockRegistry.dispose();
+    _tooltipWarmthRegistry.dispose();
     _createdTheme?.dispose();
     super.dispose();
   }
@@ -273,29 +275,32 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     final windowDecoration = _windowDecoration;
     return ChangeNotifierProvider<LdLocationLockRegistry>.value(
       value: _locationLockRegistry,
-      child: Container(
-        decoration: windowDecoration,
-        clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
-        child: Provider.value(
-          value: LdSurfaceInfo(isSurface: false),
+      child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+        value: _tooltipWarmthRegistry,
+        child: Container(
+          decoration: windowDecoration,
+          clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
           child: Provider.value(
-            value: LdAdaptiveRadius.fromTheme(_theme, context),
-            child: ChangeNotifierProvider.value(
-              value: _theme,
-              builder: (context, child) {
-                return Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: DefaultTextStyle.merge(
-                    style: ldBuildTextStyle(
-                      _theme,
-                      LdTextType.paragraph,
-                      LdSize.m,
+            value: LdSurfaceInfo(isSurface: false),
+            child: Provider.value(
+              value: LdAdaptiveRadius.fromTheme(_theme, context),
+              child: ChangeNotifierProvider.value(
+                value: _theme,
+                builder: (context, child) {
+                  return Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: DefaultTextStyle.merge(
+                      style: ldBuildTextStyle(
+                        _theme,
+                        LdTextType.paragraph,
+                        LdSize.m,
+                      ),
+                      child: child!,
                     ),
-                    child: child!,
-                  ),
-                );
-              },
-              child: widget.child,
+                  );
+                },
+                child: widget.child,
+              ),
             ),
           ),
         ),
