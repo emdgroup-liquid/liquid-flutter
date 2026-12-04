@@ -1,6 +1,11 @@
 part of 'command_palette.dart';
 
-/// The result of activating a command.
+/// The result of activating a command, returned by [LdCommandPalette.show].
+///
+/// This is the immutable *output* of an activation: the command, its tier path,
+/// the scopes that were active and an optional value. It is deliberately
+/// separate from [LdCommandInvocation], which is the mutable *input* context
+/// passed to a command's `invoke` callback while it runs.
 class LdCommandSelection {
   const LdCommandSelection({
     required this.command,
@@ -109,7 +114,8 @@ class _LdScopeComposition {
   final List<LdCommandGroup> groups;
 }
 
-/// Activation data captured when the palette triggers a submit command.
+/// The activation that should produce a palette disposition when its submit
+/// command reaches a result.
 class _LdSubmitActivation {
   const _LdSubmitActivation({
     required this.command,
@@ -122,14 +128,14 @@ class _LdSubmitActivation {
   final List<LdCommandScope> scopes;
 }
 
-/// A submit controller observed by the palette, keyed by command id.
+/// A submit controller owned or observed by the palette, keyed by command id.
 class _LdSubmitEntry {
   _LdSubmitEntry({
     required this.commandId,
     required this.controller,
     required this.owned,
     required this.listener,
-  }) : lastStateType = controller.state.type;
+  });
 
   final String commandId;
   final LdSubmitController<dynamic, dynamic> controller;
@@ -139,11 +145,8 @@ class _LdSubmitEntry {
 
   final VoidCallback listener;
 
-  LdSubmitStateType lastStateType;
+  /// Set while a palette-triggered attempt is in flight or awaiting retry.
   _LdSubmitActivation? activation;
-
-  /// Number of loading→result edges observed for this command.
-  int resultEpoch = 0;
 }
 
 /// Owns command scope registration and composition.
@@ -198,7 +201,6 @@ class LdCommandPaletteController extends ChangeNotifier {
           return existing;
         }
         // The command now points at a different externally owned controller.
-        // Drop our listener, but never dispose a supplied controller.
         _detachSubmitEntry(existing, disposeOwned: true);
       } else if (existing.owned) {
         // A config-owned controller is created once per command id.
@@ -234,7 +236,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _LdSubmitEntry entry, {
     required bool disposeOwned,
   }) {
-    if (_submitEntries[entry.commandId]?.listener == entry.listener) {
+    if (_submitEntries[entry.commandId] == entry) {
       _submitEntries.remove(entry.commandId);
     }
     entry.controller.removeListener(entry.listener);
@@ -243,50 +245,31 @@ class LdCommandPaletteController extends ChangeNotifier {
     }
   }
 
+  /// Applies the palette disposition when a palette-triggered submit reaches a
+  /// result. Retries reuse the same pending activation, so a recovered command
+  /// still dismisses (or stays open) exactly once.
   void _handleSubmitChanged(String commandId) {
     final entry = _submitEntries[commandId];
     if (entry == null || _disposed) return;
 
-    final previous = entry.lastStateType;
-    final current = entry.controller.state.type;
-    entry.lastStateType = current;
-
-    if (previous == LdSubmitStateType.loading && current == LdSubmitStateType.result) {
-      entry.resultEpoch++;
-      _applySubmitDisposition(entry);
-    } else if (current == LdSubmitStateType.idle) {
-      // Cancel/reset invalidates the activation that was in flight.
+    final state = entry.controller.state;
+    if (state.type == LdSubmitStateType.idle) {
       entry.activation = null;
+    } else if (state.type == LdSubmitStateType.result) {
+      final activation = entry.activation;
+      entry.activation = null;
+      if (activation != null && activation.command.resultDisposition == LdCommandDisposition.dismiss) {
+        _selection = LdCommandSelection(
+          command: activation.command,
+          path: activation.path,
+          scopes: activation.scopes,
+          value: state.result,
+        );
+        _isOpen = false;
+      }
     }
 
     _notifySafely();
-  }
-
-  void _applySubmitDisposition(_LdSubmitEntry entry) {
-    final activation = entry.activation;
-    entry.activation = null;
-    if (activation == null) return;
-
-    if (activation.command.resultDisposition != LdCommandDisposition.dismiss) {
-      return;
-    }
-
-    _selection = LdCommandSelection(
-      command: activation.command,
-      path: activation.path,
-      scopes: activation.scopes,
-      value: entry.controller.state.result,
-    );
-    _isOpen = false;
-  }
-
-  /// Number of loading→result edges observed for the command [commandId].
-  ///
-  /// The value increments exactly once per completed submit attempt, so a
-  /// renderer can distinguish a fresh result from later notifications that
-  /// leave the controller in the result state.
-  int submitResultEpoch(String commandId) {
-    return _submitEntries[commandId]?.resultEpoch ?? 0;
   }
 
   /// Registers [scope] at [depth] and returns a token for updates/removal.
@@ -651,17 +634,15 @@ class LdCommandPaletteController extends ChangeNotifier {
       scopes: scopes,
     );
 
-    entry.activation = _LdSubmitActivation(
-      command: command,
-      path: path,
-      scopes: scopes,
-    );
+    entry.activation = _LdSubmitActivation(command: command, path: path, scopes: scopes);
 
     // Only palette-owned controllers expose a palette-managed argument.
     if (entry.owned) {
       submit.arg?.value = invocation;
     }
 
+    // Let the row pick up a lazily created controller and render loading.
+    _notifySafely();
     await submit.trigger();
   }
 

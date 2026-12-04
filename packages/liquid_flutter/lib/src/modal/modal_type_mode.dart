@@ -18,7 +18,7 @@ enum LdModalTypeMode {
   /// the transition a quick fade, so a blurred scrim inside the page reads as
   /// the backdrop.
   ///
-  /// Below the palette breakpoint (760 px, or [LdModalRoute.sheetBreakpoint]
+  /// Below the standard sheet breakpoint (or [LdModalRoute.sheetBreakpoint]
   /// when provided) it falls back to the regular sheet presentation: bottom
   /// anchored, rounded top, standard barrier and drag-to-dismiss. Pages should
   /// render only their panel there, using [LdModalRouteExtension.isInSheet] to

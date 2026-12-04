@@ -325,10 +325,14 @@ void main() {
       const ValueKey<String>('LdCommandPalette.row.disabled'),
     );
     expect(disabledRow, findsOneWidget);
-    final opacity = tester.widget<Opacity>(
-      find.descendant(of: disabledRow, matching: find.byType(Opacity)).first,
+    expect(
+      find.byKey(const ValueKey<String>('LdCommandPalette.disabledSemantics.disabled')),
+      findsOneWidget,
     );
-    expect(opacity.opacity, lessThan(1));
+    final listItem = tester.widget<LdListItem>(
+      find.descendant(of: disabledRow, matching: find.byType(LdListItem)),
+    );
+    expect(listItem.disabled, isTrue);
 
     await tester.tap(find.text('Disabled'), warnIfMissed: false);
     await tester.pump();

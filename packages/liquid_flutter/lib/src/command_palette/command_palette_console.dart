@@ -41,86 +41,84 @@ class _ConsoleGroupRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
 
-    return Container(
+    return LdAutoBackground(
       key: LdCommandPalette.consoleRailKey,
-      width: 218,
-      color: theme.neutralShade(1),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Row(
+      child: SizedBox(
+        width: 218,
+        child: Builder(
+          builder: (context) {
+            final railColor = context.surfaceColor;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                LdText.lxs(
-                  'GROUPS',
-                  color: focused ? theme.primaryColor : theme.textMuted,
-                  fontWeight: FontWeight.w700,
-                ),
-                if (focused) ...[
-                  const SizedBox(width: 6),
-                  LdText.lxs(
-                    '↑↓',
-                    color: theme.primaryColor,
-                    fontWeight: FontWeight.w700,
+                Padding(
+                  padding: theme.pad(size: LdSize.m).copyWith(
+                        bottom: theme.paddingSize(size: LdSize.s),
+                      ),
+                  child: Row(
+                    children: [
+                      LdText.lxs(
+                        LiquidLocalizations.of(context).groups,
+                        color: focused ? theme.primaryColor : theme.textMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      if (focused) ...[
+                        ldHSpacerXS,
+                        LdText.lxs(
+                          '↑↓',
+                          color: theme.primaryColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
-          Expanded(
-            child: LdScrollEdgeFade(
-              controller: scrollController,
-              fadeColor: theme.neutralShade(1),
-              topScrimExtent: 0,
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                children: [
-                  for (final item in items)
-                    LdListItem(
-                      key: LdCommandPalette.consoleGroupKey(item.id ?? '__all__'),
-                      active: item.id == activeId,
-                      onPressed: () => onSelected(item.id),
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                      borderRadius: theme.radius(LdSize.s),
-                      leading: item.icon == null
-                          ? null
-                          : Icon(
-                              item.icon,
-                              size: 14,
-                              color: item.id == activeId ? theme.primaryColor : theme.textMuted,
+                ),
+                Expanded(
+                  child: LdScrollEdgeFade(
+                    controller: scrollController,
+                    fadeColor: railColor,
+                    topScrimExtent: 0,
+                    child: ListView(
+                      controller: scrollController,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: theme.paddingSize(size: LdSize.s),
+                        vertical: theme.paddingSize(size: LdSize.xs),
+                      ),
+                      children: [
+                        for (final item in items)
+                          LdListItem(
+                            key: LdCommandPalette.consoleGroupKey(item.id ?? '__all__'),
+                            active: item.id == activeId,
+                            onPressed: () => onSelected(item.id),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: theme.paddingSize(size: LdSize.s),
+                              vertical: theme.paddingSize(size: LdSize.xs),
                             ),
-                      title: Text(
-                        item.title,
-                        style: TextStyle(
-                          color: item.id == activeId ? theme.text : theme.textMuted,
-                          fontSize: theme.labelSize(LdSize.s),
-                          fontWeight: item.id == activeId ? FontWeight.w700 : FontWeight.w400,
-                        ),
-                      ),
-                      trailing: Text(
-                        '${item.count}',
-                        style: TextStyle(
-                          color: theme.textMuted,
-                          fontSize: theme.labelSize(LdSize.xs),
-                        ),
-                      ),
+                            borderRadius: theme.radius(LdSize.s),
+                            leading: item.icon == null ? null : LdAvatar(child: Icon(item.icon)),
+                            title: Text(item.title),
+                            trailing: LdMute(child: LdText.l('${item.count}')),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ),
-          const LdDivider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 9, 16, 12),
-            child: LdText.lxs(
-              hintText,
-              color: theme.textMuted,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ],
+                  ),
+                ),
+                const LdDivider(),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: theme.paddingSize(size: LdSize.m),
+                    vertical: theme.paddingSize(size: LdSize.s),
+                  ),
+                  child: LdText.lxs(
+                    hintText,
+                    color: theme.textMuted,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -169,7 +167,7 @@ class _ConsoleGroupTabs extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
+                if (i > 0) ldHSpacerXS,
                 KeyedSubtree(
                   key: LdCommandPalette.consoleGroupKey(
                     items[i].id ?? '__all__',
@@ -218,18 +216,12 @@ class _ConsoleTab extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (item.icon != null) ...[
-                Icon(item.icon, size: 11),
-                const SizedBox(width: 4),
+                Icon(item.icon),
+                ldHSpacerXS,
               ],
               Text(item.title),
-              const SizedBox(width: 5),
-              Text(
-                '${item.count}',
-                style: TextStyle(
-                  color: theme.textMuted,
-                  fontSize: theme.labelSize(LdSize.xs),
-                ),
-              ),
+              ldHSpacerXS,
+              LdMute(child: LdText.l('${item.count}')),
             ],
           ),
         ),

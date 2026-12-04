@@ -169,16 +169,14 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
 
   Widget _buildPresentationCard(LdTheme theme) {
     return LdCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: LdAutoSpace(
+        defaultSpacing: LdSize.s,
         children: [
           LdText.l('Presentations'),
-          const SizedBox(height: 4),
           LdText.ps(
             'All three share the same controller, item model and renderer. Only the geometry changes.',
             color: theme.textMuted,
           ),
-          const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 720;
@@ -195,23 +193,14 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
               ];
 
               if (compact) {
-                return Column(
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: 10), cards[i]],
-                  ],
-                );
+                return LdAutoSpace(defaultSpacing: LdSize.s, children: cards);
               }
 
               return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 10),
-                      Expanded(child: cards[i]),
-                    ],
-                  ],
-                ),
+                  children: [for (final card in cards) Expanded(child: card)],
+                ).spaceS(),
               );
             },
           ),
@@ -222,26 +211,22 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
 
   Widget _buildScopeCard(LdTheme theme) {
     return LdCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: LdAutoSpace(
+        defaultSpacing: LdSize.s,
         children: [
           Row(
             children: [
               LdText.l('Scopes'),
               const Spacer(),
-              LdText.lxs('deepest first', color: theme.textMuted, fontWeight: FontWeight.w400),
+              LdText.ls('deepest first', color: theme.textMuted),
             ],
           ),
-          const SizedBox(height: 6),
           LdText.ps(
             'Each nested provider contributes a scope. The palette shows the active scopes as '
             'dismissible chips; Backspace on an empty query climbs one scope at a time.',
             color: theme.textMuted,
           ),
-          const SizedBox(height: 12),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
             children: [
               for (var i = 0; i < _scopeOptions.length; i++)
                 LdButton(
@@ -253,12 +238,11 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
                   child: Text(_scopeOptions[i].label),
                 ),
             ],
-          ),
-          const SizedBox(height: 12),
+          ).spaceS(),
           Row(
             children: [
               Icon(LucideIcons.cornerUpLeft, size: 13, color: theme.textMuted),
-              const SizedBox(width: 6),
+              ldHSpacerXS,
               Expanded(
                 child: LdText.pxs(
                   '⌘K opens “${_scopeOptions[_scopeDepth].label}”. '

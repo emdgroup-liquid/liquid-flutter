@@ -91,7 +91,7 @@ class LdCommandPaletteRow extends StatelessWidget {
     Widget row = LdListItem(
       active: selected,
       disabled: item.disabled,
-      onPressed: activatable ? onTap : null,
+      onPressed: item.disabled ? () {} : (activatable ? onTap : null),
       color: item.color,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       borderRadius: theme.radius(LdSize.s),
@@ -101,30 +101,14 @@ class LdCommandPaletteRow extends StatelessWidget {
               data: IconThemeData(color: accent, size: 20),
               child: item.leading!,
             ),
-      title: DefaultTextStyle.merge(
-        style: TextStyle(
-          color: item.color == null ? theme.text : accent,
-          fontWeight: FontWeight.w700,
-        ),
-        child: item.title,
-      ),
-      subtitle: subtitle == null
-          ? null
-          : DefaultTextStyle.merge(
-              style: TextStyle(color: theme.textMuted),
-              child: subtitle,
-            ),
+      title: item.title,
+      subtitle: subtitle,
       trailing: trailingChildren.isEmpty
           ? null
           : Row(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < trailingChildren.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  trailingChildren[i],
-                ],
-              ],
-            ),
+              children: trailingChildren,
+            ).spaceS(),
     );
 
     if (item.disabled) {
@@ -132,9 +116,7 @@ class LdCommandPaletteRow extends StatelessWidget {
         key: ValueKey<String>('LdCommandPalette.disabledSemantics.${item.id}'),
         container: true,
         enabled: false,
-        child: IgnorePointer(
-          child: Opacity(opacity: 0.45, child: row),
-        ),
+        child: row,
       );
     } else if (onHover != null) {
       row = MouseRegion(onEnter: (_) => onHover!(), child: row);
@@ -152,11 +134,10 @@ class LdCommandPaletteRow extends StatelessWidget {
       if (command is LdSubmitCommand &&
           command.resultDisposition == LdCommandDisposition.stayOpen &&
           command._hasResultRenderer) {
-        supplemental = _LdCommandSubmitResult(
-          command: command,
-          controller: submit!,
-          result: state!.result,
-          epoch: paletteController.submitResultEpoch(command.id),
+        supplemental = command._buildResult(
+          context,
+          state!.result,
+          submit!,
         );
       }
     }
@@ -169,54 +150,15 @@ class LdCommandPaletteRow extends StatelessWidget {
       children: [
         row,
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          padding: EdgeInsets.fromLTRB(
+            theme.paddingSize(size: LdSize.s),
+            0,
+            theme.paddingSize(size: LdSize.s),
+            theme.paddingSize(size: LdSize.s),
+          ),
           child: supplemental,
         ),
       ],
-    );
-  }
-}
-
-/// Caches the result widget for one loading→result edge.
-///
-/// Submit controllers also notify for unrelated changes (for example
-/// [LdSubmitController.disabled]). Keeping the built result tied to
-/// [LdCommandPaletteController.submitResultEpoch] prevents those notifications
-/// from re-running the result builder.
-class _LdCommandSubmitResult extends StatefulWidget {
-  const _LdCommandSubmitResult({
-    required this.command,
-    required this.controller,
-    required this.result,
-    required this.epoch,
-  });
-
-  final LdSubmitCommand<dynamic> command;
-  final LdSubmitController<dynamic, dynamic> controller;
-  final dynamic result;
-  final int epoch;
-
-  @override
-  State<_LdCommandSubmitResult> createState() => _LdCommandSubmitResultState();
-}
-
-class _LdCommandSubmitResultState extends State<_LdCommandSubmitResult> {
-  Widget? _cached;
-
-  @override
-  void didUpdateWidget(covariant _LdCommandSubmitResult oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.epoch != widget.epoch || oldWidget.command.id != widget.command.id) {
-      _cached = null;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _cached ??= widget.command._buildResult(
-      context,
-      widget.result,
-      widget.controller,
     );
   }
 }

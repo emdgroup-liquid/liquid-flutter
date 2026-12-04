@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fuzzy/fuzzy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid/router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -116,20 +115,8 @@ const components = [
 class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
   AppRouter? appRouter;
 
-  List<_Component> _componentsFiltered = components;
-
-  late TextEditingController _search;
-
-  final _fuzzy = Fuzzy<_Component>(
-    components,
-    options: FuzzyOptions(
-      isCaseSensitive: false,
-      threshold: 0.3,
-      tokenSeparator: ",",
-      tokenize: true,
-      keys: [WeightedKey(name: "title", getter: (e) => e.title, weight: 1)],
-    ),
-  );
+  final LdCommandPaletteController _paletteController = LdCommandPaletteController();
+  Object? _paletteScopeToken;
 
   final ScrollController _scrollController = ScrollController();
 
@@ -140,10 +127,10 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
 
   @override
   void initState() {
-    _search = TextEditingController();
     appRouter = context.read<AppRouter>();
 
     appRouter?.router.routeInformationProvider.addListener(_routeChange);
+    _paletteScopeToken = _paletteController.registerScope(_paletteScope, depth: 1);
 
     super.initState();
   }
@@ -152,6 +139,11 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
   void dispose() {
     appRouter?.router.routeInformationProvider.removeListener(_routeChange);
     _scrollController.dispose();
+    final token = _paletteScopeToken;
+    if (token != null) {
+      _paletteController.unregisterScope(token);
+    }
+    _paletteController.dispose();
 
     super.dispose();
   }
@@ -173,10 +165,45 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
     setState(() {});
   }
 
-  void _onQueryChanged(String query) {
-    setState(() {
-      _componentsFiltered = _fuzzy.search(query).map((e) => e.item).toList();
-    });
+  IconData _categoryIcon(ComponentCategory category) => switch (category) {
+    ComponentCategory.layout => LucideIcons.layoutDashboard,
+    ComponentCategory.formElements => LucideIcons.textCursorInput,
+    ComponentCategory.feedback => LucideIcons.bell,
+    ComponentCategory.interaction => LucideIcons.pointer,
+    ComponentCategory.dataDisplay => LucideIcons.grid3x3,
+  };
+
+  LdCommandScope get _paletteScope {
+    return LdCommandScope(
+      id: 'drawer',
+      title: 'Go to',
+      searchHint: 'destinations',
+      leading: const Icon(LucideIcons.compass),
+      groups: [
+        LdCommandGroup(
+          id: 'home',
+          title: 'Home',
+          icon: LucideIcons.house,
+          items: [const LdCommand(id: '/', title: Text('Home'), leading: Icon(LucideIcons.house))],
+        ),
+        for (final category in ComponentCategory.values)
+          LdCommandGroup(
+            id: category.name,
+            title: _categoryTitle(category),
+            icon: _categoryIcon(category),
+            items: [
+              for (final component in components.where((c) => c.category == category))
+                LdCommand(id: component.route, title: Text(component.title), leading: Icon(component.icon)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _openPalette() async {
+    final selection = await LdCommandPalette.show(context, _paletteController);
+    if (selection == null || !mounted) return;
+    _showPage(context, selection.command.id);
   }
 
   Widget _renderComponent(BuildContext context, _Component component) {
@@ -333,14 +360,12 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                   ],
                 ),
 
-                LdInput(hint: "Search", onChanged: _onQueryChanged, controller: _search),
+                LdButton(leading: const Icon(LucideIcons.search), onPressed: _openPalette, child: const Text("Search")),
 
                 for (var category in ComponentCategory.values) ...[
-                  if (_componentsFiltered.where((e) => e.category == category).isNotEmpty) ...[
-                    LdSectionHeader(_categoryTitle(category)),
-                    for (var component in _componentsFiltered.where((e) => e.category == category))
-                      _renderComponent(context, component),
-                  ],
+                  LdSectionHeader(_categoryTitle(category)),
+                  for (var component in components.where((e) => e.category == category))
+                    _renderComponent(context, component),
                 ],
 
                 LdDrawerItemSection(
