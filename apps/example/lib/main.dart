@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:marionette_flutter/marionette_flutter.dart';
 
 import 'package:liquid/router.dart';
 
@@ -15,7 +17,11 @@ GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final searchFocusNode = FocusNode();
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  if (kDebugMode) {
+    MarionetteBinding.ensureInitialized();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
   // Window callbacks for macOS
