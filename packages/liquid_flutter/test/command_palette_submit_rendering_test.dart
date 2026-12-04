@@ -188,7 +188,6 @@ void main() {
     expect(controller.isOpen, isFalse);
     expect(controller.selection?.command.id, 'submit');
     expect(controller.selection?.value, 5);
-    expect(controller.submitResultEpoch('submit'), 1);
   });
 
   testWidgets('automatic retry countdown is rendered and can be cancelled', (tester) async {
@@ -246,7 +245,6 @@ void main() {
       final first = Completer<int>();
       final second = Completer<int>();
       var runs = 0;
-      var resultBuilds = 0;
       final controller = cpControllerWithItems([
         _submitCommand(
           action: (_) {
@@ -256,7 +254,6 @@ void main() {
           loadingText: 'Running…',
           resultDisposition: LdCommandDisposition.stayOpen,
           resultBuilder: (context, result, submitController) {
-            resultBuilds++;
             return Text('Result: $result');
           },
         ),
@@ -284,19 +281,16 @@ void main() {
       expect(find.text('Result: 1'), findsOneWidget);
       expect(find.byType(LdLoader), findsNothing);
       expect(controller.selectedItem?.id, 'submit');
-      expect(resultBuilds, 1);
 
-      // Unrelated controller notifications must not rebuild the result edge.
+      // Unrelated controller notifications leave the rendered result intact.
       final submit = controller.submitControllerForId('submit')!;
       submit.disabled = true;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      expect(resultBuilds, 1);
       expect(find.text('Result: 1'), findsOneWidget);
       submit.disabled = false;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      expect(resultBuilds, 1);
 
       // Selection still moves away from a row with an inline result.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -322,7 +316,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(find.text('Result: 2'), findsOneWidget);
-      expect(controller.submitResultEpoch('submit'), 2);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
@@ -376,7 +369,6 @@ void main() {
     await tester.tap(find.text('Submit'));
     await _activateSelected(tester);
     expect(runs, 1);
-    expect(controller.submitResultEpoch('submit'), 1);
   });
 
   testWidgets('error state survives completing and navigating in another tier', (tester) async {

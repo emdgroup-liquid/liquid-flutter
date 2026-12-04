@@ -118,7 +118,8 @@
         "type": "int"
       }
     }
-  },  "recurrenceUnitWeeks": "{count,plural, =1{week}other{weeks}}",
+  },
+  "recurrenceUnitWeeks": "{count,plural, =1{week}other{weeks}}",
   "@recurrenceUnitWeeks": {
     "placeholders": {
       "count": {
@@ -206,7 +207,9 @@
   "recurrenceNMore": "{count} more",
   "@recurrenceNMore": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "recurrenceAt": "At",
@@ -226,7 +229,9 @@
   "recurrenceRulesCount": "{count,plural, =0{No rules}=1{1 rule}other{{count} rules}}",
   "@recurrenceRulesCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "selectDuration": "Select duration",
@@ -348,5 +353,8 @@
         "type": "int"
       }
     }
-  }
+  },
+  "groups": "Groups",
+  "commandPalette": "Command palette",
+  "openCommandPalette": "Open command palette"
 }

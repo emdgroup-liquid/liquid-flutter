@@ -9,7 +9,7 @@ enum LdCommandDisposition {
   stayOpen,
 }
 
-/// Base type for everything the command palette can display.
+/// Base type for everything the [LdCommandPalette] can display.
 ///
 /// The hierarchy is sealed so renderers can switch exhaustively over the
 /// supported command kinds. Concrete commands share the display and search

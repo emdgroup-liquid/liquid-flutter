@@ -1,12 +1,12 @@
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Hosts the production command palette for the task demo.
 ///
-/// The controller lives above the monkey shell so the
-/// [LdMonkeyActionPaletteScope]s mounted by the master and detail pages can
-/// register their actions. The same controller is used by the ⌘K shortcut and
-/// by the app-bar Actions buttons.
+/// The controller lives above the monkey shell so the palette scope mounted
+/// by the shell can register the route's palette actions. The same controller
+/// is used by the ⌘K shortcut and by the predefined open-palette action.
 class TaskPaletteHost extends StatefulWidget {
   const TaskPaletteHost({super.key, required this.child});
 
@@ -18,7 +18,6 @@ class TaskPaletteHost extends StatefulWidget {
 
 class _TaskPaletteHostState extends State<TaskPaletteHost> {
   final _controller = LdCommandPaletteController();
-  bool _paletteOpen = false;
 
   @override
   void dispose() {
@@ -26,42 +25,14 @@ class _TaskPaletteHostState extends State<TaskPaletteHost> {
     super.dispose();
   }
 
-  Future<void> _openPalette() async {
-    if (_paletteOpen || !mounted) return;
-
-    setState(() => _paletteOpen = true);
-    try {
-      await LdCommandPalette.show(context, _controller, LdCommandPalettePresentation.spotlight);
-    } finally {
-      if (mounted) {
-        setState(() => _paletteOpen = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return TaskPaletteScope(
-      open: _openPalette,
+    return Provider<LdCommandPaletteController>.value(
+      value: _controller,
       child: LdCommandScopeHost(
         controller: _controller,
-        child: LdCommandPalette(controller: _controller, enabled: !_paletteOpen, child: widget.child),
+        child: LdCommandPalette(controller: _controller, child: widget.child),
       ),
     );
   }
-}
-
-/// Exposes the task palette opener to app-bar actions below [TaskPaletteHost].
-class TaskPaletteScope extends InheritedWidget {
-  const TaskPaletteScope({super.key, required this.open, required super.child});
-
-  final Future<void> Function() open;
-
-  static Future<void> openPaletteOf(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<TaskPaletteScope>();
-    return scope?.open() ?? Future<void>.value();
-  }
-
-  @override
-  bool updateShouldNotify(TaskPaletteScope oldWidget) => open != oldWidget.open;
 }

@@ -96,7 +96,7 @@ class LdModalRoute<T> extends PageRoute<T> {
     // the blur pointless. The transparent barrier still absorbs taps and marks
     // the route as modal for accessibility. The sheet fallback has no scrim of
     // its own, so it uses the regular modal tint.
-    if (modalTypeMode == LdModalTypeMode.palette && !_paletteIsSheet) {
+    if (modalTypeMode == LdModalTypeMode.palette && !_isSheet) {
       return const Color(0x00000000);
     }
     final theme = LdTheme.of(navigator?.context ?? context);
@@ -119,17 +119,17 @@ class LdModalRoute<T> extends PageRoute<T> {
   }) =>
       (useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context)).push<T>(this);
 
-  /// Breakpoint below which a palette falls back to a bottom sheet.
-  static const double _kPaletteSheetBreakpoint = 760;
+  /// Default breakpoint below which a modal falls back to a bottom sheet.
+  static const double _kDefaultSheetBreakpoint = 900;
 
-  /// Whether a palette should be presented as a sheet at the current size.
-  ///
-  /// Palettes are panels rather than pages, so they switch to a sheet earlier
-  /// than regular modals and use [sheetBreakpoint] when one is provided.
-  bool get _paletteIsSheet {
-    if (modalTypeMode != LdModalTypeMode.palette) return false;
+  /// Whether this route is currently presented as a sheet.
+  bool get _isSheet {
     final width = MediaQuery.maybeSizeOf(navigator?.context ?? context)?.width ?? double.infinity;
-    return width < (sheetBreakpoint ?? _kPaletteSheetBreakpoint);
+    return switch (modalTypeMode) {
+      LdModalTypeMode.sheet => true,
+      LdModalTypeMode.dialog => false,
+      LdModalTypeMode.palette || LdModalTypeMode.auto => width < (sheetBreakpoint ?? _kDefaultSheetBreakpoint),
+    };
   }
 
   /// Determines if this route should behave as a sheet based on modalTypeMode and screen size.
@@ -137,14 +137,12 @@ class LdModalRoute<T> extends PageRoute<T> {
     return switch (modalTypeMode) {
       LdModalTypeMode.sheet => true,
       LdModalTypeMode.dialog => false,
-      // Palettes stay panels on wide screens and become sheets on phones.
-      LdModalTypeMode.palette => constraints.maxWidth < (sheetBreakpoint ?? _kPaletteSheetBreakpoint),
-      LdModalTypeMode.auto => _autoShowsSheet(constraints),
+      LdModalTypeMode.palette || LdModalTypeMode.auto => _autoShowsSheet(constraints),
     };
   }
 
   bool _autoShowsSheet(BoxConstraints constraints) {
-    final breakpoint = sheetBreakpoint ?? 900;
+    final breakpoint = sheetBreakpoint ?? _kDefaultSheetBreakpoint;
     return constraints.maxWidth < breakpoint;
   }
 
@@ -481,7 +479,7 @@ class LdModalRoute<T> extends PageRoute<T> {
     Widget child,
   ) {
     if (modalTypeMode == LdModalTypeMode.palette) {
-      if (_paletteIsSheet) {
+      if (_isSheet) {
         return _buildSheetTransitions(context, animation, secondaryAnimation, child);
       }
       return _buildPaletteTransitions(context, animation, child);
@@ -561,12 +559,6 @@ class LdModalRoute<T> extends PageRoute<T> {
       final modalRoute = ModalRoute.of(context);
       final parentIsModal = modalRoute is LdModalRoute;
 
-      // A palette is an overlay, not a step in the navigation stack: opening a
-      // modal above it should not scale the palette or the page behind it.
-      if (route.modalTypeMode == LdModalTypeMode.palette) {
-        return child ?? const SizedBox.shrink();
-      }
-
       if (route.scaleParent == false) {
         return child ?? const SizedBox.shrink();
       }
@@ -612,7 +604,7 @@ class LdModalRoute<T> extends PageRoute<T> {
     // the sheet-length duration would look sluggish; the sheet fallback keeps
     // a sheet-like slide but still runs shorter than a regular sheet.
     if (modalTypeMode == LdModalTypeMode.palette) {
-      return _paletteIsSheet ? const Duration(milliseconds: 260) : const Duration(milliseconds: 120);
+      return _isSheet ? const Duration(milliseconds: 260) : const Duration(milliseconds: 120);
     }
     // Match CupertinoSheetRoute duration for sheet mode
     // Default to dialog duration, will be effectively longer for sheets due to transition
@@ -622,7 +614,7 @@ class LdModalRoute<T> extends PageRoute<T> {
   @override
   Duration get reverseTransitionDuration {
     if (modalTypeMode == LdModalTypeMode.palette) {
-      return _paletteIsSheet ? const Duration(milliseconds: 200) : const Duration(milliseconds: 90);
+      return _isSheet ? const Duration(milliseconds: 200) : const Duration(milliseconds: 90);
     }
     return super.reverseTransitionDuration;
   }

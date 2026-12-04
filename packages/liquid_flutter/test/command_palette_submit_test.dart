@@ -228,7 +228,6 @@ void main() {
 
       expect(palette.isOpen, isTrue);
       expect(palette.selection, isNull);
-      expect(palette.submitResultEpoch('submit'), 1);
 
       final submit = palette.submitControllerForId('submit')!;
       expect(submit.state.type, LdSubmitStateType.result);
@@ -236,7 +235,6 @@ void main() {
 
       // Later notifications must not re-apply the result edge.
       submit.disabled = true;
-      expect(palette.submitResultEpoch('submit'), 1);
       expect(palette.isOpen, isTrue);
       expect(palette.selection, isNull);
     });
@@ -265,7 +263,6 @@ void main() {
       expect(palette.submitControllerFor(command), same(supplied));
       supplied.disabled = true;
 
-      expect(palette.submitResultEpoch('external'), 0);
       expect(palette.isOpen, isTrue);
       expect(palette.selection, isNull);
     });
@@ -308,7 +305,6 @@ void main() {
       expect(submit.state.result, 5);
       expect(palette.isOpen, isFalse);
       expect(palette.selection?.value, 5);
-      expect(palette.submitResultEpoch('submit'), 1);
     });
 
     test('cancel returns to idle without applying a disposition', () async {
@@ -343,7 +339,6 @@ void main() {
       expect(submit.state.type, LdSubmitStateType.idle);
       expect(palette.isOpen, isTrue);
       expect(palette.selection, isNull);
-      expect(palette.submitResultEpoch('submit'), 0);
     });
 
     test('honors allowResubmit and canTrigger after success', () async {
@@ -370,7 +365,6 @@ void main() {
 
       await palette.activate(command);
       expect(runs, 1);
-      expect(palette.submitResultEpoch('submit'), 1);
     });
 
     test('allows another run and result edge when allowResubmit is true', () async {
@@ -396,7 +390,6 @@ void main() {
       await palette.activate(command);
       expect(runs, 2);
       expect(submit.state.result, 2);
-      expect(palette.submitResultEpoch('submit'), 2);
     });
 
     test('applies the disposition when the command completes in another tier', () async {

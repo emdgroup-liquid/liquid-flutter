@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 
 final _contentKey = GlobalKey();
 
-Widget _harness({Size size = const Size(800, 600)}) {
+Widget _harness({Size size = const Size(1000, 700)}) {
   return ldFrame(
     size: LdThemeSize.m,
     brightnessMode: LdThemeBrightnessMode.light,
@@ -43,7 +43,7 @@ Widget _harness({Size size = const Size(800, 600)}) {
 
 void main() {
   testWidgets("palette mode gives the page a bare full-screen canvas", (tester) async {
-    tester.view.physicalSize = const Size(800, 600);
+    tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     // No sheet/dialog chrome: content is exactly the screen, not a centred box.
-    expect(tester.getSize(find.byKey(_contentKey)), const Size(800, 600));
+    expect(tester.getSize(find.byKey(_contentKey)), const Size(1000, 700));
 
     final paletteContext = tester.element(find.byKey(_contentKey));
     expect(ModalRoute.of(paletteContext), isA<LdModalRoute<void>>());

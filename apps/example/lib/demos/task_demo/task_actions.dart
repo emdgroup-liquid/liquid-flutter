@@ -8,7 +8,10 @@ import 'package:provider/provider.dart';
 
 enum TaskActionId { markDone, markUndone, duplicate, setDueToday, externalEdit }
 
-final taskRouteConfig = LdMonkeyRouteConfig.identifiableInt<Task>(itemName: 'task');
+final taskRouteConfig = LdMonkeyRouteConfig.identifiableInt<Task>(
+  itemName: 'task',
+  palette: const LdMonkeyPaletteConfig(title: 'Tasks', icon: LucideIcons.listChecks),
+);
 
 DateTime _dueDateToday() {
   final now = DateTime.now();
@@ -71,6 +74,7 @@ bool _hasSinglePaletteTarget(LdMonkeyActionContext<Task, int> ctx) {
 }
 
 List<LdMonkeyAction<Task, int>> taskActions = [
+  LdMonkeyOpenPaletteAction<Task, int>(),
   refreshAction<Task, int>(),
   reactiveCreateAction<Task, int>(routeConfig: taskRouteConfig),
   LdMonkeyActionGroup(
