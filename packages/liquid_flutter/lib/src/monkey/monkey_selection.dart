@@ -80,6 +80,7 @@ class LdMonkeySelection<T extends Identifiable<IdType>, IdType> {
       LdMonkeyActionLocation.context => selection.selection,
       LdMonkeyActionLocation.masterAppBar => selection.selection,
       LdMonkeyActionLocation.masterSecondary => selection.selection,
+      LdMonkeyActionLocation.palette => selection.selection,
     };
   }
 

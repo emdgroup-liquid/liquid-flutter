@@ -10,6 +10,13 @@ enum LdMonkeyActionLocation {
   detailAppBar,
   detailSecondary,
   context,
+
+  /// The command palette.
+  ///
+  /// Actions that should be available from the palette declare a visibility
+  /// entry for this location. The palette bridge evaluates [isVisible] with
+  /// this location and snapshots the action context with it.
+  palette,
 }
 
 abstract class LdMonkeyAction<T extends Identifiable<IdType>, IdType> {
@@ -249,6 +256,14 @@ class LdMonkeySubmitAction<T extends Identifiable<IdType>, IdType, Result> exten
       appContext: appContext,
       scope: scope,
     );
+  }
+
+  /// Internal dispatch hook for integrations that only know this action as
+  /// `LdMonkeySubmitAction<T, IdType, dynamic>` but need [Result] preserved.
+  R ldMonkeyActionDispatch<R>(
+    R Function<TResult>(LdMonkeySubmitAction<T, IdType, TResult> action) callback,
+  ) {
+    return callback<Result>(this);
   }
 
   @override
