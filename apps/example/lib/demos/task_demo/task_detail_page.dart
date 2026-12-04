@@ -11,7 +11,7 @@ class TaskDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Provider.value(
       value: LdMonkeyDetailAppbarConfig(
-        appbarConfig: LdAppBarConfig(debugName: 'Detail App Bar Task', title: Text('Task')),
+        appbarConfig: LdAppBarConfig(debugName: 'Detail App Bar Task', title: const Text('Task')),
       ),
       child: LdMonkeyScrollableDetailPage<Task, int>(
         builder: (context, items) => items.map((item) => TaskDetail(task: item)).toList(),

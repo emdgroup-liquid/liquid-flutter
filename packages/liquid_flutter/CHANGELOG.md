@@ -1,3 +1,34 @@
+## Unreleased
+
+### New public API
+
+- **Command palette:** `LdCommandPalette`, `LdCommandPaletteController`,
+  `LdCommandScope`, `LdCommandScopeProvider`, `LdCommandScopeHost`,
+  `LdCommandGroup`, `LdCommandItem`, `LdCommand`, `LdSubmitCommand`,
+  `LdCommandInvocation`, `LdCommandSelection`, `LdCommandDisposition`,
+  `LdScopeMode`, `LdCommandPalettePresentation` (with the
+  `LdPalettePresentation` alias) and `LdCommandPalette.show`.
+- **Monkey bridge:** `LdMonkeyActionPaletteScope` maps visible monkey actions
+  into a command scope. `LdMonkeyActionLocation.palette` lets actions opt in or
+  out of the palette independently of the app bars.
+
+### Additive API changes
+
+- `LdMonkeyAction.onShortcutPressed` accepts an optional
+  `LdMonkeyActionLocation? location` parameter.
+- `LdMonkeyActionContext.of` accepts an optional
+  `LdMonkeyActionLocation? location` parameter.
+
+Both parameters are optional and non-breaking; existing callers keep the
+previous behaviour.
+
+### Example app
+
+- Replaced the experimental command palette prototype with a production demo
+  using `LdCommandPalette.show`, nested scopes and all three presentations.
+- Migrated the task demo to `LdMonkeyActionPaletteScope`; both task app bars
+  now expose an Actions button that opens the palette without a keyboard.
+
 ## 23.0.0-17
 Released on: 11/25/2026, changelog automatically generated.
 

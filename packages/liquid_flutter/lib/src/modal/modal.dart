@@ -91,7 +91,15 @@ class LdModalRoute<T> extends PageRoute<T> {
   }) : _barrierLabel = barrierLabel;
   @override
   Color? get barrierColor {
-    final theme = LdTheme.of(navigator!.context);
+    // A wide palette paints its own scrim (usually a blurred, tinted backdrop)
+    // inside the page, so an opaque barrier here would hide the page and make
+    // the blur pointless. The transparent barrier still absorbs taps and marks
+    // the route as modal for accessibility. The sheet fallback has no scrim of
+    // its own, so it uses the regular modal tint.
+    if (modalTypeMode == LdModalTypeMode.palette && !_isSheet) {
+      return const Color(0x00000000);
+    }
+    final theme = LdTheme.of(navigator?.context ?? context);
     return theme.palette.neutral.shades[8].withAlpha(150);
   }
 
@@ -111,17 +119,30 @@ class LdModalRoute<T> extends PageRoute<T> {
   }) =>
       (useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context)).push<T>(this);
 
+  /// Default breakpoint below which a modal falls back to a bottom sheet.
+  static const double _kDefaultSheetBreakpoint = 900;
+
+  /// Whether this route is currently presented as a sheet.
+  bool get _isSheet {
+    final width = MediaQuery.maybeSizeOf(navigator?.context ?? context)?.width ?? double.infinity;
+    return switch (modalTypeMode) {
+      LdModalTypeMode.sheet => true,
+      LdModalTypeMode.dialog => false,
+      LdModalTypeMode.palette || LdModalTypeMode.auto => width < (sheetBreakpoint ?? _kDefaultSheetBreakpoint),
+    };
+  }
+
   /// Determines if this route should behave as a sheet based on modalTypeMode and screen size.
   bool _shouldBeSheet(BoxConstraints constraints) {
     return switch (modalTypeMode) {
       LdModalTypeMode.sheet => true,
       LdModalTypeMode.dialog => false,
-      LdModalTypeMode.auto => _autoShowsSheet(constraints),
+      LdModalTypeMode.palette || LdModalTypeMode.auto => _autoShowsSheet(constraints),
     };
   }
 
   bool _autoShowsSheet(BoxConstraints constraints) {
-    final breakpoint = sheetBreakpoint ?? 900;
+    final breakpoint = sheetBreakpoint ?? _kDefaultSheetBreakpoint;
     return constraints.maxWidth < breakpoint;
   }
 
@@ -311,6 +332,39 @@ class LdModalRoute<T> extends PageRoute<T> {
     );
   }
 
+  /// Builds the content area used by [LdModalTypeMode.palette].
+  ///
+  /// On wide screens the palette gets a bare full-screen canvas: no sheet
+  /// framing, centering, border, padding or size cap. The page draws its own
+  /// scrim and panel, which is what lets one route host palettes with very
+  /// different geometry (top-anchored, right-docked, full-frame console).
+  ///
+  /// Below the palette breakpoint it reuses the regular sheet presentation:
+  /// bottom anchored, rounded top, drag-to-dismiss and the standard barrier.
+  /// The page then renders only its panel, with no scrim or placement of its
+  /// own, because [LdModalRouteExtension.isInSheet] tells it that the route is
+  /// already presenting a sheet.
+  ///
+  /// Either way the canvas is marked as a surface: palettes draw their panel
+  /// with the surface colour, so list items, tags and dividers should resolve
+  /// their on-surface colours. This is intentionally palette-only; making every
+  /// dialog and sheet a surface flips nested [LdAutoBackground] cards to the
+  /// background colour, which is a separate visual decision.
+  Widget _buildPaletteContent(
+    BuildContext context,
+    Widget Function(BuildContext context) pageBuilder, {
+    required bool sheet,
+  }) {
+    final content = sheet
+        ? _buildSheetContent(context, pageBuilder)
+        : Provider.value(
+            value: LdAppBarMetrics.reset(context),
+            child: Builder(builder: pageBuilder),
+          );
+
+    return Provider.value(value: LdSurfaceInfo(isSurface: true), child: content);
+  }
+
   @override
   Widget buildPage(
     BuildContext context,
@@ -333,9 +387,12 @@ class LdModalRoute<T> extends PageRoute<T> {
           scrollBehavior: LdAppBarScrollBehavior.static,
           attachedMode: LdAppBarAttachedMode.attached,
         ),
-        child: switch (isSheet) {
-          true => _buildSheetContent(context, pageBuilder),
-          false => _buildDialogContent(context, pageBuilder),
+        child: switch (modalTypeMode) {
+          LdModalTypeMode.palette => _buildPaletteContent(context, pageBuilder, sheet: isSheet),
+          LdModalTypeMode.auto ||
+          LdModalTypeMode.sheet ||
+          LdModalTypeMode.dialog =>
+            isSheet ? _buildSheetContent(context, pageBuilder) : _buildDialogContent(context, pageBuilder),
         },
       ),
     );
@@ -398,6 +455,22 @@ class LdModalRoute<T> extends PageRoute<T> {
     );
   }
 
+  /// Palettes fade in quickly over their own scrim. Panel lift/placement is
+  /// owned by the page, so the route only fades.
+  Widget _buildPaletteTransitions(BuildContext context, Animation<double> animation, Widget child) {
+    final curvedAnimation = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeIn,
+    );
+    final Animation<double> opacityAnimation = curvedAnimation.drive(
+      Tween<double>(begin: 0, end: 1),
+    );
+    curvedAnimation.dispose();
+
+    return FadeTransition(opacity: opacityAnimation, child: child);
+  }
+
   @override
   Widget buildTransitions(
     BuildContext context,
@@ -405,6 +478,12 @@ class LdModalRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (modalTypeMode == LdModalTypeMode.palette) {
+      if (_isSheet) {
+        return _buildSheetTransitions(context, animation, secondaryAnimation, child);
+      }
+      return _buildPaletteTransitions(context, animation, child);
+    }
     // See buildPage: deciding this under a LayoutBuilder puts the re-inflation
     // that comes with being covered inside a layout callback.
     if (_shouldBeSheet(_screenConstraints(context))) {
@@ -520,9 +599,24 @@ class LdModalRoute<T> extends PageRoute<T> {
 
   @override
   Duration get transitionDuration {
+    // Palettes should feel instant: they are invoked by a shortcut and
+    // dismissed by typing, not navigated to. The wide palette only fades, so
+    // the sheet-length duration would look sluggish; the sheet fallback keeps
+    // a sheet-like slide but still runs shorter than a regular sheet.
+    if (modalTypeMode == LdModalTypeMode.palette) {
+      return _isSheet ? const Duration(milliseconds: 260) : const Duration(milliseconds: 120);
+    }
     // Match CupertinoSheetRoute duration for sheet mode
     // Default to dialog duration, will be effectively longer for sheets due to transition
     return const Duration(milliseconds: 500);
+  }
+
+  @override
+  Duration get reverseTransitionDuration {
+    if (modalTypeMode == LdModalTypeMode.palette) {
+      return _isSheet ? const Duration(milliseconds: 200) : const Duration(milliseconds: 90);
+    }
+    return super.reverseTransitionDuration;
   }
 }
 

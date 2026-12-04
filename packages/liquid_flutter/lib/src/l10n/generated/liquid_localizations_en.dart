@@ -633,4 +633,13 @@ class LiquidLocalizationsEn extends LiquidLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get groups => 'Groups';
+
+  @override
+  String get commandPalette => 'Command palette';
+
+  @override
+  String get openCommandPalette => 'Open command palette';
 }

@@ -283,5 +283,30 @@ void main() {
 
       expect(_fadeOpacity(tester, LdScrollEdgeFade.leftFadeKey).opacity, 1);
     });
+
+    testWidgets('reverse shows the fade on the clipped side', (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          child: LdHorizontalScroll(
+            layout: LdHorizontalScrollLayout.scroll,
+            initialPeek: false,
+            reverse: true,
+            children: _wideChips(6),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_scrollController(tester).position.maxScrollExtent, greaterThan(0));
+      // Reversed: scroll offset 0 sits at the trailing edge, so the hidden
+      // content is clipped on the left.
+      expect(_fadeOpacity(tester, LdScrollEdgeFade.leftFadeKey).opacity, 1);
+      expect(_fadeOpacity(tester, LdScrollEdgeFade.rightFadeKey).opacity, 0);
+
+      await tester.drag(find.byKey(LdHorizontalScroll.scrollViewKey), const Offset(200, 0));
+      await tester.pumpAndSettle();
+
+      expect(_fadeOpacity(tester, LdScrollEdgeFade.rightFadeKey).opacity, 1);
+    });
   });
 }

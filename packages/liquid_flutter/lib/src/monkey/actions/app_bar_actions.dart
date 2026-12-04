@@ -2,19 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
 
-List<LdMonkeyAction<T, IdType>>
-    ldMonkeyAppBarActionsForLocation<T extends Identifiable<IdType>, IdType>(
-        BuildContext context, LdMonkeyActionLocation location) {
+List<LdMonkeyAction<T, IdType>> ldMonkeyAppBarActionsForLocation<T extends Identifiable<IdType>, IdType>(
+    BuildContext context, LdMonkeyActionLocation location) {
   final actions = context.read<LdMonkeyActions<T, IdType>>();
 
-  final visibleActions =
-      actions.where((e) => e.isVisible(context, location: location)).toList();
+  final visibleActions = actions.where((e) => e.isVisible(context, location: location)).toList();
 
   return visibleActions;
 }
 
-List<Widget>
-    ldMonkeyAppBarActionWidgets<T extends Identifiable<IdType>, IdType>(
+List<Widget> ldMonkeyAppBarActionWidgets<T extends Identifiable<IdType>, IdType>(
   BuildContext context,
   List<LdMonkeyAction<T, IdType>> actions,
 ) {
@@ -36,8 +33,7 @@ Widget _buildAppBarTrigger<T extends Identifiable<IdType>, IdType>(
 ) {
   final action = actions[index];
   if (action is LdMonkeyActionGroup<T, IdType>) {
-    final nextIsGroup = index < actions.length - 1 &&
-        actions[index + 1] is LdMonkeyActionGroup<T, IdType>;
+    final nextIsGroup = index < actions.length - 1 && actions[index + 1] is LdMonkeyActionGroup<T, IdType>;
     return action.buildGroupedTrigger(
       context,
       scope,

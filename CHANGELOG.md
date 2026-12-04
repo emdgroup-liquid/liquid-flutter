@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased
+
+- Added the public command palette API (`LdCommandPalette.show`, controller,
+  scopes, tiers, Spotlight/dock/Console presentations and dispositions) and
+  the `LdMonkeyActionPaletteScope` monkey bridge.
+- Added optional `location` parameters to
+  `LdMonkeyAction.onShortcutPressed` and `LdMonkeyActionContext.of`; both are
+  additive and non-breaking.
+- Migrated the example app from the command palette prototype to the
+  production API.
+
+See `packages/liquid_flutter/CHANGELOG.md` for the package-level entry.
+
 ### [22.0.4](https://github.com/emdgroup-liquid/liquid-flutter/compare/v22.0.3...v22.0.4) (2025-06-06)
 
 ### Bug Fixes

@@ -17,7 +17,7 @@ class TaskMasterPage extends StatelessWidget {
       ),
       child: Provider.value(
         value: LdMonkeyMasterAppbarConfig(
-          appbarConfig: LdAppBarConfig(debugName: "Master App Bar Tasks", title: Text("Tasks")),
+          appbarConfig: LdAppBarConfig(debugName: "Master App Bar Tasks", title: const Text("Tasks")),
         ),
         child: LdMonkeyMasterPage<Task, int>(
           buildItem: (context, item) => LdListItem(
