@@ -96,6 +96,43 @@ class _LdScopeEntry {
   final Object? parentToken;
 }
 
+/// Activation data captured when the palette triggers a submit command.
+class _LdSubmitActivation {
+  const _LdSubmitActivation({
+    required this.command,
+    required this.path,
+    required this.scopes,
+  });
+
+  final LdSubmitCommand<dynamic> command;
+  final List<LdCommandItem> path;
+  final List<LdCommandScope> scopes;
+}
+
+/// A submit controller observed by the palette, keyed by command id.
+class _LdSubmitEntry {
+  _LdSubmitEntry({
+    required this.commandId,
+    required this.controller,
+    required this.owned,
+    required this.listener,
+  }) : lastStateType = controller.state.type;
+
+  final String commandId;
+  final LdSubmitController<dynamic, dynamic> controller;
+
+  /// Whether the palette created [controller] and must dispose it.
+  final bool owned;
+
+  final VoidCallback listener;
+
+  LdSubmitStateType lastStateType;
+  _LdSubmitActivation? activation;
+
+  /// Number of loading→result edges observed for this command.
+  int resultEpoch = 0;
+}
+
 /// Owns command scope registration and composition.
 ///
 /// The controller is deliberately independent from the palette UI so it can be
@@ -115,6 +152,132 @@ class LdCommandPaletteController extends ChangeNotifier {
   LdCommandSelection? _selection;
   Set<String> _selectedIds = const {};
   BuildContext? _context;
+
+  /// Submit controllers observed by the palette, keyed by command id.
+  final Map<String, _LdSubmitEntry> _submitEntries = {};
+
+  /// Returns the submit controller for [command], creating a palette-owned one
+  /// lazily when the command supplies a [LdSubmitCommand.config].
+  ///
+  /// Supplied controllers are observed and triggered but never disposed by the
+  /// palette. Their owners remain responsible for setting the argument.
+  LdSubmitController<dynamic, dynamic> submitControllerFor<Result>(
+    LdSubmitCommand<Result> command,
+  ) {
+    return _ensureSubmitEntry(command).controller;
+  }
+
+  /// Returns an already-created submit controller for [commandId], if any.
+  ///
+  /// Unlike [submitControllerFor], this never creates a controller.
+  LdSubmitController<dynamic, dynamic>? submitControllerForId(String commandId) {
+    return _submitEntries[commandId]?.controller;
+  }
+
+  _LdSubmitEntry _ensureSubmitEntry<Result>(LdSubmitCommand<Result> command) {
+    final existing = _submitEntries[command.id];
+    final supplied = command.controller;
+
+    if (existing != null) {
+      if (supplied != null) {
+        if (identical(existing.controller, supplied)) {
+          return existing;
+        }
+        // The command now points at a different externally owned controller.
+        // Drop our listener, but never dispose a supplied controller.
+        _detachSubmitEntry(existing, disposeOwned: true);
+      } else if (existing.owned) {
+        // A config-owned controller is created once per command id.
+        return existing;
+      } else {
+        // The command switched from a supplied controller to a config.
+        _detachSubmitEntry(existing, disposeOwned: false);
+      }
+    }
+
+    final controller = supplied ??
+        LdSubmitController<Result, LdCommandInvocation>(
+          config: command.config!,
+          arg: ValueNotifier<LdCommandInvocation?>(null),
+        );
+    final owned = supplied == null;
+
+    final entry = _LdSubmitEntry(
+      commandId: command.id,
+      controller: controller,
+      owned: owned,
+      listener: () => _handleSubmitChanged(command.id),
+    );
+    _submitEntries[command.id] = entry;
+
+    if (!controller.disposed) {
+      controller.addListener(entry.listener);
+    }
+    if (owned) {
+      // Initialize exactly once, when the controller is created.
+      controller.init();
+    }
+    return entry;
+  }
+
+  void _detachSubmitEntry(
+    _LdSubmitEntry entry, {
+    required bool disposeOwned,
+  }) {
+    if (_submitEntries[entry.commandId]?.listener == entry.listener) {
+      _submitEntries.remove(entry.commandId);
+    }
+    entry.controller.removeListener(entry.listener);
+    if (disposeOwned && entry.owned) {
+      entry.controller.dispose();
+    }
+  }
+
+  void _handleSubmitChanged(String commandId) {
+    final entry = _submitEntries[commandId];
+    if (entry == null || _disposed) return;
+
+    final previous = entry.lastStateType;
+    final current = entry.controller.state.type;
+    entry.lastStateType = current;
+
+    if (previous == LdSubmitStateType.loading && current == LdSubmitStateType.result) {
+      entry.resultEpoch++;
+      _applySubmitDisposition(entry);
+    } else if (current == LdSubmitStateType.idle) {
+      // Cancel/reset invalidates the activation that was in flight.
+      entry.activation = null;
+    }
+
+    _notifySafely();
+  }
+
+  void _applySubmitDisposition(_LdSubmitEntry entry) {
+    final activation = entry.activation;
+    entry.activation = null;
+    if (activation == null) return;
+
+    if (activation.command.resultDisposition != LdCommandDisposition.dismiss) {
+      return;
+    }
+
+    _selection = LdCommandSelection(
+      command: activation.command,
+      path: activation.path,
+      scopes: activation.scopes,
+      value: entry.controller.state.result,
+    );
+    _isOpen = false;
+  }
+
+  /// Number of loading→result edges observed for the command [commandId].
+  ///
+  /// The value increments exactly once per completed submit attempt, so a
+  /// renderer can distinguish a fresh result from later notifications that
+  /// leave the controller in the result state.
+  int submitResultEpoch(String commandId) {
+    return _submitEntries[commandId]?.resultEpoch ?? 0;
+  }
 
   /// Registers [scope] at [depth] and returns a token for updates/removal.
   ///
@@ -309,6 +472,12 @@ class LdCommandPaletteController extends ChangeNotifier {
 
     final path = List<LdCommandItem>.unmodifiable([..._tiers, target]);
     final scopes = List<LdCommandScope>.unmodifiable(activeScopes);
+
+    if (target is LdSubmitCommand<dynamic>) {
+      await _activateSubmit(target, path, scopes);
+      return;
+    }
+
     final invoke = target is LdCommand ? target.invoke : null;
 
     if (invoke == null) {
@@ -340,6 +509,39 @@ class LdCommandPaletteController extends ChangeNotifier {
     } else {
       _applyDisposition(invocation, result);
     }
+  }
+
+  Future<void> _activateSubmit(
+    LdSubmitCommand<dynamic> command,
+    List<LdCommandItem> path,
+    List<LdCommandScope> scopes,
+  ) async {
+    final entry = _ensureSubmitEntry(command);
+    final submit = entry.controller;
+    if (!submit.canTrigger) return;
+
+    final invocation = LdCommandInvocation._(
+      controller: this,
+      context: _context,
+      query: _query,
+      selectedIds: Set.unmodifiable(_selectedIds),
+      command: command,
+      path: path,
+      scopes: scopes,
+    );
+
+    entry.activation = _LdSubmitActivation(
+      command: command,
+      path: path,
+      scopes: scopes,
+    );
+
+    // Only palette-owned controllers expose a palette-managed argument.
+    if (entry.owned) {
+      submit.arg?.value = invocation;
+    }
+
+    await submit.trigger();
   }
 
   void _applyDisposition(
@@ -637,7 +839,15 @@ class LdCommandPaletteController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
+    for (final entry in _submitEntries.values) {
+      entry.controller.removeListener(entry.listener);
+      if (entry.owned) {
+        entry.controller.dispose();
+      }
+    }
+    _submitEntries.clear();
     super.dispose();
   }
 }
