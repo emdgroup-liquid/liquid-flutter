@@ -147,6 +147,7 @@ class LdCommandPaletteController extends ChangeNotifier {
   String _query = '';
   final List<LdCommandItem> _tiers = [];
   int _selectedIndex = 0;
+  String? _groupFilterId;
   bool _isOpen = false;
   LdScopeMode? _modeOverride;
   LdCommandSelection? _selection;
@@ -321,6 +322,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _dismissedScopeIds.clear();
     _selectedIndex = 0;
     _selection = null;
+    _groupFilterId = null;
     if (selectedIds != null) {
       _selectedIds = Set.of(selectedIds);
     }
@@ -403,10 +405,27 @@ class LdCommandPaletteController extends ChangeNotifier {
 
   set query(String value) => setQuery(value);
 
+  /// The group currently selected in the console rail, or null for all groups.
+  ///
+  /// The filter only applies at the root level. Tiers always show their own
+  /// children. A filter whose group is not visible falls back to all groups
+  /// without clearing the id.
+  String? get groupFilterId => _groupFilterId;
+
+  /// Narrows the root command list to [groupId], or clears it with null.
+  void setGroupFilter(String? groupId) {
+    if (_disposed) return;
+    _groupFilterId = groupId;
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
   /// Updates the query and filters the visible items.
   void setQuery(String value) {
     if (_disposed || value == _query) return;
     _query = value;
+    _groupFilterId = null;
     _selectedIndex = 0;
     _normalizeSelection();
     _notifySafely();
@@ -428,6 +447,9 @@ class LdCommandPaletteController extends ChangeNotifier {
   void pushTier(LdCommandItem item) {
     if (_disposed) return;
     _tiers.add(item);
+    if (_query.isNotEmpty) {
+      _groupFilterId = null;
+    }
     _query = '';
     _selectedIndex = 0;
     _normalizeSelection();
@@ -438,6 +460,9 @@ class LdCommandPaletteController extends ChangeNotifier {
   void popTier() {
     if (_disposed || _tiers.isEmpty) return;
     _tiers.removeLast();
+    if (_query.isNotEmpty) {
+      _groupFilterId = null;
+    }
     _query = '';
     _selectedIndex = 0;
     _normalizeSelection();
@@ -580,6 +605,25 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
+  /// Root groups after scope composition and query filtering.
+  ///
+  /// This intentionally ignores tiers and the console group filter so the
+  /// console can build its rail from the same query result.
+  List<LdCommandGroup> get _queryGroups {
+    final groups = composedGroups;
+    final normalized = _normalizedQuery;
+    if (normalized.isEmpty) return groups;
+
+    final result = <LdCommandGroup>[];
+    for (final group in groups) {
+      final items = _filterItems(group.items, normalized);
+      if (items.isNotEmpty) {
+        result.add(group._withItems(items));
+      }
+    }
+    return result;
+  }
+
   /// Groups after applying the query at the current root or tier level.
   List<LdCommandGroup> get visibleGroups {
     final normalized = _normalizedQuery;
@@ -597,17 +641,15 @@ class LdCommandPaletteController extends ChangeNotifier {
       ];
     }
 
-    final groups = composedGroups;
-    if (normalized.isEmpty) return groups;
+    final groups = _queryGroups;
+    final filter = _groupFilterId;
+    if (filter == null) return groups;
 
-    final result = <LdCommandGroup>[];
-    for (final group in groups) {
-      final items = _filterItems(group.items, normalized);
-      if (items.isNotEmpty) {
-        result.add(group._withItems(items));
-      }
-    }
-    return result;
+    final matches = [
+      for (final group in groups)
+        if (group.id == filter) group,
+    ];
+    return matches.isEmpty ? groups : matches;
   }
 
   /// Flat items visible at the current root or tier level.
@@ -760,6 +802,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _dismissedScopeIds.add(scopeId);
     _tiers.clear();
     _query = '';
+    _groupFilterId = null;
     _selectedIndex = 0;
     _normalizeSelection();
     _notifySafely();
