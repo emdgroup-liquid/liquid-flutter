@@ -242,7 +242,7 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
 
   bool get canRetry => _retryController.state.canRetry;
 
-  bool get canTrigger => !_isDisabled && (_isIdle || canRetry || (_isResult && config.allowResubmit));
+  bool get canTrigger => !_isDisabled && (_isIdle || (_isError && canRetry) || (_isResult && config.allowResubmit));
 
   Future<void> trigger() async {
     if (!canTrigger) {
