@@ -43,12 +43,14 @@ import 'package:liquid/components/layout/selectable_list.dart';
 import 'package:liquid/components/layout/spring.dart';
 import 'package:liquid/components/material.dart';
 
+import 'package:liquid/demos/command_palette/command_palette_demo.dart';
 import 'package:liquid/demos/layout_documentation.dart';
 import 'package:liquid/demos/movie_demo.dart';
 import 'package:liquid/demos/projects/pages.dart';
 import 'package:liquid/demos/projects/repo.dart';
 import 'package:liquid/demos/radius_documentation.dart';
 import 'package:liquid/demos/task_demo/repository.dart';
+import 'package:liquid/demos/task_demo/task_palette.dart';
 import 'package:liquid/demos/task_demo/task.dart';
 import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
@@ -64,8 +66,6 @@ import 'package:liquid/patterns/monkey_sorting_filtering.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'components/bento_gallery.dart';
-import 'experiments/command_palette_prototype/command_palette_prototype_page.dart';
-import 'experiments/command_palette_prototype/monkey_palette.dart';
 import 'experiments/metaball_experiment.dart';
 import 'components/form_elements/markdown_editor.dart';
 import 'components/data_display/table.dart';
@@ -130,7 +130,7 @@ class AppRouter {
             createPage: const TaskCreatePage(),
             masterPage: TaskMasterPage(),
             modelBuilder: (context, state) => taskModel(context),
-            shellBuilder: (context, state, child) => MonkeyPaletteHost(
+            shellBuilder: (context, state, child) => TaskPaletteHost(
               child: LdMonkeyShell<Task, int>(masterPage: const TaskMasterPage(), child: child),
             ),
           ),
@@ -475,9 +475,9 @@ class AppRouter {
                 NoTransitionPage<void>(key: state.pageKey, child: const MetaballExperiment()),
           ),
           GoRoute(
-            path: "/experiments/command-palette",
+            path: "/components/command-palette",
             pageBuilder: (context, state) =>
-                NoTransitionPage<void>(key: state.pageKey, child: const CommandPalettePrototypePage()),
+                NoTransitionPage<void>(key: state.pageKey, child: const CommandPaletteDemoPage()),
           ),
           GoRoute(
             path: "/components/markdown",
