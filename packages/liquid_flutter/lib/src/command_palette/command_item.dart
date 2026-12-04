@@ -99,6 +99,67 @@ final class LdCommand extends LdCommandItem {
   final FutureOr<LdCommandDisposition> Function(LdCommandInvocation invocation)? invoke;
 }
 
+/// A command that runs asynchronous work through an [LdSubmitController].
+///
+/// Exactly one of [config] or [controller] must be supplied. With [config] the
+/// palette creates and owns a controller lazily for this command's [id]. With
+/// [controller] the palette only observes and triggers the supplied controller;
+/// its owner remains responsible for the argument and disposal.
+final class LdSubmitCommand<Result> extends LdCommandItem {
+  LdSubmitCommand({
+    required super.id,
+    required super.title,
+    super.subtitle,
+    super.leading,
+    super.trailing,
+    super.color,
+    super.searchText,
+    super.keywords,
+    super.shortcuts,
+    super.disabled,
+    super.children,
+    this.config,
+    this.controller,
+    this.resultDisposition = LdCommandDisposition.dismiss,
+    this.resultBuilder,
+  })  : assert(
+          config != null || controller != null,
+          'LdSubmitCommand requires either config or controller.',
+        ),
+        assert(
+          config == null || controller == null,
+          'LdSubmitCommand accepts only one of config or controller.',
+        ),
+        assert(
+          config == null || !config.autoTrigger,
+          'LdSubmitCommand configs must not set autoTrigger; '
+          'the palette is the trigger.',
+        ),
+        assert(
+          resultBuilder == null || resultDisposition == LdCommandDisposition.stayOpen,
+          'resultBuilder requires resultDisposition to be stayOpen.',
+        );
+
+  /// Configuration for a controller owned by the palette.
+  final LdSubmitConfig<Result, LdCommandInvocation>? config;
+
+  /// Externally owned controller that the palette observes and triggers.
+  ///
+  /// The palette never sets its argument and never disposes it.
+  final LdSubmitController<dynamic, dynamic>? controller;
+
+  /// What happens when the submit reaches a result.
+  ///
+  /// Errors always keep the palette open. Defaults to
+  /// [LdCommandDisposition.dismiss].
+  final LdCommandDisposition resultDisposition;
+
+  /// Builds an inline result while the palette stays open.
+  ///
+  /// Requires [resultDisposition] to be [LdCommandDisposition.stayOpen].
+  final LdSubmitResultBuilder<Result, LdCommandInvocation>? resultBuilder;
+}
+
 String _ldCommandText(Widget? widget) {
   if (widget == null) return '';
   if (widget is Text) {
