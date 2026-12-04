@@ -26,6 +26,14 @@ LdMonkeyAction<T, IdType> deleteAction<T extends Identifiable<IdType>, IdType>({
           minSelectionCount: 1,
           maxSelectionCount: null,
         ),
+        LdMonkeyActionVisibility(
+          location: LdMonkeyActionLocation.palette,
+          minSelectionCount: 1,
+        ),
+        LdMonkeyActionVisibility(
+          location: LdMonkeyActionLocation.palette,
+          isVisible: (ctx) => ctx.selection.viewing.isNotEmpty,
+        ),
       },
       shortcutActivators: {
         SingleActivator(LogicalKeyboardKey.delete),

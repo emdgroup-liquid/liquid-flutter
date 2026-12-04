@@ -17,6 +17,10 @@ LdMonkeyAction<T, IdType> showSelection<T extends Identifiable<IdType>, IdType>(
           minSelectionCount: 1,
           maxSelectionCount: null,
         ),
+        LdMonkeyActionVisibility(
+          location: LdMonkeyActionLocation.palette,
+          minSelectionCount: 1,
+        ),
       },
       builder: (ctx, trigger) {
         final shouldShow =
