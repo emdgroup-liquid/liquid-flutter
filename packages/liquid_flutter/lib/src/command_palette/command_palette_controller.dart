@@ -195,11 +195,7 @@ class LdCommandPaletteController extends ChangeNotifier {
       }
     }
 
-    final controller = supplied ??
-        LdSubmitController<Result, LdCommandInvocation>(
-          config: command.config!,
-          arg: ValueNotifier<LdCommandInvocation?>(null),
-        );
+    final controller = supplied ?? command._createOwnedController();
     final owned = supplied == null;
 
     final entry = _LdSubmitEntry(
@@ -448,6 +444,18 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
+  bool _canActivate(LdCommandItem item) {
+    if (item.disabled) return false;
+    if (item is LdSubmitCommand) {
+      final submit = item.controller ?? submitControllerForId(item.id);
+      if (submit != null) {
+        if (submit.state.type == LdSubmitStateType.loading) return false;
+        if (item.children.isEmpty && !submit.canTrigger) return false;
+      }
+    }
+    return true;
+  }
+
   /// Activates [item], or the current selection when omitted.
   ///
   /// Commands with children push a tier instead of invoking. A command with a
@@ -460,7 +468,7 @@ class LdCommandPaletteController extends ChangeNotifier {
   ]) async {
     if (_disposed) return;
     final target = item ?? selectedItem;
-    if (target == null || target.disabled) return;
+    if (target == null || !_canActivate(target)) return;
     if (context != null) {
       _context = context;
     }

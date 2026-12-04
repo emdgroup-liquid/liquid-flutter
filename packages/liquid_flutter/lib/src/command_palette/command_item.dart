@@ -158,6 +158,29 @@ final class LdSubmitCommand<Result> extends LdCommandItem {
   ///
   /// Requires [resultDisposition] to be [LdCommandDisposition.stayOpen].
   final LdSubmitResultBuilder<Result, LdCommandInvocation>? resultBuilder;
+
+  /// Creates the palette-owned controller with [Result] still bound.
+  LdSubmitController<dynamic, dynamic> _createOwnedController() {
+    return LdSubmitController<Result, LdCommandInvocation>(
+      config: config!,
+      arg: ValueNotifier<LdCommandInvocation?>(null),
+    );
+  }
+
+  bool get _hasResultRenderer => resultBuilder != null;
+
+  /// Renders a result while keeping [Result] bound through type erasure.
+  Widget _buildResult(
+    BuildContext context,
+    dynamic result,
+    LdSubmitController<dynamic, dynamic> controller,
+  ) {
+    return resultBuilder!(
+      context,
+      result as Result,
+      controller as LdSubmitController<Result, LdCommandInvocation>,
+    );
+  }
 }
 
 String _ldCommandText(Widget? widget) {

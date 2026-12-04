@@ -152,7 +152,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
 
   Future<void> _activate([LdCommandItem? item]) async {
     final target = item ?? controller.selectedItem;
-    if (target == null || target.disabled) return;
+    if (target == null || !controller._canActivate(target)) return;
 
     await controller.activate(target, context);
     if (!mounted) return;
@@ -389,6 +389,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
             key: ValueKey<String>('LdCommandPalette.row.${item.id}'),
             child: LdCommandPaletteRow(
               key: key,
+              paletteController: controller,
               item: item,
               selected: index == controller.selectedIndex,
               onTap: () => _activate(item),
