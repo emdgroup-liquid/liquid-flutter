@@ -39,3 +39,17 @@ Open the matching file when work touches that area (YAML frontmatter at the top 
 - **[LdSubmit usage](.cursor/rules/ldsubmit_usage.mdc)** — Async actions, loading, and submit flows with `LdSubmit`.
 - **[LdSubmit errors](.cursor/rules/ldsubmit_errors.mdc)** — Error handling patterns for `LdSubmit` and async UX.
 - **[LdSubmit best practices](.cursor/rules/ldsubmit_best_practices.mdc)** — Conventions and maintainability for `LdSubmit`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `emdgroup-liquid/liquid-flutter`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical triage labels, using the default names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context: `GLOSSARY-MAP.md` points to per-package `GLOSSARY.md` files; system-wide ADRs live in `docs/adr/`. See `docs/agents/domain.md`.
