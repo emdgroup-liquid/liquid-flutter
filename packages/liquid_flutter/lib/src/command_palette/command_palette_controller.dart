@@ -660,6 +660,43 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
+  /// The most specific mounted scope, or null when no scope is active.
+  LdCommandScope? get deepestScope {
+    final scopes = activeScopes;
+    return scopes.isEmpty ? null : scopes.last;
+  }
+
+  /// Moves the selection to the first enabled item of the next/previous group.
+  void moveGroup(int delta) {
+    if (_disposed || delta == 0) return;
+    final groups = visibleGroups;
+    if (groups.isEmpty) return;
+
+    final items = visibleItems;
+    final current = selectedIndex;
+
+    var groupIndex = groups.length - 1;
+    var offset = 0;
+    for (var i = 0; i < groups.length; i++) {
+      offset += groups[i].items.length;
+      if (current < offset) {
+        groupIndex = i;
+        break;
+      }
+    }
+
+    final nextGroup = (groupIndex + delta).clamp(0, groups.length - 1);
+    var target = 0;
+    for (var i = 0; i < nextGroup; i++) {
+      target += groups[i].items.length;
+    }
+    if (target >= items.length) return;
+
+    _selectedIndex = target;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
   void _normalizeSelection() {
     final items = visibleItems;
     if (items.isEmpty) {
