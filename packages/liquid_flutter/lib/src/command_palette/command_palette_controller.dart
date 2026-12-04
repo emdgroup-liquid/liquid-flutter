@@ -1,0 +1,643 @@
+part of 'command_palette.dart';
+
+/// The result of activating a command.
+class LdCommandSelection {
+  const LdCommandSelection({
+    required this.command,
+    required this.path,
+    required this.scopes,
+    this.value,
+  });
+
+  /// The activated command.
+  final LdCommandItem command;
+
+  /// Tier path ending in [command].
+  final List<LdCommandItem> path;
+
+  /// Scopes that were active when the command was activated.
+  final List<LdCommandScope> scopes;
+
+  /// Value supplied by the command, or its id for pure-data commands.
+  final Object? value;
+
+  /// Convenience view of [scopes] as ids.
+  List<String> get scopeIds => [for (final scope in scopes) scope.id];
+}
+
+/// Context passed to a command's `invoke` callback.
+class LdCommandInvocation {
+  LdCommandInvocation._({
+    required LdCommandPaletteController controller,
+    required BuildContext? context,
+    required this.query,
+    required this.selectedIds,
+    required this.command,
+    required this.path,
+    required this.scopes,
+  })  : _controller = controller,
+        _context = context;
+
+  final LdCommandPaletteController _controller;
+  final BuildContext? _context;
+
+  /// The app context captured when the palette was opened.
+  ///
+  /// Throws if the controller was used without a context and the command tries
+  /// to access it.
+  BuildContext get context => _context!;
+
+  /// Query at the moment of activation.
+  final String query;
+
+  /// Ids supplied by a bridge for the current app selection.
+  final Set<String> selectedIds;
+
+  /// The command being invoked.
+  final LdCommandItem command;
+
+  /// Tier path ending in [command].
+  final List<LdCommandItem> path;
+
+  /// Scopes that were active at activation time.
+  final List<LdCommandScope> scopes;
+
+  bool _closeRequested = false;
+
+  /// Pushes [item] as a tier.
+  void pushTier(LdCommandItem item) => _controller.pushTier(item);
+
+  /// Pops the current tier.
+  void popTier() => _controller.popTier();
+
+  /// Closes the palette and completes its selection with [value].
+  void close([Object? value]) {
+    if (_closeRequested) return;
+    _closeRequested = true;
+    _controller._closeFromInvocation(this, value);
+  }
+}
+
+class _LdScopeEntry {
+  const _LdScopeEntry({
+    required this.token,
+    required this.depth,
+    required this.sequence,
+    required this.scope,
+    this.parentToken,
+  });
+
+  final Object token;
+  final int depth;
+  final int sequence;
+  final LdCommandScope scope;
+
+  /// Token of the enclosing scope, when registered through a scope provider.
+  final Object? parentToken;
+}
+
+/// Owns command scope registration and composition.
+///
+/// The controller is deliberately independent from the palette UI so it can be
+/// exercised without pumping widgets.
+class LdCommandPaletteController extends ChangeNotifier {
+  final List<_LdScopeEntry> _entries = [];
+  int _sequence = 0;
+  final Set<String> _dismissedScopeIds = {};
+
+  bool _disposed = false;
+  bool _notificationScheduled = false;
+  String _query = '';
+  final List<LdCommandItem> _tiers = [];
+  int _selectedIndex = 0;
+  bool _isOpen = false;
+  LdScopeMode? _modeOverride;
+  LdCommandSelection? _selection;
+  Set<String> _selectedIds = const {};
+  BuildContext? _context;
+
+  /// Registers [scope] at [depth] and returns a token for updates/removal.
+  ///
+  /// [parentToken] links the contribution to its enclosing scope. The scope
+  /// provider supplies it automatically; direct controller users may omit it,
+  /// in which case registration order is used to infer nested subtrees.
+  Object registerScope(
+    LdCommandScope scope, {
+    required int depth,
+    Object? parentToken,
+  }) {
+    final token = Object();
+    if (_disposed) return token;
+    _entries.add(
+      _LdScopeEntry(
+        token: token,
+        depth: depth,
+        sequence: _sequence++,
+        scope: scope,
+        parentToken: parentToken,
+      ),
+    );
+    _normalizeSelection();
+    _notifySafely();
+    return token;
+  }
+
+  /// Whether the palette is currently open.
+  bool get isOpen => _isOpen;
+
+  /// Opens the palette, resetting transient query, tier and scope-dismissal
+  /// state so each opening reflects the currently mounted scopes.
+  ///
+  /// [mode] overrides every scope's composition mode for this opening.
+  void open({
+    LdScopeMode? mode,
+    Set<String>? selectedIds,
+    BuildContext? context,
+  }) {
+    if (_disposed) return;
+    _isOpen = true;
+    _modeOverride = mode;
+    _query = '';
+    _tiers.clear();
+    _dismissedScopeIds.clear();
+    _selectedIndex = 0;
+    _selection = null;
+    if (selectedIds != null) {
+      _selectedIds = Set.of(selectedIds);
+    }
+    if (context != null) {
+      _context = context;
+    }
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// The selection produced by the last activation, if any.
+  LdCommandSelection? get selection => _selection;
+
+  /// Alias for [selection], matching the palette's result terminology.
+  LdCommandSelection? get result => _selection;
+
+  /// Ids supplied by a bridge for the current app selection.
+  Set<String> get selectedIds => Set.unmodifiable(_selectedIds);
+
+  set selectedIds(Set<String> value) {
+    if (_disposed) return;
+    _selectedIds = Set.of(value);
+    _notifySafely();
+  }
+
+  /// Closes the palette without producing a command selection.
+  void close([Object? value]) {
+    if (_disposed) return;
+    _isOpen = false;
+    _notifySafely();
+  }
+
+  /// Replaces the scope previously registered under [token].
+  void updateScope(Object token, LdCommandScope scope) {
+    if (_disposed) return;
+    final index = _entries.indexWhere((entry) => entry.token == token);
+    if (index < 0) return;
+    final entry = _entries[index];
+    _entries[index] = _LdScopeEntry(
+      token: entry.token,
+      depth: entry.depth,
+      sequence: entry.sequence,
+      scope: scope,
+      parentToken: entry.parentToken,
+    );
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// Removes the registration associated with [token].
+  void unregisterScope(Object token) {
+    if (_disposed) return;
+    final length = _entries.length;
+    _entries.removeWhere((entry) => entry.token == token);
+    if (_entries.length != length) {
+      _normalizeSelection();
+      _notifySafely();
+    }
+  }
+
+  /// Mounted scopes that have not been dismissed, ordered root to leaf.
+  List<LdCommandScope> get activeScopes {
+    return [for (final entry in _activeEntries()) entry.scope];
+  }
+
+  /// The composed group list after applying scope modes and deduplication.
+  List<LdCommandGroup> get composedGroups {
+    final groups = <LdCommandGroup>[];
+    for (final scope in activeScopes) {
+      if ((_modeOverride ?? scope.mode) == LdScopeMode.replace) {
+        groups.clear();
+      }
+      groups.addAll(scope.groups);
+    }
+    return _dedupeGroups(groups);
+  }
+
+  /// Current search query.
+  String get query => _query;
+
+  set query(String value) => setQuery(value);
+
+  /// Updates the query and filters the visible items.
+  void setQuery(String value) {
+    if (_disposed || value == _query) return;
+    _query = value;
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// The active tier stack. The last entry is the tier currently shown.
+  List<LdCommandItem> get tiers => List.unmodifiable(_tiers);
+
+  /// The command whose children are currently shown, if any.
+  LdCommandItem? get currentTier => _tiers.isEmpty ? null : _tiers.last;
+
+  /// Searchable title of [currentTier].
+  String? get tierTitle => currentTier?.titleText;
+
+  /// Whether [popTier] would leave a tier.
+  bool get canPopTier => _tiers.isNotEmpty;
+
+  /// Pushes [item] as a tier and shows its children.
+  void pushTier(LdCommandItem item) {
+    if (_disposed) return;
+    _tiers.add(item);
+    _query = '';
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// Leaves the current tier and returns to the previous level.
+  void popTier() {
+    if (_disposed || _tiers.isEmpty) return;
+    _tiers.removeLast();
+    _query = '';
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// Activates [item], or the current selection when omitted.
+  ///
+  /// Commands with children push a tier instead of invoking. A command with a
+  /// null `invoke` callback is pure data: it closes the palette and selects its
+  /// id. Otherwise the callback's disposition decides whether the palette
+  /// closes.
+  Future<void> activate([
+    LdCommandItem? item,
+    BuildContext? context,
+  ]) async {
+    if (_disposed) return;
+    final target = item ?? selectedItem;
+    if (target == null || target.disabled) return;
+    if (context != null) {
+      _context = context;
+    }
+
+    if (target.children.isNotEmpty) {
+      pushTier(target);
+      return;
+    }
+
+    final path = List<LdCommandItem>.unmodifiable([..._tiers, target]);
+    final scopes = List<LdCommandScope>.unmodifiable(activeScopes);
+    final invoke = target is LdCommand ? target.invoke : null;
+
+    if (invoke == null) {
+      _selection = LdCommandSelection(
+        command: target,
+        path: path,
+        scopes: scopes,
+        value: target.id,
+      );
+      _isOpen = false;
+      _notifySafely();
+      return;
+    }
+
+    final invocation = LdCommandInvocation._(
+      controller: this,
+      context: _context,
+      query: _query,
+      selectedIds: Set.unmodifiable(_selectedIds),
+      command: target,
+      path: path,
+      scopes: scopes,
+    );
+
+    final result = invoke(invocation);
+    if (result is Future<LdCommandDisposition>) {
+      final disposition = await result;
+      _applyDisposition(invocation, disposition);
+    } else {
+      _applyDisposition(invocation, result);
+    }
+  }
+
+  void _applyDisposition(
+    LdCommandInvocation invocation,
+    LdCommandDisposition disposition,
+  ) {
+    if (invocation._closeRequested) return;
+    if (disposition == LdCommandDisposition.dismiss) {
+      _selection = LdCommandSelection(
+        command: invocation.command,
+        path: invocation.path,
+        scopes: invocation.scopes,
+      );
+      _isOpen = false;
+    }
+    _notifySafely();
+  }
+
+  void _closeFromInvocation(LdCommandInvocation invocation, Object? value) {
+    if (_disposed) return;
+    _selection = LdCommandSelection(
+      command: invocation.command,
+      path: invocation.path,
+      scopes: invocation.scopes,
+      value: value,
+    );
+    _isOpen = false;
+    _notifySafely();
+  }
+
+  /// Groups after applying the query at the current root or tier level.
+  List<LdCommandGroup> get visibleGroups {
+    final normalized = _normalizedQuery;
+
+    if (_tiers.isNotEmpty) {
+      final tier = _tiers.last;
+      final items = normalized.isEmpty ? tier.children : _filterItems(tier.children, normalized);
+      if (items.isEmpty) return const [];
+      return [
+        LdCommandGroup(
+          id: '__tier__',
+          title: tier.titleText,
+          items: items,
+        ),
+      ];
+    }
+
+    final groups = composedGroups;
+    if (normalized.isEmpty) return groups;
+
+    final result = <LdCommandGroup>[];
+    for (final group in groups) {
+      final items = _filterItems(group.items, normalized);
+      if (items.isNotEmpty) {
+        result.add(group._withItems(items));
+      }
+    }
+    return result;
+  }
+
+  /// Flat items visible at the current root or tier level.
+  List<LdCommandItem> get visibleItems => [
+        for (final group in visibleGroups) ...group.items,
+      ];
+
+  /// Index of the selected item in [visibleItems], or -1 when there is none.
+  int get selectedIndex {
+    final items = visibleItems;
+    if (items.isEmpty) return -1;
+    return _selectedIndex.clamp(0, items.length - 1);
+  }
+
+  /// The selected item, or null when the visible list is empty.
+  LdCommandItem? get selectedItem {
+    final index = selectedIndex;
+    if (index < 0) return null;
+    return visibleItems[index];
+  }
+
+  /// Selects [index] in [visibleItems], clamped to the available range.
+  void selectIndex(int index) {
+    if (_disposed) return;
+    final items = visibleItems;
+    if (items.isEmpty) {
+      _selectedIndex = 0;
+    } else {
+      _selectedIndex = index.clamp(0, items.length - 1);
+    }
+    _notifySafely();
+  }
+
+  /// Moves the selection by [delta] enabled items, wrapping at both ends.
+  void moveSelection(int delta) {
+    if (_disposed || delta == 0) return;
+    final items = visibleItems;
+    if (items.isEmpty) return;
+
+    final enabledIndices = [
+      for (var i = 0; i < items.length; i++)
+        if (!items[i].disabled) i,
+    ];
+    if (enabledIndices.isEmpty) return;
+
+    final current = selectedIndex;
+    final currentPosition = enabledIndices.indexOf(current);
+
+    int nextPosition;
+    if (currentPosition < 0) {
+      nextPosition = delta > 0 ? 0 : enabledIndices.length - 1;
+    } else {
+      nextPosition = (currentPosition + delta) % enabledIndices.length;
+      if (nextPosition < 0) nextPosition += enabledIndices.length;
+    }
+
+    _selectedIndex = enabledIndices[nextPosition];
+    _notifySafely();
+  }
+
+  void _normalizeSelection() {
+    final items = visibleItems;
+    if (items.isEmpty) {
+      _selectedIndex = 0;
+      return;
+    }
+
+    if (_selectedIndex >= items.length) {
+      _selectedIndex = items.length - 1;
+    } else if (_selectedIndex < 0) {
+      _selectedIndex = 0;
+    }
+
+    if (!items[_selectedIndex].disabled) return;
+
+    for (var i = _selectedIndex + 1; i < items.length; i++) {
+      if (!items[i].disabled) {
+        _selectedIndex = i;
+        return;
+      }
+    }
+    for (var i = _selectedIndex - 1; i >= 0; i--) {
+      if (!items[i].disabled) {
+        _selectedIndex = i;
+        return;
+      }
+    }
+  }
+
+  String get _normalizedQuery => _query.trim().toLowerCase();
+
+  List<LdCommandItem> _filterItems(List<LdCommandItem> items, String query) {
+    return [
+      for (final item in items)
+        if (_matches(item, query)) item,
+    ];
+  }
+
+  bool _matches(LdCommandItem item, String query) {
+    if (item.titleText.toLowerCase().contains(query)) return true;
+    if (item.subtitleText.toLowerCase().contains(query)) return true;
+    if (item.keywords.any((keyword) => keyword.toLowerCase().contains(query))) {
+      return true;
+    }
+    return item.children.any((child) => _matches(child, query));
+  }
+
+  /// Dismisses [scopeId] and every scope nested below it.
+  void dismissScope(String scopeId) {
+    if (_disposed) return;
+    if (_dismissedScopeIds.contains(scopeId)) return;
+    if (!_entries.any((entry) => entry.scope.id == scopeId)) return;
+    _dismissedScopeIds.add(scopeId);
+    _tiers.clear();
+    _query = '';
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  List<_LdScopeEntry> _activeEntries() {
+    final sorted = [..._entries]..sort((a, b) {
+        final depth = a.depth.compareTo(b.depth);
+        return depth != 0 ? depth : a.sequence.compareTo(b.sequence);
+      });
+
+    final hidden = _hiddenTokens();
+    return [
+      for (final entry in sorted)
+        if (!hidden.contains(entry.token)) entry,
+    ];
+  }
+
+  /// Collects the tokens hidden by [dismissScope].
+  ///
+  /// Provider registrations carry an explicit parent token, so their subtrees
+  /// are exact even when sibling scopes are interleaved by depth. Manual
+  /// registrations fall back to mount order, where descendants follow their
+  /// ancestor until the next entry at the same or a shallower depth.
+  Set<Object> _hiddenTokens() {
+    final hidden = <Object>{};
+    final children = <Object, List<_LdScopeEntry>>{};
+
+    for (final entry in _entries) {
+      final parentToken = entry.parentToken;
+      if (parentToken != null) {
+        children.putIfAbsent(parentToken, () => []).add(entry);
+      }
+    }
+
+    void hideTree(Object token) {
+      if (!hidden.add(token)) return;
+      for (final child in children[token] ?? const <_LdScopeEntry>[]) {
+        hideTree(child.token);
+      }
+    }
+
+    final manual = [
+      for (final entry in _entries)
+        if (entry.parentToken == null) entry,
+    ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+
+    for (var i = 0; i < manual.length; i++) {
+      final entry = manual[i];
+      if (!_dismissedScopeIds.contains(entry.scope.id)) continue;
+
+      hideTree(entry.token);
+      for (var j = i + 1; j < manual.length; j++) {
+        final descendant = manual[j];
+        if (descendant.depth <= entry.depth) break;
+        hideTree(descendant.token);
+      }
+    }
+
+    for (final entry in _entries) {
+      if (_dismissedScopeIds.contains(entry.scope.id)) {
+        hideTree(entry.token);
+      }
+    }
+
+    return hidden;
+  }
+
+  List<LdCommandGroup> _dedupeGroups(List<LdCommandGroup> groups) {
+    final winners = <String, LdCommandItem>{};
+    for (final group in groups) {
+      for (final item in group.items) {
+        winners[item.id] = item;
+      }
+    }
+
+    final seen = <String>{};
+    final result = <LdCommandGroup>[];
+    for (final group in groups) {
+      final items = <LdCommandItem>[];
+      for (final item in group.items) {
+        if (seen.add(item.id)) {
+          items.add(winners[item.id]!);
+        }
+      }
+      // Keep declared groups even when all their commands were superseded by
+      // deeper scopes. An empty query should still show the group structure;
+      // filtering removes groups with no matches.
+      result.add(group._withItems(items));
+    }
+    return result;
+  }
+
+  void _notifySafely() {
+    if (_disposed) return;
+
+    // Pure Dart tests do not initialize a binding. In that case notifying is
+    // always safe because there is no build phase to avoid.
+    SchedulerBinding? scheduler;
+    try {
+      scheduler = SchedulerBinding.instance;
+    } catch (_) {
+      scheduler = null;
+    }
+
+    if (scheduler == null) {
+      notifyListeners();
+      return;
+    }
+
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      if (_notificationScheduled) return;
+      _notificationScheduled = true;
+      scheduler.addPostFrameCallback((_) {
+        _notificationScheduled = false;
+        if (!_disposed) notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

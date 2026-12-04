@@ -24,6 +24,7 @@ export 'src/color/tokens/green.dart';
 export 'src/color/tokens/red.dart';
 export 'src/color/tokens/sky.dart';
 export 'src/color/tokens/zinc.dart';
+export 'src/command_palette/command_palette.dart';
 export 'src/container.dart';
 export 'src/context_menu.dart';
 export 'src/date_picker.dart';
