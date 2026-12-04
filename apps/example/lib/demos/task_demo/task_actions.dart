@@ -39,6 +39,37 @@ bool _hasDoneInSelection(LdMonkeyActionContext<Task, int> ctx) {
   return false;
 }
 
+/// Palette visibility is evaluated with [LdMonkeyActionLocation.palette],
+/// whose adaptive selection is the master selection. Detail actions should
+/// still follow the item being viewed, matching their app-bar predicates.
+Set<int> _paletteActionTargets(LdMonkeyActionContext<Task, int> ctx) {
+  return ctx.selection.viewing.isNotEmpty ? ctx.selection.viewing : ctx.selectedIds;
+}
+
+bool _hasTodoInPalette(LdMonkeyActionContext<Task, int> ctx) {
+  for (final id in _paletteActionTargets(ctx)) {
+    final item = ctx.listController.getItemById(id);
+    if (item?.value?.done == false) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _hasDoneInPalette(LdMonkeyActionContext<Task, int> ctx) {
+  for (final id in _paletteActionTargets(ctx)) {
+    final item = ctx.listController.getItemById(id);
+    if (item?.value?.done == true) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _hasSinglePaletteTarget(LdMonkeyActionContext<Task, int> ctx) {
+  return _paletteActionTargets(ctx).length == 1;
+}
+
 List<LdMonkeyAction<Task, int>> taskActions = [
   refreshAction<Task, int>(),
   reactiveCreateAction<Task, int>(routeConfig: taskRouteConfig),
@@ -60,6 +91,7 @@ List<LdMonkeyAction<Task, int>> taskActions = [
             maxSelectionCount: null,
             isVisible: _hasTodoInSelection,
           ),
+          LdMonkeyActionVisibility(location: LdMonkeyActionLocation.palette, isVisible: _hasTodoInPalette),
         },
         shortcutActivators: {SingleActivator(LogicalKeyboardKey.keyD)},
         submitConfig: (_) => const LdMonkeySubmitConfig(loadingText: "Marking as done", allowResubmit: true),
@@ -93,6 +125,7 @@ List<LdMonkeyAction<Task, int>> taskActions = [
             maxSelectionCount: null,
             isVisible: (ctx) => _hasDoneInSelection(ctx),
           ),
+          LdMonkeyActionVisibility(location: LdMonkeyActionLocation.palette, isVisible: _hasDoneInPalette),
         },
         shortcutActivators: {SingleActivator(LogicalKeyboardKey.keyU)},
         submitConfig: (_) => const LdMonkeySubmitConfig(loadingText: "Marking as undone", allowResubmit: true),
@@ -121,6 +154,7 @@ List<LdMonkeyAction<Task, int>> taskActions = [
         minSelectionCount: 1,
         maxSelectionCount: 1,
       ),
+      LdMonkeyActionVisibility(location: LdMonkeyActionLocation.palette, isVisible: _hasSinglePaletteTarget),
     },
     submitConfig: (_) => const LdMonkeySubmitConfig(loadingText: 'Setting due date to today', allowResubmit: true),
     onSubmit: (ctx) async {
@@ -146,6 +180,7 @@ List<LdMonkeyAction<Task, int>> taskActions = [
         minSelectionCount: 1,
         maxSelectionCount: 1,
       ),
+      LdMonkeyActionVisibility(location: LdMonkeyActionLocation.palette, isVisible: _hasSinglePaletteTarget),
     },
     submitConfig: (_) => const LdMonkeySubmitConfig(loadingText: 'Applying external edit', allowResubmit: true),
     onSubmit: (ctx) async {
@@ -172,6 +207,7 @@ List<LdMonkeyAction<Task, int>> taskActions = [
         maxSelectionCount: 1,
       ),
       LdMonkeyActionVisibility(location: LdMonkeyActionLocation.context, minSelectionCount: 1, maxSelectionCount: 1),
+      LdMonkeyActionVisibility(location: LdMonkeyActionLocation.palette, isVisible: _hasSinglePaletteTarget),
     },
     shortcutActivators: {SingleActivator(LogicalKeyboardKey.keyD, meta: true)},
     submitConfig: (_) => const LdMonkeySubmitConfig(loadingText: "Duplicating"),

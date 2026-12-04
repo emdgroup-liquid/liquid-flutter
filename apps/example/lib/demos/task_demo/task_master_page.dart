@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:liquid/demos/task_demo/task.dart';
-import 'package:liquid/experiments/command_palette_prototype/monkey_palette.dart';
+import 'package:liquid/demos/task_demo/task_palette.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +11,7 @@ class TaskMasterPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MonkeyActionPaletteScope<Task, int>(
+    return LdMonkeyActionPaletteScope<Task, int>(
       id: "task-master",
       label: "Tasks",
       searchHint: "task actions",
@@ -31,7 +31,7 @@ class TaskMasterPage extends StatelessWidget {
               LdAppBarAction(
                 tooltip: "Open the action palette (⌘K)",
                 leading: const Icon(LucideIcons.command),
-                onPressed: () => MonkeyPaletteOpenScope.openPaletteOf(context),
+                onPressed: () => TaskPaletteScope.openPaletteOf(context),
                 child: const Text("Actions"),
               ),
             ],

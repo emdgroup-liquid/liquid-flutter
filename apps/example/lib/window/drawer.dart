@@ -89,12 +89,7 @@ const components = [
 
   // Navigation & Interaction
   _Component("Metaball (Experiment)", "/experiments/metaball", LucideIcons.sparkles, ComponentCategory.interaction),
-  _Component(
-    "Command Palette (prototype)",
-    "/experiments/command-palette",
-    LucideIcons.command,
-    ComponentCategory.interaction,
-  ),
+  _Component("Command Palette", "/components/command-palette", LucideIcons.command, ComponentCategory.interaction),
   _Component("Action Runner", "/components/action-runner", LucideIcons.tableOfContents, ComponentCategory.interaction),
   _Component("Breadcrumb", "/components/breadcrumb", LucideIcons.arrowRight, ComponentCategory.interaction),
   _Component("Button", "/components/button", LucideIcons.pointer, ComponentCategory.interaction),
