@@ -6,87 +6,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_test_utils/ld_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
-LdCommand _command(
-  String id, {
-  String? title,
-  String? subtitle,
-  List<LdCommandItem> children = const [],
-  bool disabled = false,
-  Set<ShortcutActivator> shortcuts = const {},
-}) {
-  return LdCommand(
-    id: id,
-    title: Text(title ?? id),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    children: children,
-    disabled: disabled,
-    shortcuts: shortcuts,
-  );
-}
-
-LdCommandGroup _group(
-  String id,
-  String title,
-  List<LdCommandItem> items,
-) {
-  return LdCommandGroup(id: id, title: title, items: items);
-}
-
-LdCommandPaletteController _controllerWithGroups(
-  List<LdCommandGroup> groups, {
-  String scopeId = 'root',
-}) {
-  final controller = LdCommandPaletteController();
-  controller.registerScope(
-    LdCommandScope(id: scopeId, title: scopeId, groups: groups),
-    depth: 1,
-  );
-  return controller;
-}
-
-Widget _harness(
-  LdCommandPaletteController controller, {
-  LdCommandPalettePresentation presentation = LdCommandPalettePresentation.console,
-  ValueChanged<LdCommandSelection?>? onResult,
-}) {
-  return ldFrame(
-    size: LdThemeSize.m,
-    child: LdCommandPalette(
-      controller: controller,
-      shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
-      presentation: presentation,
-      onResult: onResult,
-      child: const LdScaffold(body: Center(child: Text('Page'))),
-    ),
-  );
-}
-
-Future<void> _openPalette(WidgetTester tester) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 200));
-}
-
-Future<void> _pumpAfterKey(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 20));
-}
-
-Future<void> _closeWithEscape(
-  WidgetTester tester,
-  LdCommandPaletteController controller,
-) async {
-  for (var i = 0; i < 3 && controller.isOpen; i++) {
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-  }
-}
-
-Finder _row(String id) => find.byKey(ValueKey<String>('LdCommandPalette.row.$id'));
+import 'command_palette_test_support.dart';
 
 Finder _detailText(String text) => find.descendant(
       of: find.byKey(LdCommandPalette.consoleDetailKey),
@@ -126,15 +46,92 @@ Future<void> _openDirectConsole(
   await tester.pump(const Duration(milliseconds: 200));
 }
 
+void _simulateReducedMotion(WidgetTester tester) {
+  final dispatcher = tester.binding.platformDispatcher;
+  dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+}
+
 void main() {
   setUp(() => ldDisableAnimations = true);
   tearDown(() => ldDisableAnimations = false);
 
+  testWidgets('reduced motion disables console focus and panel animations', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    ldDisableAnimations = false;
+    _simulateReducedMotion(tester);
+
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [cpCommand('a1', title: 'Alpha one')]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
+
+    expect(
+      tester
+          .widget<AnimatedContainer>(
+            find.byKey(LdCommandPalette.consoleFocusDividerKey),
+          )
+          .duration,
+      Duration.zero,
+    );
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find.byKey(LdCommandPalette.consoleFocusOpacityKey),
+          )
+          .duration,
+      Duration.zero,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(LdCommandPalette.panelLiftKey),
+        matching: find.byType(TweenAnimationBuilder<double>),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('reduced motion disables the phone tab strip animation', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    ldDisableAnimations = false;
+    _simulateReducedMotion(tester);
+
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [cpCommand('a1', title: 'Alpha one')]),
+      cpTitledGroup('beta', 'Beta', [cpCommand('b1', title: 'Beta one')]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
+
+    expect(find.byKey(LdCommandPalette.consoleTabsKey), findsOneWidget);
+    expect(
+      tester
+          .widget<AnimatedContainer>(
+            find.byKey(LdCommandPalette.consoleTabsKey),
+          )
+          .duration,
+      Duration.zero,
+    );
+  });
+
   group('controller group filter', () {
     test('narrows visible groups and resets on query changes', () {
-      final controller = _controllerWithGroups([
-        _group('alpha', 'Alpha', [_command('a1')]),
-        _group('beta', 'Beta', [_command('b1')]),
+      final controller = cpControllerWithGroups([
+        cpTitledGroup('alpha', 'Alpha', [cpCommand('a1')]),
+        cpTitledGroup('beta', 'Beta', [cpCommand('b1')]),
       ]);
       addTearDown(controller.dispose);
 
@@ -149,9 +146,9 @@ void main() {
     });
 
     test('falls back to all groups when the filtered group disappears', () {
-      final controller = _controllerWithGroups([
-        _group('alpha', 'Alpha', [_command('a1')]),
-        _group('beta', 'Beta', [_command('b1')]),
+      final controller = cpControllerWithGroups([
+        cpTitledGroup('alpha', 'Alpha', [cpCommand('a1')]),
+        cpTitledGroup('beta', 'Beta', [cpCommand('b1')]),
       ]);
       addTearDown(controller.dispose);
 
@@ -171,11 +168,11 @@ void main() {
     });
 
     test('tier children ignore the group filter', () {
-      final controller = _controllerWithGroups([
-        _group('alpha', 'Alpha', [
-          _command('parent', children: [_command('child')]),
+      final controller = cpControllerWithGroups([
+        cpTitledGroup('alpha', 'Alpha', [
+          cpCommand('parent', children: [cpCommand('child')]),
         ]),
-        _group('beta', 'Beta', [_command('b1')]),
+        cpTitledGroup('beta', 'Beta', [cpCommand('b1')]),
       ]);
       addTearDown(controller.dispose);
 
@@ -197,23 +194,23 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
-      _group('alpha', 'Alpha', [
-        _command('a1', title: 'Alpha one'),
-        _command('a2', title: 'Alpha two'),
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [
+        cpCommand('a1', title: 'Alpha one'),
+        cpCommand('a2', title: 'Alpha two'),
       ]),
-      _group('beta', 'Beta', [_command('b1', title: 'Beta one')]),
+      cpTitledGroup('beta', 'Beta', [cpCommand('b1', title: 'Beta one')]),
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
 
     expect(find.byKey(LdCommandPalette.consoleRailKey), findsOneWidget);
     expect(find.byKey(LdCommandPalette.consoleTabsKey), findsNothing);
     expect(find.text('All actions'), findsOneWidget);
-    expect(_row('a1'), findsOneWidget);
-    expect(_row('b1'), findsOneWidget);
+    expect(cpRow('a1'), findsOneWidget);
+    expect(cpRow('b1'), findsOneWidget);
     expect(find.text('ALPHA'), findsOneWidget);
     expect(find.text('BETA'), findsOneWidget);
 
@@ -222,8 +219,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     expect(controller.groupFilterId, 'beta');
-    expect(_row('b1'), findsOneWidget);
-    expect(_row('a1'), findsNothing);
+    expect(cpRow('b1'), findsOneWidget);
+    expect(cpRow('a1'), findsNothing);
     expect(find.text('BETA'), findsNothing);
 
     await tester.tap(find.byKey(LdCommandPalette.consoleGroupKey('__all__')));
@@ -231,8 +228,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     expect(controller.groupFilterId, isNull);
-    expect(_row('a1'), findsOneWidget);
-    expect(_row('b1'), findsOneWidget);
+    expect(cpRow('a1'), findsOneWidget);
+    expect(cpRow('b1'), findsOneWidget);
     expect(find.text('ALPHA'), findsOneWidget);
     expect(find.text('BETA'), findsOneWidget);
   });
@@ -243,76 +240,76 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
-      _group('alpha', 'Alpha', [
-        _command('a1', title: 'Alpha one'),
-        _command('a2', title: 'Alpha two'),
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [
+        cpCommand('a1', title: 'Alpha one'),
+        cpCommand('a2', title: 'Alpha two'),
       ]),
-      _group('beta', 'Beta', [
-        _command('b1', title: 'Beta one'),
-        _command('b2', title: 'Beta two'),
+      cpTitledGroup('beta', 'Beta', [
+        cpCommand('b1', title: 'Beta one'),
+        cpCommand('b2', title: 'Beta two'),
       ]),
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
 
     expect(controller.groupFilterId, isNull);
     expect(controller.selectedItem?.id, 'a1');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, 'alpha');
     expect(controller.selectedItem?.id, 'a1');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, 'beta');
     expect(controller.selectedItem?.id, 'b1');
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, 'alpha');
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, isNull);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.selectedItem?.id, 'a2');
 
     // First Esc hands keyboard navigation to the rail.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsOneWidget);
 
     // Arrows move the rail filter while the list keeps its selection in sync.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, 'alpha');
     expect(controller.selectedItem?.id, 'a1');
 
     // Enter returns to the list without activating a command.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsNothing);
     expect(controller.isOpen, isTrue);
     expect(controller.groupFilterId, 'alpha');
     expect(controller.selectedItem?.id, 'a1');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.selectedItem?.id, 'a2');
 
     // Esc focuses the rail again, then closes from the rail.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -328,32 +325,32 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
-      _group('alpha', 'Alpha', [
-        _command('parent', title: 'Parent', children: [
-          _command('child', title: 'Child'),
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [
+        cpCommand('parent', title: 'Parent', children: [
+          cpCommand('child', title: 'Child'),
         ]),
       ]),
-      _group('beta', 'Beta', [_command('b1', title: 'Beta one')]),
+      cpTitledGroup('beta', 'Beta', [cpCommand('b1', title: 'Beta one')]),
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.currentTier?.id, 'parent');
-    expect(_row('child'), findsOneWidget);
+    expect(cpRow('child'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.canPopTier, isFalse);
     expect(controller.isOpen, isTrue);
     expect(find.text('List'), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -368,16 +365,16 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
+    final controller = cpControllerWithGroups([
       for (var i = 0; i < 8; i++)
-        _group('group-$i', 'Group $i', [
-          _command('command-$i', title: 'Command $i'),
+        cpTitledGroup('group-$i', 'Group $i', [
+          cpCommand('command-$i', title: 'Command $i'),
         ]),
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
 
     expect(find.byKey(LdCommandPalette.consoleTabsKey), findsOneWidget);
     expect(find.byKey(LdCommandPalette.consoleRailKey), findsNothing);
@@ -403,24 +400,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     expect(controller.groupFilterId, 'group-1');
-    expect(_row('command-1'), findsOneWidget);
-    expect(_row('command-0'), findsNothing);
+    expect(cpRow('command-1'), findsOneWidget);
+    expect(cpRow('command-0'), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(controller.groupFilterId, 'group-2');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     expect(find.text('List'), findsNothing);
     expect(controller.selectedItem?.id, 'command-2');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -433,9 +430,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
-      _group('alpha', 'Alpha', [_command('a1', title: 'Alpha one')]),
-      _group('beta', 'Beta', [_command('b1', title: 'Beta one')]),
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [cpCommand('a1', title: 'Alpha one')]),
+      cpTitledGroup('beta', 'Beta', [cpCommand('b1', title: 'Beta one')]),
     ]);
     addTearDown(controller.dispose);
 
@@ -450,8 +447,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     expect(controller.groupFilterId, 'beta');
-    expect(_row('b1'), findsOneWidget);
-    expect(_row('a1'), findsNothing);
+    expect(cpRow('b1'), findsOneWidget);
+    expect(cpRow('a1'), findsNothing);
   });
 
   testWidgets('console detail strip follows the selected command', (tester) async {
@@ -460,22 +457,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithGroups([
-      _group('alpha', 'Alpha', [
-        _command('a1', title: 'Alpha one', subtitle: 'First command'),
-        _command('a2', title: 'Alpha two', subtitle: 'Second command'),
+    final controller = cpControllerWithGroups([
+      cpTitledGroup('alpha', 'Alpha', [
+        cpCommand('a1', title: 'Alpha one', subtitle: 'First command'),
+        cpCommand('a2', title: 'Alpha two', subtitle: 'Second command'),
       ]),
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller, presentation: LdCommandPalettePresentation.console));
+    await cpOpenPalette(tester);
 
     expect(_detailText('Alpha one'), findsOneWidget);
     expect(_detailText('First command'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _pumpAfterKey(tester);
+    await cpPumpAfterKey(tester);
 
     expect(_detailText('Alpha two'), findsOneWidget);
     expect(_detailText('Second command'), findsOneWidget);
@@ -521,17 +518,17 @@ void main() {
       );
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_harness(controller, presentation: presentation));
-      await _openPalette(tester);
+      await tester.pumpWidget(cpHarness(controller, presentation: presentation));
+      await cpOpenPalette(tester);
 
       await tester.tap(
-        find.descendant(of: _row('submit'), matching: find.text('Submit')),
+        find.descendant(of: cpRow('submit'), matching: find.text('Submit')),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(
-        find.descendant(of: _row('submit'), matching: find.byType(LdLoader)),
+        find.descendant(of: cpRow('submit'), matching: find.byType(LdLoader)),
         findsOneWidget,
       );
       expect(find.text('Working…'), findsOneWidget);
@@ -543,7 +540,7 @@ void main() {
       expect(find.text('Result: 7'), findsOneWidget);
       expect(controller.isOpen, isTrue);
 
-      await _closeWithEscape(tester, controller);
+      await cpCloseWithEscape(tester, controller);
       expect(controller.isOpen, isFalse);
     }
   });
@@ -556,31 +553,31 @@ void main() {
 
     for (final presentation in LdCommandPalettePresentation.values) {
       LdCommandSelection? selection;
-      final controller = _controllerWithGroups([
-        _group('alpha', 'Alpha', [_command('alpha', title: 'Alpha')]),
-        _group('beta', 'Beta', [_command('beta', title: 'Beta')]),
+      final controller = cpControllerWithGroups([
+        cpTitledGroup('alpha', 'Alpha', [cpCommand('alpha', title: 'Alpha')]),
+        cpTitledGroup('beta', 'Beta', [cpCommand('beta', title: 'Beta')]),
       ]);
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
-        _harness(
+        cpHarness(
           controller,
           presentation: presentation,
           onResult: (value) => selection = value,
         ),
       );
-      await _openPalette(tester);
+      await cpOpenPalette(tester);
 
       expect(controller.selectedItem?.id, 'alpha');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await _pumpAfterKey(tester);
+      await cpPumpAfterKey(tester);
       expect(controller.selectedItem?.id, 'beta');
 
       await tester.enterText(find.byType(TextField), 'alp');
       await tester.pump();
-      expect(_row('alpha'), findsOneWidget);
-      expect(_row('beta'), findsNothing);
+      expect(cpRow('alpha'), findsOneWidget);
+      expect(cpRow('beta'), findsNothing);
       expect(controller.selectedItem?.id, 'alpha');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

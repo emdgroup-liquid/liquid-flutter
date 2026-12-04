@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,91 +6,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_test_utils/ld_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
-LdCommand _command(
-  String id, {
-  String? title,
-  String? subtitle,
-  List<String> keywords = const [],
-  List<LdCommandItem> children = const [],
-  bool disabled = false,
-  LdColor? color,
-  Set<ShortcutActivator> shortcuts = const {},
-  FutureOr<LdCommandDisposition> Function(LdCommandInvocation invocation)? invoke,
-}) {
-  return LdCommand(
-    id: id,
-    title: Text(title ?? id),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    keywords: keywords,
-    children: children,
-    disabled: disabled,
-    color: color,
-    shortcuts: shortcuts,
-    invoke: invoke,
-  );
-}
-
-LdCommandGroup _group(String id, List<LdCommandItem> items, {String? title}) {
-  return LdCommandGroup(id: id, title: title ?? id, items: items);
-}
-
-LdCommandScope _scope(
-  String id, {
-  String? title,
-  String? searchHint,
-  LdScopeMode mode = LdScopeMode.inherit,
-  List<LdCommandGroup> groups = const [],
-}) {
-  return LdCommandScope(
-    id: id,
-    title: title ?? id,
-    searchHint: searchHint,
-    mode: mode,
-    groups: groups,
-  );
-}
-
-LdCommandPaletteController _controllerWithScopes(
-  List<LdCommandScope> scopes,
-) {
-  final controller = LdCommandPaletteController();
-  for (var i = 0; i < scopes.length; i++) {
-    controller.registerScope(scopes[i], depth: i + 1);
-  }
-  return controller;
-}
-
-Widget _harness(
-  LdCommandPaletteController controller, {
-  ShortcutActivator? shortcut,
-  Set<ShortcutActivator>? shortcuts,
-  LdCommandPalettePresentation presentation = LdCommandPalettePresentation.spotlight,
-  LdScopeMode? mode,
-  ValueChanged<LdCommandSelection?>? onResult,
-  Widget child = const SizedBox.shrink(),
-}) {
-  return ldFrame(
-    size: LdThemeSize.m,
-    child: LdCommandPalette(
-      controller: controller,
-      shortcut: shortcut,
-      shortcuts: shortcuts,
-      presentation: presentation,
-      mode: mode,
-      onResult: onResult,
-      child: LdScaffold(body: Center(child: child)),
-    ),
-  );
-}
-
-Future<void> _openWithShortcut(WidgetTester tester) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 200));
-}
+import 'command_palette_test_support.dart';
 
 void main() {
   setUp(() => ldDisableAnimations = true);
@@ -102,25 +18,25 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('main', [
-          _command('alpha', title: 'Alpha'),
-          _command('beta', title: 'Beta'),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('main', [
+          cpCommand('alpha', title: 'Alpha'),
+          cpCommand('beta', title: 'Beta'),
         ]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
         child: const Text('Page'),
       ),
     );
 
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(find.byType(TextField), findsOneWidget);
     final editable = tester.widget<EditableText>(find.byType(EditableText));
@@ -140,29 +56,29 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('first', [
-          _command('alpha', title: 'Alpha'),
-          _command('parent', title: 'Parent', children: [
-            _command('child-a', title: 'Child A'),
-            _command('child-b', title: 'Child B'),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('first', [
+          cpCommand('alpha', title: 'Alpha'),
+          cpCommand('parent', title: 'Parent', children: [
+            cpCommand('child-a', title: 'Child A'),
+            cpCommand('child-b', title: 'Child B'),
           ]),
         ]),
-        _group('second', [
-          _command('gamma', title: 'Gamma'),
+        cpGroup('second', [
+          cpCommand('gamma', title: 'Gamma'),
         ]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(controller.selectedItem?.id, 'alpha');
 
@@ -213,34 +129,38 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', title: 'Root', searchHint: 'Search root…', groups: [
-        _group('root', [
-          _command('parent', title: 'Parent', children: [
-            _command('child-command', title: 'Child command'),
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', searchHint: 'Search root…', groups: [
+        cpGroup('root', [
+          cpCommand('parent', title: 'Parent', children: [
+            cpCommand('child-command', title: 'Child command'),
           ]),
         ]),
       ]),
-      _scope('child', title: 'Child', searchHint: 'Search child…', groups: [
-        _group('child', [_command('child-only', title: 'Child only')]),
+      cpScope('child', title: 'Child', searchHint: 'Search child…', groups: [
+        cpGroup('child', [cpCommand('child-only', title: 'Child only')]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     // The deepest scope drives the placeholder.
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.decoration?.hintText, 'Search child…');
     expect(controller.activeScopes.map((scope) => scope.id), ['root', 'child']);
 
-    // Enter the tier first.
+    // The deepest scope's command is selected first; move to the root
+    // scope's parent command to enter its tier.
+    expect(controller.selectedItem?.id, 'child-only');
+    controller.selectIndex(1);
+    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
@@ -271,28 +191,28 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', title: 'Root', groups: [
-        _group('root', [_command('root-command', title: 'Root command')]),
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
       ]),
-      _scope('child', title: 'A much longer child scope', groups: [
-        _group('child', [_command('child-command', title: 'Child command')]),
+      cpScope('child', title: 'A much longer child scope', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
       ]),
-      _scope('grandchild', title: 'An even longer grandchild scope', groups: [
-        _group('grandchild', [
-          _command('grandchild-command', title: 'Grandchild command'),
+      cpScope('grandchild', title: 'An even longer grandchild scope', groups: [
+        cpGroup('grandchild', [
+          cpCommand('grandchild-command', title: 'Grandchild command'),
         ]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(find.byKey(LdCommandPalette.scopeChipsKey), findsOneWidget);
     final horizontal = tester.widget<LdHorizontalScroll>(
@@ -305,9 +225,9 @@ void main() {
     expect(horizontal.hint, LdHorizontalScrollHint.edgeFade);
     expect(horizontal.reverse, isTrue);
 
-    final panelWidth = tester.getSize(find.byKey(LdCommandPalette.panelKey)).width;
+    final inputWidth = tester.getSize(find.byKey(LdCommandPalette.searchFieldKey)).width;
     final chipsWidth = tester.getSize(find.byKey(LdCommandPalette.scopeChipsKey)).width;
-    expect(chipsWidth, lessThanOrEqualTo(panelWidth * 0.3 + 1));
+    expect(chipsWidth, lessThanOrEqualTo(inputWidth * 0.3 + 1));
 
     // Dismissing the middle scope removes it and the deeper scope.
     final childChip = find.ancestor(
@@ -334,21 +254,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [_command('alpha', title: 'Alpha')]),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [cpCommand('alpha', title: 'Alpha')]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
 
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
     expect(find.byType(TextField), findsOneWidget);
 
     final semantics = tester.ensureSemantics();
@@ -361,7 +281,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(controller.isOpen, isFalse);
 
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
     expect(find.byType(TextField), findsOneWidget);
 
     await tester.tapAt(const Offset(10, 700));
@@ -378,25 +298,25 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     LdCommandSelection? selection;
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [
-          _command('disabled', title: 'Disabled', disabled: true),
-          _command('beta', title: 'Beta'),
-          _command('gamma', title: 'Gamma'),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [
+          cpCommand('disabled', title: 'Disabled', disabled: true),
+          cpCommand('beta', title: 'Beta'),
+          cpCommand('gamma', title: 'Gamma'),
         ]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
         onResult: (value) => selection = value,
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     // The initial selection skips the disabled first row.
     expect(controller.selectedItem?.id, 'beta');
@@ -430,6 +350,50 @@ void main() {
     expect(selection?.command.id, 'beta');
   });
 
+  testWidgets('disabled rows expose disabled semantics', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [
+          cpCommand('disabled', title: 'Disabled', disabled: true),
+          cpCommand('enabled', title: 'Enabled'),
+        ]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      cpHarness(
+        controller,
+        shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
+      ),
+    );
+    await cpOpenPalette(tester);
+
+    final semantics = tester.ensureSemantics();
+
+    final disabledSemantics = find.byKey(
+      const ValueKey<String>('LdCommandPalette.disabledSemantics.disabled'),
+    );
+    expect(disabledSemantics, findsOneWidget);
+
+    final disabledNode = tester.getSemantics(disabledSemantics);
+    expect(disabledNode.flagsCollection.isEnabled, Tristate.isFalse);
+
+    expect(
+      find.byKey(
+        const ValueKey<String>('LdCommandPalette.disabledSemantics.enabled'),
+      ),
+      findsNothing,
+    );
+
+    semantics.dispose();
+  });
+
   testWidgets('spotlight and dock share behavior and differ only in geometry', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
@@ -439,24 +403,24 @@ void main() {
     Future<void> verifyPresentation(
       LdCommandPalettePresentation presentation,
     ) async {
-      final controller = _controllerWithScopes([
-        _scope('root', groups: [
-          _group('root', [
-            _command('alpha', title: 'Alpha'),
-            _command('beta', title: 'Beta'),
+      final controller = cpControllerWithScopes([
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand('alpha', title: 'Alpha'),
+            cpCommand('beta', title: 'Beta'),
           ]),
         ]),
       ]);
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
-        _harness(
+        cpHarness(
           controller,
           presentation: presentation,
           shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
         ),
       );
-      await _openWithShortcut(tester);
+      await cpOpenPalette(tester);
 
       final rect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
       if (presentation == LdCommandPalettePresentation.dock) {
@@ -493,24 +457,24 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [_command('root-command', title: 'Root command')]),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
       ]),
-      _scope('child', groups: [
-        _group('child', [_command('child-command', title: 'Child command')]),
+      cpScope('child', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         mode: LdScopeMode.replace,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(find.text('Root command'), findsNothing);
     expect(find.text('Child command'), findsOneWidget);
@@ -530,9 +494,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [_command('alpha', title: 'Alpha')]),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [cpCommand('alpha', title: 'Alpha')]),
       ]),
     ]);
     addTearDown(controller.dispose);
@@ -584,22 +548,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [
-          for (var i = 0; i < 40; i++) _command('command-$i', title: 'Command $i'),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [
+          for (var i = 0; i < 40; i++) cpCommand('command-$i', title: 'Command $i'),
         ]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     for (var i = 0; i < 20; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -629,21 +593,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [_command('alpha', title: 'Alpha')]),
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [cpCommand('alpha', title: 'Alpha')]),
       ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         presentation: LdCommandPalettePresentation.dock,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(find.byKey(LdCommandPalette.scrimKey), findsNothing);
     final size = tester.getSize(find.byKey(LdCommandPalette.panelKey));
@@ -667,9 +631,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = _controllerWithScopes([
-      _scope('root', groups: [
-        _group('root', [
+    final controller = cpControllerWithScopes([
+      cpScope('root', groups: [
+        cpGroup('root', [
           LdCommand(
             id: 'rich',
             leading: const Icon(Icons.star),
@@ -685,12 +649,12 @@ void main() {
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
       ),
     );
-    await _openWithShortcut(tester);
+    await cpOpenPalette(tester);
 
     expect(find.byIcon(Icons.star), findsOneWidget);
     expect(find.text('A descriptive subtitle'), findsOneWidget);

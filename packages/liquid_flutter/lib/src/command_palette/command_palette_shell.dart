@@ -26,6 +26,12 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   late final ScrollController _consoleTabScrollController;
   final Map<String, GlobalKey> _rowKeys = {};
   final Map<String, GlobalKey> _consoleTabKeys = {};
+  final GlobalKey _searchInputMeasureKey = GlobalKey(
+    debugLabel: 'LdCommandPalette.searchInputMeasure',
+  );
+  final GlobalKey _scopeChipsMeasureKey = GlobalKey(
+    debugLabel: 'LdCommandPalette.scopeChipsMeasure',
+  );
 
   bool _closing = false;
   bool _selectionForward = true;
@@ -34,13 +40,15 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   String _lastScopeKey = '';
   int _lastTierDepth = 0;
   bool _railFocused = false;
+  double? _searchInputWidth;
+  double _chipsWidth = 0;
   DateTime _lastKeyboardActivation = DateTime.fromMillisecondsSinceEpoch(0);
 
   LdCommandPaletteController get controller => widget.controller;
 
   bool get _isConsole => widget.presentation == LdCommandPalettePresentation.console;
 
-  Duration get _consoleFocusDuration => ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 90);
+  Duration get _consoleFocusDuration => _animationsEnabled(context) ? const Duration(milliseconds: 90) : Duration.zero;
 
   @override
   void initState() {
@@ -150,7 +158,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
 
       Scrollable.ensureVisible(
         rowContext,
-        duration: ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 90),
+        duration: _animationsEnabled(context) ? const Duration(milliseconds: 90) : Duration.zero,
         curve: Curves.easeOut,
         alignmentPolicy: _selectionForward
             ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
@@ -232,7 +240,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       if (tabContext == null) return;
       Scrollable.ensureVisible(
         tabContext,
-        duration: ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 120),
+        duration: _animationsEnabled(context) ? const Duration(milliseconds: 120) : Duration.zero,
         curve: Curves.easeOut,
         alignment: 0.5,
       );
@@ -289,7 +297,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
 
   Future<void> _activate([LdCommandItem? item]) async {
     final target = item ?? controller.selectedItem;
-    if (target == null || !controller._canActivate(target)) return;
+    if (target == null || target.disabled) return;
 
     if (_isConsole && _railFocused) {
       setState(() => _railFocused = false);
@@ -383,91 +391,145 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
-  Widget _buildSearchBar(LdTheme theme) {
-    final closeLabel = LiquidLocalizations.of(context).close;
+  void _scheduleSearchBarMeasure() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final inputWidth = _searchInputMeasureKey.currentContext?.size?.width;
+      if (inputWidth == null || inputWidth <= 0) return;
+      final chipsWidth = _scopeChipsMeasureKey.currentContext?.size?.width ?? 0;
+      if (_searchInputWidth == inputWidth && (_chipsWidth - chipsWidth).abs() <= 0.5) {
+        return;
+      }
+      setState(() {
+        _searchInputWidth = inputWidth;
+        _chipsWidth = chipsWidth;
+      });
+    });
+  }
 
+  /// Caps chips at 30% of the actual search input, not the whole bar.
+  ///
+  /// The input is the text field after the chips and chrome. Solving
+  /// `chip = 0.3 * (input)` for the available area keeps the cap honest even
+  /// though the chips themselves reduce the input width.
+  double _chipMaxWidth(double totalWidth) {
+    final inputWidth = _searchInputWidth;
+    if (inputWidth == null) {
+      // First layout: reserve the leading icon, gaps, close button and
+      // padding before taking 30%.
+      const estimatedChrome = 16 + 12 + 19 + 8 + 8 + 40 + 8;
+      final inputArea = math.max(0.0, totalWidth - estimatedChrome);
+      return inputArea * 0.3 / 1.3;
+    }
+
+    final hasChips = _chipsWidth > 0;
+    final inputArea = inputWidth + (hasChips ? _chipsWidth + 8 : 0);
+    return math.max(0.0, (inputArea - 8) * 0.3 / 1.3);
+  }
+
+  Widget _buildSearchBar(LdTheme theme) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final chips = <Widget>[
-          for (final scope in controller.activeScopes)
-            _ScopeChip(
-              scope: scope,
-              active: scope == controller.activeScopes.last,
-              onDismiss: () => controller.dismissScope(scope.id),
-            ),
-        ];
-
+        _scheduleSearchBarMeasure();
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
           child: Row(
             children: [
-              if (chips.isNotEmpty)
-                ConstrainedBox(
-                  key: LdCommandPalette.scopeChipsKey,
-                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.3),
-                  child: LdHorizontalScroll(
-                    layout: LdHorizontalScrollLayout.scroll,
-                    hint: LdHorizontalScrollHint.edgeFade,
-                    initialPeek: false,
-                    reverse: true,
-                    spacing: LdSize.xs,
-                    fadeColor: theme.surface,
-                    children: chips,
-                  ),
-                ),
-              if (chips.isNotEmpty) const SizedBox(width: 8),
+              ..._buildScopeChips(theme, constraints.maxWidth),
               Icon(LucideIcons.search, size: 19, color: theme.textMuted),
               const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: LdCommandPalette.searchFieldKey,
-                  controller: _queryController,
-                  focusNode: _searchFocus,
-                  autofocus: true,
-                  cursorColor: theme.primaryColor,
-                  cursorWidth: 1.5,
-                  onChanged: controller.setQuery,
-                  onSubmitted: (_) => _activateFromKeyboard(),
-                  onTap: () {
-                    if (_isConsole && _railFocused) {
-                      setState(() => _railFocused = false);
-                    }
-                  },
-                  style: TextStyle(
-                    color: theme.text,
-                    fontSize: theme.paragraphSize(LdSize.m),
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                    hintText: _placeholder,
-                    hintStyle: TextStyle(
-                      color: theme.textMuted,
-                      fontSize: theme.paragraphSize(LdSize.m),
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _buildSearchField(theme)),
               const SizedBox(width: 8),
-              Tooltip(
-                message: closeLabel,
-                child: LdButton.ghost(
-                  key: LdCommandPalette.closeButtonKey,
-                  size: LdSize.s,
-                  noFocusOnTap: true,
-                  autoLoading: false,
-                  onPressed: _dismiss,
-                  child: Semantics(
-                    label: closeLabel,
-                    child: const Icon(LucideIcons.x),
-                  ),
-                ),
-              ),
+              _buildCloseButton(),
             ],
           ),
         );
       },
+    );
+  }
+
+  List<Widget> _buildScopeChips(LdTheme theme, double totalWidth) {
+    final chips = <Widget>[
+      for (final scope in controller.activeScopes)
+        _ScopeChip(
+          scope: scope,
+          active: scope == controller.activeScopes.last,
+          onDismiss: () => controller.dismissScope(scope.id),
+        ),
+    ];
+    if (chips.isEmpty) return const [];
+
+    return [
+      KeyedSubtree(
+        key: _scopeChipsMeasureKey,
+        child: ConstrainedBox(
+          key: LdCommandPalette.scopeChipsKey,
+          constraints: BoxConstraints(maxWidth: _chipMaxWidth(totalWidth)),
+          child: LdHorizontalScroll(
+            layout: LdHorizontalScrollLayout.scroll,
+            hint: LdHorizontalScrollHint.edgeFade,
+            initialPeek: false,
+            reverse: true,
+            spacing: LdSize.xs,
+            fadeColor: theme.surface,
+            children: chips,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+    ];
+  }
+
+  Widget _buildSearchField(LdTheme theme) {
+    return KeyedSubtree(
+      key: _searchInputMeasureKey,
+      child: TextField(
+        key: LdCommandPalette.searchFieldKey,
+        controller: _queryController,
+        focusNode: _searchFocus,
+        autofocus: true,
+        cursorColor: theme.primaryColor,
+        cursorWidth: 1.5,
+        onChanged: controller.setQuery,
+        onSubmitted: (_) => _activateFromKeyboard(),
+        onTap: () {
+          if (_isConsole && _railFocused) {
+            setState(() => _railFocused = false);
+          }
+        },
+        style: TextStyle(
+          color: theme.text,
+          fontSize: theme.paragraphSize(LdSize.m),
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 6),
+          hintText: _placeholder,
+          hintStyle: TextStyle(
+            color: theme.textMuted,
+            fontSize: theme.paragraphSize(LdSize.m),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCloseButton() {
+    final closeLabel = LiquidLocalizations.of(context).close;
+    return Tooltip(
+      message: closeLabel,
+      child: LdButton.ghost(
+        key: LdCommandPalette.closeButtonKey,
+        size: LdSize.s,
+        noFocusOnTap: true,
+        autoLoading: false,
+        onPressed: _dismiss,
+        child: Semantics(
+          label: closeLabel,
+          child: const Icon(LucideIcons.x),
+        ),
+      ),
     );
   }
 
@@ -488,14 +550,12 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
           ),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
+            child: LdText.lxs(
               controller.tierTitle ?? '',
+              color: theme.textMuted,
+              fontWeight: FontWeight.w700,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: theme.textMuted,
-                fontSize: theme.labelSize(LdSize.xs),
-                fontWeight: FontWeight.w700,
-              ),
             ),
           ),
         ],
@@ -514,13 +574,10 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
           children: [
             Icon(LucideIcons.search, color: theme.textMuted, size: 20),
             SizedBox(height: theme.paddingSize(size: LdSize.s)),
-            Text(
+            LdText.ps(
               controller.query.isEmpty ? 'No commands here' : 'No commands match “${controller.query}”',
+              color: theme.textMuted,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: theme.textMuted,
-                fontSize: theme.paragraphSize(LdSize.s),
-              ),
             ),
           ],
         ),
@@ -605,14 +662,12 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final stacked = constraints.maxWidth < 640;
-        final countText = Text(
+        final countText = LdText.lxs(
           countLabel,
           key: LdCommandPalette.footerCountKey,
+          color: theme.textMuted,
+          fontWeight: FontWeight.w400,
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: theme.textMuted,
-            fontSize: theme.labelSize(LdSize.xs),
-          ),
         );
 
         if (stacked) {
@@ -662,7 +717,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
           ? null
           : [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.28),
+                color: theme.palette.neutral.relative(true, 0).withValues(alpha: 0.28),
                 blurRadius: 48,
                 offset: const Offset(0, 18),
               ),
@@ -699,6 +754,12 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
+  String _consoleRailHint() {
+    if (controller.canPopTier) return 'Esc goes back one tier';
+    if (_railFocused) return '↵ opens the list · Esc closes';
+    return 'Tab filters to the next group';
+  }
+
   Widget _buildConsolePanel(
     LdTheme theme, {
     required bool inSheet,
@@ -718,49 +779,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
             _buildSearchBar(theme),
             if (controller.canPopTier) _buildTierBar(theme),
             const LdDivider(),
-            if (compact) ...[
-              _ConsoleGroupTabs(
-                items: _consoleRailItems,
-                activeId: _activeConsoleGroupId,
-                focused: _railFocused,
-                onSelected: (id) => _setConsoleGroup(id, focusList: true),
-                scrollController: _consoleTabScrollController,
-              ),
-              const LdDivider(),
-            ],
-            Expanded(
-              child: compact
-                  ? commandPane
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _ConsoleGroupRail(
-                          items: _consoleRailItems,
-                          activeId: _activeConsoleGroupId,
-                          focused: _railFocused,
-                          hintText: controller.canPopTier
-                              ? 'Esc goes back one tier'
-                              : _railFocused
-                                  ? '↵ opens the list · Esc closes'
-                                  : 'Tab filters to the next group',
-                          onSelected: (id) => _setConsoleGroup(id, focusList: true),
-                          scrollController: _consoleRailScrollController,
-                        ),
-                        AnimatedContainer(
-                          duration: _consoleFocusDuration,
-                          width: _railFocused ? 2 : theme.borderWidth,
-                          color: _railFocused ? theme.primaryColor : theme.border,
-                        ),
-                        Expanded(
-                          child: AnimatedOpacity(
-                            duration: _consoleFocusDuration,
-                            opacity: _railFocused ? 0.62 : 1,
-                            child: commandPane,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
+            _buildConsoleBody(theme, commandPane, compact: compact),
             const LdDivider(),
             _ConsoleDetailStrip(
               item: controller.selectedItem,
@@ -773,7 +792,62 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
+  Widget _buildConsoleBody(
+    LdTheme theme,
+    Widget commandPane, {
+    required bool compact,
+  }) {
+    if (compact) {
+      return Expanded(
+        child: Column(
+          children: [
+            _ConsoleGroupTabs(
+              items: _consoleRailItems,
+              activeId: _activeConsoleGroupId,
+              focused: _railFocused,
+              onSelected: (id) => _setConsoleGroup(id, focusList: true),
+              scrollController: _consoleTabScrollController,
+            ),
+            const LdDivider(),
+            Expanded(child: commandPane),
+          ],
+        ),
+      );
+    }
+
+    return Expanded(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ConsoleGroupRail(
+            items: _consoleRailItems,
+            activeId: _activeConsoleGroupId,
+            focused: _railFocused,
+            hintText: _consoleRailHint(),
+            onSelected: (id) => _setConsoleGroup(id, focusList: true),
+            scrollController: _consoleRailScrollController,
+          ),
+          AnimatedContainer(
+            key: LdCommandPalette.consoleFocusDividerKey,
+            duration: _consoleFocusDuration,
+            width: _railFocused ? 2 : theme.borderWidth,
+            color: _railFocused ? theme.primaryColor : theme.border,
+          ),
+          Expanded(
+            child: AnimatedOpacity(
+              key: LdCommandPalette.consoleFocusOpacityKey,
+              duration: _consoleFocusDuration,
+              opacity: _railFocused ? 0.62 : 1,
+              child: commandPane,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildScrim() {
+    final theme = LdTheme.of(context);
     return Positioned.fill(
       child: GestureDetector(
         key: LdCommandPalette.scrimKey,
@@ -782,7 +856,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: ColoredBox(
-            color: Colors.black.withValues(alpha: 0.16),
+            color: theme.palette.neutral.relative(true, 0).withValues(alpha: 0.16),
           ),
         ),
       ),
@@ -792,7 +866,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   Widget _buildFloatingPanel(BuildContext context, Widget panel) {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 600;
-    final reduceMotion = ldDisableAnimations || (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    final reduceMotion = !_animationsEnabled(context);
 
     final lifted = _PaletteLift(
       duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 120),
@@ -889,21 +963,26 @@ class _PaletteLift extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (duration == Duration.zero) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      child: child,
-      builder: (context, value, child) {
-        return Transform.translate(
-          offset: Offset(
-            slideFrom.dx * (1 - value),
-            slideFrom.dy * (1 - value),
-          ),
-          child: child,
-        );
-      },
+    if (duration == Duration.zero) {
+      return KeyedSubtree(key: LdCommandPalette.panelLiftKey, child: child);
+    }
+    return KeyedSubtree(
+      key: LdCommandPalette.panelLiftKey,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: child,
+        builder: (context, value, child) {
+          return Transform.translate(
+            offset: Offset(
+              slideFrom.dx * (1 - value),
+              slideFrom.dy * (1 - value),
+            ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 }
@@ -985,12 +1064,10 @@ class _FooterHint extends StatelessWidget {
           _Keycap(label: keys[i]),
         ],
         SizedBox(width: theme.paddingSize(size: LdSize.xs)),
-        Text(
+        LdText.lxs(
           label,
-          style: TextStyle(
-            color: theme.textMuted,
-            fontSize: theme.labelSize(LdSize.xs),
-          ),
+          color: theme.textMuted,
+          fontWeight: FontWeight.w400,
         ),
       ],
     );
@@ -1012,13 +1089,10 @@ class _Keycap extends StatelessWidget {
         borderRadius: theme.radius(LdSize.xs),
         border: Border.all(color: theme.border, width: theme.borderWidth),
       ),
-      child: Text(
+      child: LdText.lxs(
         label,
-        style: TextStyle(
-          color: theme.textMuted,
-          fontSize: theme.labelSize(LdSize.xs),
-          fontWeight: FontWeight.w700,
-        ),
+        color: theme.textMuted,
+        fontWeight: FontWeight.w700,
       ),
     );
   }

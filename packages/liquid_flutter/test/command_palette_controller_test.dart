@@ -4,40 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-LdCommand _command(
-  String id, {
-  String? title,
-  String? subtitle,
-  List<String> keywords = const [],
-  List<LdCommandItem> children = const [],
-  bool disabled = false,
-  FutureOr<LdCommandDisposition> Function(LdCommandInvocation invocation)? invoke,
-}) {
-  return LdCommand(
-    id: id,
-    title: Text(title ?? id),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    keywords: keywords,
-    children: children,
-    disabled: disabled,
-    invoke: invoke,
-  );
-}
-
-LdCommandGroup _group(String id, List<LdCommandItem> items) {
-  return LdCommandGroup(id: id, title: id, items: items);
-}
-
-LdCommandScope _scope(
-  String id, {
-  LdScopeMode mode = LdScopeMode.inherit,
-  List<LdCommandGroup> groups = const [],
-}) {
-  return LdCommandScope(id: id, title: id, mode: mode, groups: groups);
-}
-
-List<String> _visibleIds(LdCommandPaletteController controller) =>
-    [for (final item in controller.visibleItems) item.id];
+import 'command_palette_test_support.dart';
 
 void main() {
   group('scope composition', () {
@@ -45,11 +12,11 @@ void main() {
       final controller = LdCommandPaletteController();
       addTearDown(controller.dispose);
 
-      final child = _scope('child', groups: [
-        _group('child-group', [_command('child-command')]),
+      final child = cpScope('child', groups: [
+        cpGroup('child-group', [cpCommand('child-command')]),
       ]);
-      final root = _scope('root', groups: [
-        _group('root-group', [_command('root-command')]),
+      final root = cpScope('root', groups: [
+        cpGroup('root-group', [cpCommand('root-command')]),
       ]);
 
       // Register the deeper scope first to prove depth, not insertion order,
@@ -62,7 +29,45 @@ void main() {
         controller.composedGroups.map((group) => group.id),
         ['root-group', 'child-group'],
       );
-      expect(_visibleIds(controller), ['root-command', 'child-command']);
+      expect(cpVisibleIds(controller), ['child-command', 'root-command']);
+    });
+
+    test('displays the deepest scope first and selects its first command', () {
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      controller.registerScope(
+        cpScope('root', groups: [
+          cpGroup('root-a', [cpCommand('root-a-command')]),
+          cpGroup('root-b', [cpCommand('root-b-command')]),
+        ]),
+        depth: 1,
+      );
+      controller.registerScope(
+        cpScope('child', groups: [
+          cpGroup('child-a', [cpCommand('child-a-command')]),
+          cpGroup('child-b', [cpCommand('child-b-command')]),
+        ]),
+        depth: 2,
+      );
+
+      controller.open();
+
+      // Composition stays root-to-leaf with within-scope group order.
+      expect(
+        controller.composedGroups.map((group) => group.id),
+        ['root-a', 'root-b', 'child-a', 'child-b'],
+      );
+      // Display leads with the deepest scope, preserving its group order.
+      expect(
+        controller.visibleGroups.map((group) => group.id),
+        ['child-a', 'child-b', 'root-a', 'root-b'],
+      );
+      expect(
+        cpVisibleIds(controller),
+        ['child-a-command', 'child-b-command', 'root-a-command', 'root-b-command'],
+      );
+      expect(controller.selectedItem?.id, 'child-a-command');
     });
 
     test('replace clears everything accumulated so far', () {
@@ -70,20 +75,20 @@ void main() {
       addTearDown(controller.dispose);
 
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [_command('root-command')]),
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('replacement', mode: LdScopeMode.replace, groups: [
-          _group('replacement', [_command('replacement-command')]),
+        cpScope('replacement', mode: LdScopeMode.replace, groups: [
+          cpGroup('replacement', [cpCommand('replacement-command')]),
         ]),
         depth: 2,
       );
       controller.registerScope(
-        _scope('leaf', groups: [
-          _group('leaf', [_command('leaf-command')]),
+        cpScope('leaf', groups: [
+          cpGroup('leaf', [cpCommand('leaf-command')]),
         ]),
         depth: 3,
       );
@@ -92,7 +97,7 @@ void main() {
         controller.composedGroups.map((group) => group.id),
         ['replacement', 'leaf'],
       );
-      expect(_visibleIds(controller), ['replacement-command', 'leaf-command']);
+      expect(cpVisibleIds(controller), ['leaf-command', 'replacement-command']);
     });
 
     test('dedupes commands by id with the deeper scope winning', () {
@@ -100,25 +105,25 @@ void main() {
       addTearDown(controller.dispose);
 
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [
-            _command('shared', title: 'Root version'),
-            _command('root-only'),
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand('shared', title: 'Root version'),
+            cpCommand('root-only'),
           ]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('child', groups: [
-          _group('child', [
-            _command('shared', title: 'Child version'),
-            _command('child-only'),
+        cpScope('child', groups: [
+          cpGroup('child', [
+            cpCommand('shared', title: 'Child version'),
+            cpCommand('child-only'),
           ]),
         ]),
         depth: 2,
       );
 
-      expect(_visibleIds(controller), ['shared', 'root-only', 'child-only']);
+      expect(cpVisibleIds(controller), ['shared', 'child-only', 'root-only']);
       expect(controller.visibleItems.first.titleText, 'Child version');
     });
 
@@ -127,56 +132,56 @@ void main() {
       addTearDown(controller.dispose);
 
       controller.registerScope(
-        _scope('first', groups: [
-          _group('first', [_command('first-command')]),
+        cpScope('first', groups: [
+          cpGroup('first', [cpCommand('first-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('second', groups: [
-          _group('second', [_command('second-command')]),
+        cpScope('second', groups: [
+          cpGroup('second', [cpCommand('second-command')]),
         ]),
         depth: 1,
       );
 
-      expect(_visibleIds(controller), ['first-command', 'second-command']);
+      expect(cpVisibleIds(controller), ['first-command', 'second-command']);
     });
 
     test('open mode overrides composition for an isolated opening', () {
       final controller = LdCommandPaletteController();
       addTearDown(controller.dispose);
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [_command('root-command')]),
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('child', groups: [
-          _group('child', [_command('child-command')]),
+        cpScope('child', groups: [
+          cpGroup('child', [cpCommand('child-command')]),
         ]),
         depth: 2,
       );
 
       controller.open(mode: LdScopeMode.replace);
-      expect(_visibleIds(controller), ['child-command']);
+      expect(cpVisibleIds(controller), ['child-command']);
 
       controller.open();
-      expect(_visibleIds(controller), ['root-command', 'child-command']);
+      expect(cpVisibleIds(controller), ['child-command', 'root-command']);
     });
 
     test('opening restores scopes dismissed in a previous opening', () {
       final controller = LdCommandPaletteController();
       addTearDown(controller.dispose);
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [_command('root-command')]),
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('child', groups: [
-          _group('child', [_command('child-command')]),
+        cpScope('child', groups: [
+          cpGroup('child', [cpCommand('child-command')]),
         ]),
         depth: 2,
       );
@@ -186,7 +191,7 @@ void main() {
 
       controller.open();
       expect(controller.activeScopes.map((scope) => scope.id), ['root', 'child']);
-      expect(_visibleIds(controller), ['root-command', 'child-command']);
+      expect(cpVisibleIds(controller), ['child-command', 'root-command']);
     });
   });
 
@@ -196,20 +201,20 @@ void main() {
       addTearDown(controller.dispose);
 
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [_command('root-command')]),
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('child', groups: [
-          _group('child', [_command('child-command')]),
+        cpScope('child', groups: [
+          cpGroup('child', [cpCommand('child-command')]),
         ]),
         depth: 2,
       );
       controller.registerScope(
-        _scope('grandchild', groups: [
-          _group('grandchild', [_command('grandchild-command')]),
+        cpScope('grandchild', groups: [
+          cpGroup('grandchild', [cpCommand('grandchild-command')]),
         ]),
         depth: 3,
       );
@@ -217,7 +222,7 @@ void main() {
       controller.dismissScope('child');
 
       expect(controller.activeScopes.map((scope) => scope.id), ['root']);
-      expect(_visibleIds(controller), ['root-command']);
+      expect(cpVisibleIds(controller), ['root-command']);
     });
 
     test('keeps sibling subtrees at the same depth', () {
@@ -226,32 +231,32 @@ void main() {
 
       // Registered in mount (tree) order.
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [_command('root-command')]),
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
         ]),
         depth: 1,
       );
       controller.registerScope(
-        _scope('child-a', groups: [
-          _group('child-a', [_command('child-a-command')]),
+        cpScope('child-a', groups: [
+          cpGroup('child-a', [cpCommand('child-a-command')]),
         ]),
         depth: 2,
       );
       controller.registerScope(
-        _scope('grandchild-a', groups: [
-          _group('grandchild-a', [_command('grandchild-a-command')]),
+        cpScope('grandchild-a', groups: [
+          cpGroup('grandchild-a', [cpCommand('grandchild-a-command')]),
         ]),
         depth: 3,
       );
       controller.registerScope(
-        _scope('child-b', groups: [
-          _group('child-b', [_command('child-b-command')]),
+        cpScope('child-b', groups: [
+          cpGroup('child-b', [cpCommand('child-b-command')]),
         ]),
         depth: 2,
       );
       controller.registerScope(
-        _scope('grandchild-b', groups: [
-          _group('grandchild-b', [_command('grandchild-b-command')]),
+        cpScope('grandchild-b', groups: [
+          cpGroup('grandchild-b', [cpCommand('grandchild-b-command')]),
         ]),
         depth: 3,
       );
@@ -263,16 +268,16 @@ void main() {
         ['root', 'child-b', 'grandchild-b'],
       );
       expect(
-        _visibleIds(controller),
-        ['root-command', 'child-b-command', 'grandchild-b-command'],
+        cpVisibleIds(controller),
+        ['grandchild-b-command', 'child-b-command', 'root-command'],
       );
     });
 
     test('is observable through the change notifier', () {
       final controller = LdCommandPaletteController();
       addTearDown(controller.dispose);
-      controller.registerScope(_scope('root'), depth: 1);
-      controller.registerScope(_scope('child'), depth: 2);
+      controller.registerScope(cpScope('root'), depth: 1);
+      controller.registerScope(cpScope('child'), depth: 2);
 
       var notifications = 0;
       controller.addListener(() => notifications++);
@@ -289,14 +294,14 @@ void main() {
     setUp(() {
       controller = LdCommandPaletteController();
       controller.registerScope(
-        _scope('root', groups: [
-          _group('main', [
-            _command('alpha', title: 'Alpha', subtitle: 'First letter'),
-            _command('beta', title: 'Beta', keywords: ['second', 'letter']),
-            _command('gamma', title: 'Gamma', subtitle: 'Third letter'),
+        cpScope('root', groups: [
+          cpGroup('main', [
+            cpCommand('alpha', title: 'Alpha', subtitle: 'First letter'),
+            cpCommand('beta', title: 'Beta', keywords: ['second', 'letter']),
+            cpCommand('gamma', title: 'Gamma', subtitle: 'Third letter'),
           ]),
-          _group('empty-after-filter', [
-            _command('delta', title: 'Delta'),
+          cpGroup('empty-after-filter', [
+            cpCommand('delta', title: 'Delta'),
           ]),
         ]),
         depth: 1,
@@ -307,18 +312,18 @@ void main() {
 
     test('empty query keeps every group and item', () {
       expect(controller.visibleGroups.map((group) => group.id), ['main', 'empty-after-filter']);
-      expect(_visibleIds(controller), ['alpha', 'beta', 'gamma', 'delta']);
+      expect(cpVisibleIds(controller), ['alpha', 'beta', 'gamma', 'delta']);
     });
 
     test('matches title, subtitle and keywords case-insensitively', () {
       controller.setQuery('ALPHA');
-      expect(_visibleIds(controller), ['alpha']);
+      expect(cpVisibleIds(controller), ['alpha']);
 
       controller.setQuery('third');
-      expect(_visibleIds(controller), ['gamma']);
+      expect(cpVisibleIds(controller), ['gamma']);
 
       controller.setQuery('SeCoNd');
-      expect(_visibleIds(controller), ['beta']);
+      expect(cpVisibleIds(controller), ['beta']);
     });
 
     test('omits groups with no matching items', () {
@@ -328,16 +333,16 @@ void main() {
 
     test('keeps a parent when a child matches', () {
       controller.registerScope(
-        _scope('tiers', groups: [
-          _group('tiers', [
-            _command(
+        cpScope('tiers', groups: [
+          cpGroup('tiers', [
+            cpCommand(
               'parent',
               title: 'Parent',
               children: [
-                _command('child-deploy', title: 'Deploy production'),
+                cpCommand('child-deploy', title: 'Deploy production'),
               ],
             ),
-            _command('unrelated', title: 'Unrelated'),
+            cpCommand('unrelated', title: 'Unrelated'),
           ]),
         ]),
         depth: 2,
@@ -345,22 +350,22 @@ void main() {
 
       controller.setQuery('production');
 
-      expect(_visibleIds(controller), ['parent']);
+      expect(cpVisibleIds(controller), ['parent']);
     });
 
     test('matches descendants at any depth', () {
       controller.registerScope(
-        _scope('tiers', groups: [
-          _group('tiers', [
-            _command(
+        cpScope('tiers', groups: [
+          cpGroup('tiers', [
+            cpCommand(
               'parent',
               title: 'Parent',
               children: [
-                _command(
+                cpCommand(
                   'child',
                   title: 'Child',
                   children: [
-                    _command('grandchild', title: 'Quarterly report'),
+                    cpCommand('grandchild', title: 'Quarterly report'),
                   ],
                 ),
               ],
@@ -372,7 +377,7 @@ void main() {
 
       controller.setQuery('quarterly');
 
-      expect(_visibleIds(controller), ['parent']);
+      expect(cpVisibleIds(controller), ['parent']);
     });
 
     test('derives search text from Text.rich and honors searchText override', () {
@@ -380,8 +385,8 @@ void main() {
       addTearDown(richController.dispose);
 
       richController.registerScope(
-        _scope('root', groups: [
-          _group('root', [
+        cpScope('root', groups: [
+          cpGroup('root', [
             LdCommand(
               id: 'rich',
               title: const Text.rich(
@@ -399,14 +404,14 @@ void main() {
       );
 
       richController.setQuery('world');
-      expect(_visibleIds(richController), ['rich']);
+      expect(cpVisibleIds(richController), ['rich']);
 
       richController.setQuery('alias');
-      expect(_visibleIds(richController), ['composed']);
+      expect(cpVisibleIds(richController), ['composed']);
 
       // The override replaces extraction from the composed title.
       richController.setQuery('composed');
-      expect(_visibleIds(richController), isEmpty);
+      expect(cpVisibleIds(richController), isEmpty);
     });
   });
 
@@ -418,9 +423,9 @@ void main() {
       invocations = 0;
       controller = LdCommandPaletteController();
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [
-            _command(
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand(
               'parent',
               title: 'Parent',
               invoke: (_) {
@@ -428,17 +433,17 @@ void main() {
                 return LdCommandDisposition.dismiss;
               },
               children: [
-                _command('child-a', title: 'Child A', keywords: ['first']),
-                _command(
+                cpCommand('child-a', title: 'Child A', keywords: ['first']),
+                cpCommand(
                   'child-b',
                   title: 'Child B',
                   children: [
-                    _command('grandchild', title: 'Grandchild'),
+                    cpCommand('grandchild', title: 'Grandchild'),
                   ],
                 ),
               ],
             ),
-            _command('other', title: 'Other'),
+            cpCommand('other', title: 'Other'),
           ]),
         ]),
         depth: 1,
@@ -457,7 +462,7 @@ void main() {
       expect(controller.currentTier?.id, 'parent');
       expect(controller.tierTitle, 'Parent');
       expect(controller.query, isEmpty);
-      expect(_visibleIds(controller), ['child-a', 'child-b']);
+      expect(cpVisibleIds(controller), ['child-a', 'child-b']);
     });
 
     test('tier groups expose the tier title and filter children', () {
@@ -465,7 +470,7 @@ void main() {
       controller.setQuery('first');
 
       expect(controller.visibleGroups.single.title, 'Parent');
-      expect(_visibleIds(controller), ['child-a']);
+      expect(cpVisibleIds(controller), ['child-a']);
     });
 
     test('pop returns to the previous level and clears the tier query', () {
@@ -477,7 +482,7 @@ void main() {
       expect(controller.currentTier, isNull);
       expect(controller.tierTitle, isNull);
       expect(controller.query, isEmpty);
-      expect(_visibleIds(controller), ['parent', 'other']);
+      expect(cpVisibleIds(controller), ['parent', 'other']);
     });
 
     test('tiers can nest', () {
@@ -488,11 +493,48 @@ void main() {
 
       expect(controller.tiers.map((item) => item.id), ['parent', 'child-b']);
       expect(controller.tierTitle, 'Child B');
-      expect(_visibleIds(controller), ['grandchild']);
+      expect(cpVisibleIds(controller), ['grandchild']);
 
       controller.popTier();
       expect(controller.tiers.map((item) => item.id), ['parent']);
-      expect(_visibleIds(controller), ['child-a', 'child-b']);
+      expect(cpVisibleIds(controller), ['child-a', 'child-b']);
+    });
+  });
+
+  group('submit tiers', () {
+    test('a loading submit command with children still opens its tier', () async {
+      final completer = Completer<int>();
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      final parent = LdSubmitCommand<int>(
+        id: 'parent-submit',
+        title: const Text('Parent submit'),
+        config: LdSubmitConfig<int, LdCommandInvocation>(
+          action: (_) => completer.future,
+          withHaptics: false,
+        ),
+        children: [cpCommand('child', title: 'Child')],
+      );
+      controller.registerScope(
+        cpScope('root', groups: [
+          cpGroup('root', [parent]),
+        ]),
+        depth: 1,
+      );
+      controller.open();
+
+      final submit = controller.submitControllerFor(parent);
+      final activation = submit.trigger();
+      await Future<void>.delayed(Duration.zero);
+      expect(submit.state.type, LdSubmitStateType.loading);
+
+      // Tier navigation wins over the loading submit state.
+      await controller.activate(parent);
+      expect(controller.currentTier?.id, 'parent-submit');
+
+      completer.complete(1);
+      await activation;
     });
   });
 
@@ -502,12 +544,12 @@ void main() {
     setUp(() {
       controller = LdCommandPaletteController();
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [
-            _command('alpha', title: 'Alpha'),
-            _command('beta', title: 'Beta', disabled: true),
-            _command('gamma', title: 'Gamma'),
-            _command('delta', title: 'Delta'),
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand('alpha', title: 'Alpha'),
+            cpCommand('beta', title: 'Beta', disabled: true),
+            cpCommand('gamma', title: 'Gamma'),
+            cpCommand('delta', title: 'Delta'),
           ]),
         ]),
         depth: 1,
@@ -553,11 +595,11 @@ void main() {
       final local = LdCommandPaletteController();
       addTearDown(local.dispose);
       local.registerScope(
-        _scope('root', groups: [
-          _group('root', [
-            _command('disabled-a', disabled: true),
-            _command('disabled-b', disabled: true),
-            _command('enabled', title: 'Enabled'),
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand('disabled-a', disabled: true),
+            cpCommand('disabled-b', disabled: true),
+            cpCommand('enabled', title: 'Enabled'),
           ]),
         ]),
         depth: 1,
@@ -580,13 +622,13 @@ void main() {
     });
 
     test('clamps when a scope removal shrinks the visible list', () {
-      final extra = _scope('extra', groups: [
-        _group('extra', [_command('extra-command')]),
+      final extra = cpScope('extra', groups: [
+        cpGroup('extra', [cpCommand('extra-command')]),
       ]);
       final token = controller.registerScope(extra, depth: 2);
       controller.open();
       controller.selectIndex(4);
-      expect(controller.selectedItem?.id, 'extra-command');
+      expect(controller.selectedItem?.id, 'delta');
 
       controller.unregisterScope(token);
 
@@ -610,16 +652,16 @@ void main() {
     setUp(() {
       controller = LdCommandPaletteController();
       controller.registerScope(
-        _scope('root', groups: [
-          _group('root', [
-            _command(
+        cpScope('root', groups: [
+          cpGroup('root', [
+            cpCommand(
               'parent',
               title: 'Parent',
               children: [
-                _command('child', title: 'Child'),
+                cpCommand('child', title: 'Child'),
               ],
             ),
-            _command('plain', title: 'Plain'),
+            cpCommand('plain', title: 'Plain'),
           ]),
         ]),
         depth: 1,
@@ -630,7 +672,7 @@ void main() {
 
     test('exposes query and selected ids to invoke', () async {
       late LdCommandInvocation invocation;
-      final command = _command(
+      final command = cpCommand(
         'run',
         invoke: (value) {
           invocation = value;
@@ -663,7 +705,7 @@ void main() {
     });
 
     test('dismiss disposition closes with a null value', () async {
-      final command = _command(
+      final command = cpCommand(
         'run',
         invoke: (_) => LdCommandDisposition.dismiss,
       );
@@ -676,7 +718,7 @@ void main() {
     });
 
     test('invocation close supplies the selection value', () async {
-      final command = _command(
+      final command = cpCommand(
         'run',
         invoke: (invocation) {
           invocation.close('done');
@@ -705,12 +747,12 @@ void main() {
     });
 
     test('invocation can drive tiers', () async {
-      final other = _command(
+      final other = cpCommand(
         'other',
         title: 'Other tier',
-        children: [_command('other-child')],
+        children: [cpCommand('other-child')],
       );
-      final command = _command(
+      final command = cpCommand(
         'open-tier',
         invoke: (invocation) {
           invocation.pushTier(other);
@@ -724,7 +766,7 @@ void main() {
       expect(controller.tierTitle, 'Other tier');
       expect(controller.isOpen, isTrue);
 
-      final popper = _command(
+      final popper = cpCommand(
         'pop',
         invoke: (invocation) {
           invocation.popTier();
@@ -737,7 +779,7 @@ void main() {
 
     test('async invoke applies the returned disposition', () async {
       final completer = Completer<LdCommandDisposition>();
-      final command = _command('async', invoke: (_) => completer.future);
+      final command = cpCommand('async', invoke: (_) => completer.future);
       controller.open();
 
       final activation = controller.activate(command);

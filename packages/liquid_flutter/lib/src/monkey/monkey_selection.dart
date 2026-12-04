@@ -74,14 +74,10 @@ class LdMonkeySelection<T extends Identifiable<IdType>, IdType> {
     final selection =
         listen ? context.watch<LdMonkeySelection<T, IdType>>() : context.read<LdMonkeySelection<T, IdType>>();
 
-    return switch (location) {
-      LdMonkeyActionLocation.detailAppBar => selection.viewing,
-      LdMonkeyActionLocation.detailSecondary => selection.viewing,
-      LdMonkeyActionLocation.context => selection.selection,
-      LdMonkeyActionLocation.masterAppBar => selection.selection,
-      LdMonkeyActionLocation.masterSecondary => selection.selection,
-      LdMonkeyActionLocation.palette => selection.selection,
-    };
+    if (location.isDetail) {
+      return selection.viewing;
+    }
+    return selection.selection;
   }
 
   static Future<List<T>> getSelectedItems<T extends Identifiable<IdType>, IdType>(BuildContext context) async {

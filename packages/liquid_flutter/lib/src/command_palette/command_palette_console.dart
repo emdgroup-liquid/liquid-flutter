@@ -52,24 +52,17 @@ class _ConsoleGroupRail extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
               children: [
-                Text(
+                LdText.lxs(
                   'GROUPS',
-                  style: TextStyle(
-                    color: focused ? theme.primaryColor : theme.textMuted,
-                    fontSize: theme.labelSize(LdSize.xs),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
+                  color: focused ? theme.primaryColor : theme.textMuted,
+                  fontWeight: FontWeight.w700,
                 ),
                 if (focused) ...[
                   const SizedBox(width: 6),
-                  Text(
+                  LdText.lxs(
                     '↑↓',
-                    style: TextStyle(
-                      color: theme.primaryColor,
-                      fontSize: theme.labelSize(LdSize.xs),
-                      fontWeight: FontWeight.w700,
-                    ),
+                    color: theme.primaryColor,
+                    fontWeight: FontWeight.w700,
                   ),
                 ],
               ],
@@ -121,12 +114,10 @@ class _ConsoleGroupRail extends StatelessWidget {
           const LdDivider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 9, 16, 12),
-            child: Text(
+            child: LdText.lxs(
               hintText,
-              style: TextStyle(
-                color: theme.textMuted,
-                fontSize: theme.labelSize(LdSize.xs),
-              ),
+              color: theme.textMuted,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ],
@@ -157,7 +148,7 @@ class _ConsoleGroupTabs extends StatelessWidget {
 
     return AnimatedContainer(
       key: LdCommandPalette.consoleTabsKey,
-      duration: ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 90),
+      duration: _animationsEnabled(context) ? const Duration(milliseconds: 90) : Duration.zero,
       decoration: BoxDecoration(
         color: theme.surface,
         border: Border(
@@ -262,11 +253,15 @@ class _ConsoleDetailStrip extends StatelessWidget {
     final theme = LdTheme.of(context, listen: true);
     final command = item;
     final accent = command?.color?.center(theme.isDark) ?? theme.primaryColor;
-    final accentText = command?.color == null
-        ? theme.primaryColorText
-        : command!.color!.center(theme.isDark).computeLuminance() > 0.5
-            ? Colors.black
-            : Colors.white;
+    final Color accentText;
+    if (command?.color == null) {
+      accentText = theme.primaryColorText;
+    } else {
+      accentText = command!.color!.contrastingText(
+        accent,
+        isDark: theme.isDark,
+      );
+    }
 
     return Container(
       key: LdCommandPalette.consoleDetailKey,
@@ -280,12 +275,9 @@ class _ConsoleDetailStrip extends StatelessWidget {
       child: Row(
         children: [
           if (command == null)
-            Text(
+            LdText.ps(
               'No command selected',
-              style: TextStyle(
-                color: theme.textMuted,
-                fontSize: theme.paragraphSize(LdSize.s),
-              ),
+              color: theme.textMuted,
             )
           else ...[
             Container(
@@ -329,13 +321,10 @@ class _ConsoleDetailStrip extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    LdText.lxs(
                       command.children.isNotEmpty ? 'Open' : 'Run',
-                      style: TextStyle(
-                        color: accentText,
-                        fontSize: theme.labelSize(LdSize.xs),
-                        fontWeight: FontWeight.w700,
-                      ),
+                      color: accentText,
+                      fontWeight: FontWeight.w700,
                     ),
                     const SizedBox(width: 5),
                     Icon(
@@ -361,11 +350,12 @@ class _ConsoleDetailStrip extends StatelessWidget {
     );
 
     if (command.titleText.isNotEmpty) {
-      return Text(
+      return LdText.ls(
         command.titleText,
+        color: style.color,
+        fontWeight: FontWeight.w700,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: style,
       );
     }
 
@@ -384,20 +374,20 @@ class _ConsoleDetailStrip extends StatelessWidget {
     );
 
     if (command.children.isNotEmpty) {
-      return Text(
+      return LdText.pxs(
         'Opens ${command.children.length} options — press ↵ to continue',
+        color: style.color,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: style,
       );
     }
 
     if (command.subtitleText.isNotEmpty) {
-      return Text(
+      return LdText.pxs(
         command.subtitleText,
+        color: style.color,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: style,
       );
     }
 

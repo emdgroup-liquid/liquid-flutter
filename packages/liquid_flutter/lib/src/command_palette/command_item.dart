@@ -68,10 +68,10 @@ sealed class LdCommandItem {
   final List<LdCommandItem> children;
 
   /// Searchable representation of [title].
-  String get titleText => searchText ?? _ldCommandText(title);
+  String get titleText => searchText ?? ldCommandTextOf(title);
 
   /// Searchable representation of [subtitle].
-  String get subtitleText => _ldCommandText(subtitle);
+  String get subtitleText => ldCommandTextOf(subtitle);
 }
 
 /// A command that runs immediately when activated.
@@ -183,7 +183,12 @@ final class LdSubmitCommand<Result> extends LdCommandItem {
   }
 }
 
-String _ldCommandText(Widget? widget) {
+/// Extracts searchable plain text from a [Text] or [RichText] widget.
+///
+/// Shared by command items and the monkey bridge so composed labels are
+/// interpreted consistently. Returns an empty string for other widget types
+/// and null.
+String ldCommandTextOf(Widget? widget) {
   if (widget == null) return '';
   if (widget is Text) {
     final data = widget.data;

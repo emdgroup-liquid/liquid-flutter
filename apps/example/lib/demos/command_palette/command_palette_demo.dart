@@ -159,9 +159,9 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
       children: [
         LdText.h('One palette, three presentations'),
         LdText.p(
-          'Scopes contribute commands from nested widgets. The deepest scope opens first, '
-          'tiers group related commands, and submit commands keep loading, errors and results '
-          'inside the palette. Pick a presentation below or press ⌘K / Ctrl+K.',
+          'Scopes contribute commands from nested widgets. The deepest scope’s commands appear '
+          'first, tiers group related commands, and submit commands keep loading, errors and '
+          'results inside the palette. Pick a presentation below or press ⌘K / Ctrl+K.',
         ),
       ],
     );
@@ -174,9 +174,9 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
         children: [
           LdText.l('Presentations'),
           const SizedBox(height: 4),
-          Text(
+          LdText.ps(
             'All three share the same controller, item model and renderer. Only the geometry changes.',
-            style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.s)),
+            color: theme.textMuted,
           ),
           const SizedBox(height: 16),
           LayoutBuilder(
@@ -229,17 +229,14 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
             children: [
               LdText.l('Scopes'),
               const Spacer(),
-              Text(
-                'deepest opens first',
-                style: TextStyle(color: theme.textMuted, fontSize: theme.labelSize(LdSize.xs)),
-              ),
+              LdText.lxs('deepest first', color: theme.textMuted, fontWeight: FontWeight.w400),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
+          LdText.ps(
             'Each nested provider contributes a scope. The palette shows the active scopes as '
             'dismissible chips; Backspace on an empty query climbs one scope at a time.',
-            style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.s), height: 1.4),
+            color: theme.textMuted,
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -263,10 +260,10 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
               Icon(LucideIcons.cornerUpLeft, size: 13, color: theme.textMuted),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
+                child: LdText.pxs(
                   '⌘K opens “${_scopeOptions[_scopeDepth].label}”. '
                   'Backspace on an empty search leaves one scope at a time.',
-                  style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.xs)),
+                  color: theme.textMuted,
                 ),
               ),
             ],
@@ -295,11 +292,11 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(
+          LdText.ps(
             'Open “New project” to enter a tier. Run “Sync workspace” to see a submit command '
             'stay open with an inline result. “Export workspace → Export as PDF” shows a submit '
             'command that dismisses on success. The task demo shows the monkey bridge.',
-            style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.s), height: 1.4),
+            color: theme.textMuted,
           ),
         ],
       ),
@@ -308,11 +305,14 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
 
   Widget _buildResultCard(LdTheme theme) {
     final selection = _lastSelection;
-    final text = selection == null
-        ? _lastWasDismissed
-              ? 'The palette was dismissed without running a command.'
-              : 'Nothing run yet. Open the palette and pick a command.'
-        : 'Last command: ${selection.command.titleText}';
+    final String text;
+    if (selection != null) {
+      text = 'Last command: ${selection.command.titleText}';
+    } else if (_lastWasDismissed) {
+      text = 'The palette was dismissed without running a command.';
+    } else {
+      text = 'Nothing run yet. Open the palette and pick a command.';
+    }
 
     return Container(
       width: double.infinity,
@@ -330,17 +330,14 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  text,
-                  style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.s)),
-                ),
+                LdText.ps(text, color: theme.textMuted),
                 if (selection != null) ...[
                   const SizedBox(height: 4),
-                  Text(
+                  LdText.pxs(
                     'path: ${selection.path.map((item) => item.titleText).join(' → ')}'
                     ' · scopes: ${selection.scopeIds.join(', ')}'
                     ' · value: ${selection.value}',
-                    style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.xs)),
+                    color: theme.textMuted,
                   ),
                 ],
               ],
@@ -395,24 +392,18 @@ class _PresentationCard extends StatelessWidget {
                   Icon(icon, size: 16, color: selected ? theme.primaryColor : theme.textMuted),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
+                    child: LdText.l(
                       label,
+                      color: theme.text,
+                      fontWeight: FontWeight.w700,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: theme.text,
-                        fontSize: theme.labelSize(LdSize.m),
-                        fontWeight: FontWeight.w700,
-                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                description,
-                style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.xs), height: 1.35),
-              ),
+              LdText.pxs(description, color: theme.textMuted),
             ],
           ),
         ),
@@ -435,10 +426,7 @@ class _BehaviorLine extends StatelessWidget {
       children: [
         for (final key in keys) ...[LdTag(child: Text(key)), const SizedBox(width: 3)],
         const SizedBox(width: 3),
-        Text(
-          text,
-          style: TextStyle(color: theme.textMuted, fontSize: theme.paragraphSize(LdSize.xs)),
-        ),
+        LdText.pxs(text, color: theme.textMuted),
       ],
     );
   }

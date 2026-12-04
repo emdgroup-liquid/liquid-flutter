@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
+import 'command_palette_test_support.dart';
+
 LdSubmitCommand<T> _configCommand<T>(
   String id, {
   required Future<T> Function(LdCommandInvocation? invocation) action,
@@ -23,16 +25,6 @@ LdSubmitCommand<T> _configCommand<T>(
       allowCancel: allowCancel,
       retryConfig: retryConfig,
     ),
-  );
-}
-
-LdCommandScope _scopeWith(String id, List<LdCommandItem> items) {
-  return LdCommandScope(
-    id: id,
-    title: id,
-    groups: [
-      LdCommandGroup(id: '$id-group', title: id, items: items),
-    ],
   );
 }
 
@@ -199,7 +191,7 @@ void main() {
       final palette = LdCommandPaletteController();
       addTearDown(palette.dispose);
       final command = _configCommand<int>('submit', action: (_) => completer.future);
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       final activation = palette.activate(command);
@@ -227,7 +219,7 @@ void main() {
         action: (_) => completer.future,
         resultDisposition: LdCommandDisposition.stayOpen,
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       final activation = palette.activate(command);
@@ -267,7 +259,7 @@ void main() {
         title: const Text('External'),
         controller: supplied,
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       expect(palette.submitControllerFor(command), same(supplied));
@@ -292,7 +284,7 @@ void main() {
         },
         retryConfig: const LdRetryConfig(maxAttempts: 2),
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       final activation = palette.activate(command);
@@ -334,7 +326,7 @@ void main() {
           action: (_) => completer.future,
         ),
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       final activation = palette.activate(command);
@@ -367,7 +359,7 @@ void main() {
         resultDisposition: LdCommandDisposition.stayOpen,
         allowResubmit: false,
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       await palette.activate(command);
@@ -393,7 +385,7 @@ void main() {
         },
         resultDisposition: LdCommandDisposition.stayOpen,
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
 
       await palette.activate(command);
@@ -419,7 +411,7 @@ void main() {
           LdCommand(id: 'child', title: const Text('Child')),
         ],
       );
-      palette.registerScope(_scopeWith('root', [command, parent]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command, parent]), depth: 1);
       palette.open();
 
       final activation = palette.activate(command);
@@ -449,7 +441,7 @@ void main() {
           return completer.future;
         },
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
       palette.setQuery('query');
       palette.selectedIds = {'a', 'b'};
@@ -488,7 +480,7 @@ void main() {
         title: const Text('External'),
         controller: supplied,
       );
-      palette.registerScope(_scopeWith('root', [command]), depth: 1);
+      palette.registerScope(cpScopeWith('root', [command]), depth: 1);
       palette.open();
       palette.setQuery('query');
 
