@@ -3,13 +3,17 @@ part of 'command_palette.dart';
 /// The visual presentation used by [LdCommandPalette.show].
 ///
 /// Spotlight and dock share the same panel and behaviour; only their geometry
-/// differs. The console presentation is added separately.
+/// differs. Console adds a group rail (or phone tab strip) and a detail strip
+/// while reusing the same controller, keyboard handling and row renderer.
 enum LdCommandPalettePresentation {
   /// A compact panel floating near the top of the window.
   spotlight,
 
   /// A taller panel docked to the trailing edge of the window.
-  dock;
+  dock,
+
+  /// A wide two-pane console with a group rail and detail strip.
+  console;
 
   /// Alias for [dock], matching the prototype's "Command dock" name.
   static const LdCommandPalettePresentation commandDock = dock;
@@ -78,6 +82,20 @@ class LdCommandPalette extends StatelessWidget {
 
   /// Key used by the footer result count in widget tests.
   static const Key footerCountKey = ValueKey<String>('LdCommandPalette.footerCount');
+
+  /// Key used by the console group rail in widget tests.
+  static const Key consoleRailKey = ValueKey<String>('LdCommandPalette.consoleRail');
+
+  /// Key used by the console phone tab strip in widget tests.
+  static const Key consoleTabsKey = ValueKey<String>('LdCommandPalette.consoleTabs');
+
+  /// Key used by the console detail strip in widget tests.
+  static const Key consoleDetailKey = ValueKey<String>('LdCommandPalette.consoleDetail');
+
+  /// Key used by a console rail/tab entry for [groupId].
+  ///
+  /// Use `__all__` for the "All actions" entry.
+  static Key consoleGroupKey(String groupId) => ValueKey<String>('LdCommandPalette.consoleGroup.$groupId');
 
   /// Presents the command palette on the root navigator.
   ///
