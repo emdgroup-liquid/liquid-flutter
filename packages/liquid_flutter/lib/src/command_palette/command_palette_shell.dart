@@ -22,14 +22,25 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   late final TextEditingController _queryController;
   late final FocusNode _searchFocus;
   late final ScrollController _scrollController;
+  late final ScrollController _consoleRailScrollController;
+  late final ScrollController _consoleTabScrollController;
   final Map<String, GlobalKey> _rowKeys = {};
+  final Map<String, GlobalKey> _consoleTabKeys = {};
 
   bool _closing = false;
   bool _selectionForward = true;
   int _lastSelectedIndex = 0;
+  String _lastQuery = '';
+  String _lastScopeKey = '';
+  int _lastTierDepth = 0;
+  bool _railFocused = false;
   DateTime _lastKeyboardActivation = DateTime.fromMillisecondsSinceEpoch(0);
 
   LdCommandPaletteController get controller => widget.controller;
+
+  bool get _isConsole => widget.presentation == LdCommandPalettePresentation.console;
+
+  Duration get _consoleFocusDuration => ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 90);
 
   @override
   void initState() {
@@ -37,6 +48,11 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     _queryController = TextEditingController(text: controller.query);
     _searchFocus = FocusNode(debugLabel: 'LdCommandPalette.search');
     _scrollController = ScrollController();
+    _consoleRailScrollController = ScrollController();
+    _consoleTabScrollController = ScrollController();
+    _lastQuery = controller.query;
+    _lastScopeKey = controller.activeScopes.map((scope) => scope.id).join('|');
+    _lastTierDepth = controller.tiers.length;
     controller.addListener(_handleControllerChanged);
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     _ensureSearchFocus();
@@ -49,6 +65,8 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     _queryController.dispose();
     _searchFocus.dispose();
     _scrollController.dispose();
+    _consoleRailScrollController.dispose();
+    _consoleTabScrollController.dispose();
     super.dispose();
   }
 
@@ -69,6 +87,16 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       Navigator.of(context).pop(controller.selection);
       return;
     }
+
+    final scopeKey = controller.activeScopes.map((scope) => scope.id).join('|');
+    final tierDepth = controller.tiers.length;
+    final structureChanged = scopeKey != _lastScopeKey || tierDepth != _lastTierDepth;
+    if (_isConsole && (controller.query != _lastQuery || structureChanged)) {
+      _railFocused = false;
+    }
+    _lastQuery = controller.query;
+    _lastScopeKey = scopeKey;
+    _lastTierDepth = tierDepth;
 
     if (_queryController.text != controller.query) {
       _queryController.value = TextEditingValue(
@@ -141,18 +169,131 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     _revealSelection();
   }
 
+  List<LdCommandGroup> get _consoleRailGroups {
+    final merged = <String, LdCommandGroup>{};
+    final order = <String>[];
+
+    for (final group in controller._queryGroups) {
+      if (group.items.isEmpty) continue;
+      final existing = merged[group.id];
+      if (existing == null) {
+        order.add(group.id);
+        merged[group.id] = group;
+      } else {
+        merged[group.id] = existing._withItems([
+          ...existing.items,
+          ...group.items,
+        ]);
+      }
+    }
+
+    return [for (final id in order) merged[id]!];
+  }
+
+  List<_ConsoleRailItem> get _consoleRailItems {
+    final groups = _consoleRailGroups;
+    final total = groups.fold<int>(0, (sum, group) => sum + group.items.length);
+
+    return [
+      _ConsoleRailItem(
+        id: null,
+        title: 'All actions',
+        icon: LucideIcons.layoutGrid,
+        count: total,
+        tabKey: _consoleTabKeys.putIfAbsent(
+          '__all__',
+          () => GlobalKey(debugLabel: 'LdCommandPalette.consoleTab.__all__'),
+        ),
+      ),
+      for (final group in groups)
+        _ConsoleRailItem(
+          id: group.id,
+          title: group.title,
+          icon: group.icon,
+          count: group.items.length,
+          tabKey: _consoleTabKeys.putIfAbsent(
+            group.id,
+            () => GlobalKey(debugLabel: 'LdCommandPalette.consoleTab.${group.id}'),
+          ),
+        ),
+    ];
+  }
+
+  String? get _activeConsoleGroupId {
+    final id = controller.groupFilterId;
+    if (id == null) return null;
+    return _consoleRailGroups.any((group) => group.id == id) ? id : null;
+  }
+
+  void _scrollConsoleTabIntoView(String? groupId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final tabContext = _consoleTabKeys[groupId ?? '__all__']?.currentContext;
+      if (tabContext == null) return;
+      Scrollable.ensureVisible(
+        tabContext,
+        duration: ldDisableAnimations ? Duration.zero : const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        alignment: 0.5,
+      );
+    });
+  }
+
+  void _focusConsoleList() {
+    if (_railFocused) {
+      setState(() => _railFocused = false);
+    }
+    _ensureSearchFocus();
+    _revealSelection();
+  }
+
+  void _setConsoleGroup(String? groupId, {required bool focusList}) {
+    if (focusList && _railFocused) {
+      setState(() => _railFocused = false);
+    }
+    controller.setGroupFilter(groupId);
+    if (focusList) {
+      _ensureSearchFocus();
+    }
+    _revealSelection();
+    _scrollConsoleTabIntoView(groupId);
+  }
+
+  void _moveConsoleGroup(int delta, {required bool focusList}) {
+    final items = _consoleRailItems;
+    if (items.isEmpty) return;
+
+    final activeId = _activeConsoleGroupId;
+    var current = items.indexWhere((item) => item.id == activeId);
+    if (current < 0) current = 0;
+
+    var next = (current + delta) % items.length;
+    if (next < 0) next += items.length;
+
+    _setConsoleGroup(items[next].id, focusList: focusList);
+  }
+
   void _activateFromKeyboard() {
     final now = DateTime.now();
     if (now.difference(_lastKeyboardActivation) < const Duration(milliseconds: 120)) {
       return;
     }
     _lastKeyboardActivation = now;
+
+    if (_isConsole && _railFocused) {
+      _focusConsoleList();
+      return;
+    }
     _activate();
   }
 
   Future<void> _activate([LdCommandItem? item]) async {
     final target = item ?? controller.selectedItem;
     if (target == null || !controller._canActivate(target)) return;
+
+    if (_isConsole && _railFocused) {
+      setState(() => _railFocused = false);
+    }
 
     await controller.activate(target, context);
     if (!mounted) return;
@@ -167,6 +308,18 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       _revealSelection();
       return;
     }
+
+    if (_isConsole) {
+      if (_railFocused) {
+        _dismiss();
+        return;
+      }
+      setState(() => _railFocused = true);
+      _ensureSearchFocus();
+      _scrollConsoleTabIntoView(_activeConsoleGroupId);
+      return;
+    }
+
     _dismiss();
   }
 
@@ -191,17 +344,37 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     return 'Search $hint…';
   }
 
-  String get _escapeLabel => controller.canPopTier ? 'Back' : 'Close';
+  String get _escapeLabel {
+    if (controller.canPopTier) return 'Back';
+    if (_isConsole) return _railFocused ? 'Close' : 'Groups';
+    return 'Close';
+  }
 
   bool get _canClimb => controller.canPopTier || controller.activeScopes.isNotEmpty;
 
   Widget _buildKeyboardShortcuts({required Widget child}) {
+    void moveVertically(int delta) {
+      if (_isConsole && _railFocused) {
+        _moveConsoleGroup(delta, focusList: false);
+        return;
+      }
+      _moveSelection(delta);
+    }
+
+    void moveGroup(int delta) {
+      if (_isConsole && !controller.canPopTier) {
+        _moveConsoleGroup(delta, focusList: true);
+        return;
+      }
+      _jumpGroup(delta);
+    }
+
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _moveSelection(1),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _moveSelection(-1),
-        const SingleActivator(LogicalKeyboardKey.tab): () => _jumpGroup(1),
-        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _jumpGroup(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => moveVertically(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => moveVertically(-1),
+        const SingleActivator(LogicalKeyboardKey.tab): () => moveGroup(1),
+        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => moveGroup(-1),
         const SingleActivator(LogicalKeyboardKey.enter): _activateFromKeyboard,
         const SingleActivator(LogicalKeyboardKey.numpadEnter): _activateFromKeyboard,
         const SingleActivator(LogicalKeyboardKey.escape): _goBack,
@@ -255,6 +428,11 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
                   cursorWidth: 1.5,
                   onChanged: controller.setQuery,
                   onSubmitted: (_) => _activateFromKeyboard(),
+                  onTap: () {
+                    if (_isConsole && _railFocused) {
+                      setState(() => _railFocused = false);
+                    }
+                  },
                   style: TextStyle(
                     color: theme.text,
                     fontSize: theme.paragraphSize(LdSize.m),
@@ -325,7 +503,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
-  Widget _buildBody(LdTheme theme) {
+  Widget _buildBody(LdTheme theme, {bool console = false}) {
     final groups = controller.visibleGroups;
 
     if (groups.isEmpty) {
@@ -349,7 +527,8 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       );
     }
 
-    final showGroupHeaders = !controller.canPopTier;
+    final showGroupHeaders =
+        !controller.canPopTier && (!console || (_activeConsoleGroupId == null && groups.length > 1));
 
     return LdScrollEdgeFade(
       controller: _scrollController,
@@ -403,15 +582,24 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     return rows;
   }
 
-  Widget _buildFooter(LdTheme theme) {
+  Widget _buildFooter(LdTheme theme, {bool console = false}) {
     final count = controller.visibleItems.length;
     final countLabel = count == 1 ? '1 command' : '$count commands';
 
     final hints = <Widget>[
-      const _FooterHint(keys: ['↑', '↓'], label: 'Navigate'),
-      const _FooterHint(keys: ['↵'], label: 'Open'),
-      if (_canClimb) const _FooterHint(keys: ['⌫'], label: 'Up'),
-      _FooterHint(keys: const ['Esc'], label: _escapeLabel),
+      if (console && _railFocused) ...[
+        const _FooterHint(keys: ['↑', '↓'], label: 'Groups'),
+        const _FooterHint(keys: ['↵'], label: 'List'),
+        const _FooterHint(keys: ['Esc'], label: 'Close'),
+      ] else ...[
+        const _FooterHint(keys: ['↑', '↓'], label: 'Navigate'),
+        if (console && !controller.canPopTier)
+          const _FooterHint(keys: ['Tab'], label: 'Filter group')
+        else
+          const _FooterHint(keys: ['↵'], label: 'Open'),
+        if (_canClimb) const _FooterHint(keys: ['⌫'], label: 'Up'),
+        _FooterHint(keys: const ['Esc'], label: _escapeLabel),
+      ],
     ];
 
     return LayoutBuilder(
@@ -460,49 +648,128 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
-  Widget _buildPanel(LdTheme theme, {required bool inSheet}) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fillsHeight = widget.presentation == LdCommandPalettePresentation.dock;
-
-        return Container(
-          key: LdCommandPalette.panelKey,
-          decoration: BoxDecoration(
-            color: theme.surface,
-            borderRadius: inSheet ? null : theme.radius(LdSize.l),
-            border: inSheet
-                ? null
-                : Border.all(
-                    color: theme.floatingBorder,
-                    width: theme.borderWidth,
-                  ),
-            boxShadow: inSheet
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      blurRadius: 48,
-                      offset: const Offset(0, 18),
-                    ),
-                  ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(
-              mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                _buildSearchBar(theme),
-                if (controller.canPopTier) _buildTierBar(theme),
-                const LdDivider(),
-                Flexible(fit: FlexFit.loose, child: _buildBody(theme)),
-                const LdDivider(),
-                _buildFooter(theme),
-              ],
+  BoxDecoration _panelDecoration(LdTheme theme, {required bool inSheet}) {
+    return BoxDecoration(
+      color: theme.surface,
+      borderRadius: inSheet ? null : theme.radius(LdSize.l),
+      border: inSheet
+          ? null
+          : Border.all(
+              color: theme.floatingBorder,
+              width: theme.borderWidth,
             ),
-          ),
-        );
-      },
+      boxShadow: inSheet
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 48,
+                offset: const Offset(0, 18),
+              ),
+            ],
+    );
+  }
+
+  Widget _buildPanel(LdTheme theme, {required bool inSheet}) {
+    if (widget.presentation == LdCommandPalettePresentation.console) {
+      final compact = MediaQuery.sizeOf(context).width < 760;
+      return _buildConsolePanel(theme, inSheet: inSheet, compact: compact);
+    }
+
+    final fillsHeight = widget.presentation == LdCommandPalettePresentation.dock;
+
+    return Container(
+      key: LdCommandPalette.panelKey,
+      decoration: _panelDecoration(theme, inSheet: inSheet),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            _buildSearchBar(theme),
+            if (controller.canPopTier) _buildTierBar(theme),
+            const LdDivider(),
+            Flexible(fit: FlexFit.loose, child: _buildBody(theme)),
+            const LdDivider(),
+            _buildFooter(theme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConsolePanel(
+    LdTheme theme, {
+    required bool inSheet,
+    required bool compact,
+  }) {
+    final commandPane = _buildBody(theme, console: true);
+
+    return Container(
+      key: LdCommandPalette.panelKey,
+      decoration: _panelDecoration(theme, inSheet: inSheet),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            _buildSearchBar(theme),
+            if (controller.canPopTier) _buildTierBar(theme),
+            const LdDivider(),
+            if (compact) ...[
+              _ConsoleGroupTabs(
+                items: _consoleRailItems,
+                activeId: _activeConsoleGroupId,
+                focused: _railFocused,
+                onSelected: (id) => _setConsoleGroup(id, focusList: true),
+                scrollController: _consoleTabScrollController,
+              ),
+              const LdDivider(),
+            ],
+            Expanded(
+              child: compact
+                  ? commandPane
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ConsoleGroupRail(
+                          items: _consoleRailItems,
+                          activeId: _activeConsoleGroupId,
+                          focused: _railFocused,
+                          hintText: controller.canPopTier
+                              ? 'Esc goes back one tier'
+                              : _railFocused
+                                  ? '↵ opens the list · Esc closes'
+                                  : 'Tab filters to the next group',
+                          onSelected: (id) => _setConsoleGroup(id, focusList: true),
+                          scrollController: _consoleRailScrollController,
+                        ),
+                        AnimatedContainer(
+                          duration: _consoleFocusDuration,
+                          width: _railFocused ? 2 : theme.borderWidth,
+                          color: _railFocused ? theme.primaryColor : theme.border,
+                        ),
+                        Expanded(
+                          child: AnimatedOpacity(
+                            duration: _consoleFocusDuration,
+                            opacity: _railFocused ? 0.62 : 1,
+                            child: commandPane,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            const LdDivider(),
+            _ConsoleDetailStrip(
+              item: controller.selectedItem,
+              compact: compact,
+            ),
+            _buildFooter(theme, console: true),
+          ],
+        ),
+      ),
     );
   }
 
@@ -547,6 +814,22 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       );
     }
 
+    if (widget.presentation == LdCommandPalettePresentation.console) {
+      final consoleCompact = size.width < 760;
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(consoleCompact ? 8 : 32),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 900,
+              maxHeight: math.min(600, size.height * 0.82),
+            ),
+            child: lifted,
+          ),
+        ),
+      );
+    }
+
     final maxHeight = size.height * (compact ? 0.78 : 0.68);
     return Align(
       alignment: Alignment.topCenter,
@@ -572,7 +855,11 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     final panel = _buildPanel(theme, inSheet: inSheet);
 
     if (inSheet) {
-      final factor = widget.presentation == LdCommandPalettePresentation.dock ? 0.8 : 0.72;
+      final factor = switch (widget.presentation) {
+        LdCommandPalettePresentation.dock => 0.8,
+        LdCommandPalettePresentation.console => 0.82,
+        LdCommandPalettePresentation.spotlight => 0.72,
+      };
       return _buildKeyboardShortcuts(
         child: SizedBox(height: size.height * factor, child: panel),
       );
