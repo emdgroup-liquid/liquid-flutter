@@ -245,6 +245,57 @@ void main() {
     expect((command.leading as Icon).icon, LucideIcons.star);
   });
 
+  testWidgets('submit row titles prefer child and childBuilder text over tooltip', (tester) async {
+    final controller = LdCommandPaletteController();
+    addTearDown(controller.dispose);
+
+    final actions = [
+      LdMonkeySubmitAction<TestItem, int, String>(
+        id: 'done',
+        visibility: {
+          LdMonkeyActionVisibility<TestItem, int>(
+            location: LdMonkeyActionLocation.masterAppBar,
+          ),
+          _paletteVisibility,
+        },
+        tooltip: (_) => 'Mark as done',
+        submitConfig: (_) => const LdMonkeySubmitConfig(),
+        onSubmit: (ctx) async => 'done',
+        child: const Text('Done'),
+      ),
+      LdMonkeySubmitAction<TestItem, int, String>(
+        id: 'duplicate',
+        visibility: {
+          LdMonkeyActionVisibility<TestItem, int>(
+            location: LdMonkeyActionLocation.masterAppBar,
+          ),
+          _paletteVisibility,
+        },
+        tooltip: (_) => 'Duplicate selection',
+        submitConfig: (_) => const LdMonkeySubmitConfig(),
+        onSubmit: (ctx) async => 'duplicated',
+        childBuilder: (_) => const Text('Duplicate'),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      _harness(
+        controller: controller,
+        actions: actions,
+        repository: createTestListController(),
+        shellState: TestSortAndFilterState<TestItem, int>(),
+      ),
+    );
+    await pumpPastSubmitMountDelay(tester);
+
+    final commands = _items(controller).whereType<LdSubmitCommand<String>>().toList();
+    expect(commands.map((command) => command.titleText), ['Done', 'Duplicate']);
+    expect(commands.map((command) => command.subtitleText), [
+      'Mark as done',
+      'Duplicate selection',
+    ]);
+  });
+
   testWidgets('non-submit commands trigger the action with the app context', (tester) async {
     final controller = LdCommandPaletteController();
     addTearDown(controller.dispose);

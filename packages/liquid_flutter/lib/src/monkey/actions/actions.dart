@@ -19,6 +19,43 @@ enum LdMonkeyActionLocation {
   palette,
 }
 
+/// Shared classification of monkey action locations.
+///
+/// Keeps app-bar placement, selection behavior and palette grouping from
+/// re-declaring the same location switches.
+enum LdMonkeyActionLocationGroup {
+  /// Primary app-bar actions and the palette itself.
+  actions,
+
+  /// Secondary app-bar / selection actions.
+  selection,
+
+  /// Context-menu actions.
+  item,
+}
+
+extension LdMonkeyActionLocationClassification on LdMonkeyActionLocation {
+  bool get isMaster => this == LdMonkeyActionLocation.masterAppBar || this == LdMonkeyActionLocation.masterSecondary;
+
+  bool get isDetail => this == LdMonkeyActionLocation.detailAppBar || this == LdMonkeyActionLocation.detailSecondary;
+
+  bool get isSecondary =>
+      this == LdMonkeyActionLocation.masterSecondary || this == LdMonkeyActionLocation.detailSecondary;
+
+  LdMonkeyActionLocationGroup get group {
+    return switch (this) {
+      LdMonkeyActionLocation.masterAppBar ||
+      LdMonkeyActionLocation.detailAppBar ||
+      LdMonkeyActionLocation.palette =>
+        LdMonkeyActionLocationGroup.actions,
+      LdMonkeyActionLocation.masterSecondary ||
+      LdMonkeyActionLocation.detailSecondary =>
+        LdMonkeyActionLocationGroup.selection,
+      LdMonkeyActionLocation.context => LdMonkeyActionLocationGroup.item,
+    };
+  }
+}
+
 abstract class LdMonkeyAction<T extends Identifiable<IdType>, IdType> {
   final Set<LdMonkeyActionVisibility<T, IdType>> visibility;
 

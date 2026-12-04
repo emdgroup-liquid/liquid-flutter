@@ -92,6 +92,15 @@ class LdCommandPalette extends StatelessWidget {
   /// Key used by the console detail strip in widget tests.
   static const Key consoleDetailKey = ValueKey<String>('LdCommandPalette.consoleDetail');
 
+  /// Key used by the animated console rail focus divider in widget tests.
+  static const Key consoleFocusDividerKey = ValueKey<String>('LdCommandPalette.consoleFocusDivider');
+
+  /// Key used by the animated console command-pane opacity in widget tests.
+  static const Key consoleFocusOpacityKey = ValueKey<String>('LdCommandPalette.consoleFocusOpacity');
+
+  /// Key used by the panel lift animation in widget tests.
+  static const Key panelLiftKey = ValueKey<String>('LdCommandPalette.panelLift');
+
   /// Key used by a console rail/tab entry for [groupId].
   ///
   /// Use `__all__` for the "All actions" entry.

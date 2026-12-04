@@ -5,8 +5,66 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// The app-bar groups the palette bridge can mirror.
-enum _LdMonkeyPaletteGroupKind { actions, selection, item }
+/// Builds an action context for one visible monkey action.
+///
+/// Groups the selection/layout/app-context dependencies shared by the
+/// command builders and the snapshot logic.
+class _LdMonkeyPaletteContext<T extends Identifiable<IdType>, IdType> {
+  const _LdMonkeyPaletteContext({
+    required this.context,
+    required this.appContext,
+    required this.groupLocation,
+    required this.selection,
+    required this.layoutMode,
+    required this.listController,
+    required this.scope,
+  });
+
+  final BuildContext context;
+  final BuildContext appContext;
+  final LdMonkeyActionLocation groupLocation;
+  final LdMonkeySelection<T, IdType> selection;
+  final LdMonkeyEffectiveLayoutMode layoutMode;
+  final LdListController<T, IdType> listController;
+  final LdMonkeyActionScope<T, IdType> scope;
+
+  LdMonkeyActionLocationGroup get groupKind => groupLocation.group;
+}
+
+final Map<LdSubmitController<dynamic, dynamic>, void Function()> _pendingSnapshots = {};
+bool _snapshotFlushScheduled = false;
+
+/// Writes submit-controller arguments outside the build phase.
+///
+/// The bridge snapshots selection/layout when it builds palette items. Doing
+/// that in build would mutate a [ChangeNotifier] during notification; a
+/// coalesced post-frame write keeps the snapshot semantics without the side
+/// effect.
+void _queueSnapshot(
+  LdSubmitController<dynamic, dynamic> controller,
+  LdMonkeyActionContext<dynamic, dynamic> snapshot,
+) {
+  _pendingSnapshots[controller] = () {
+    if (!controller.disposed) {
+      controller.arg?.value = snapshot;
+    }
+  };
+  if (_snapshotFlushScheduled) return;
+  _snapshotFlushScheduled = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _snapshotFlushScheduled = false;
+    if (_pendingSnapshots.isEmpty) return;
+    final pending = Map<LdSubmitController<dynamic, dynamic>, void Function()>.of(
+      _pendingSnapshots,
+    );
+    _pendingSnapshots.clear();
+    for (final entry in pending.entries) {
+      if (!entry.key.disposed) {
+        entry.value();
+      }
+    }
+  });
+}
 
 /// Maps the currently visible `LdMonkey` actions into a command palette scope.
 ///
@@ -92,53 +150,22 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     final listController = LdListController.of<T, IdType>(context);
     final appContext = scope.appContext ?? context;
 
-    final flattened = ldFlattenMonkeyActions<T, IdType>(actions).toList();
-    final groupOrder = <_LdMonkeyPaletteGroupKind>[];
+    final groupOrder = <LdMonkeyActionLocationGroup>[];
     for (final location in locations) {
-      final kind = _groupKindFor(location);
+      final kind = location.group;
       if (!groupOrder.contains(kind)) groupOrder.add(kind);
     }
 
-    final grouped = <_LdMonkeyPaletteGroupKind, List<LdCommandItem>>{};
-    final seen = <LdMonkeyAction<T, IdType>>{};
-
-    for (var i = 0; i < flattened.length; i++) {
-      final action = flattened[i];
-      if (seen.contains(action)) continue;
-      if (!action.isVisible(context, location: LdMonkeyActionLocation.palette)) {
-        continue;
-      }
-
-      final groupLocation = _groupLocationFor(action);
-      final kind = _groupKindFor(groupLocation);
-      final command = _commandFor(
-        context: context,
-        appContext: appContext,
-        action: action,
-        groupLocation: groupLocation,
-        groupKind: kind,
-        selection: selection,
-        layoutMode: layoutMode,
-        listController: listController,
-        scope: scope,
-        index: i,
-      );
-      if (command == null) continue;
-
-      seen.add(action);
-      grouped.putIfAbsent(kind, () => <LdCommandItem>[]).add(command);
-    }
-
-    final groups = [
-      for (final kind in groupOrder)
-        if (grouped[kind]?.isNotEmpty ?? false)
-          LdCommandGroup(
-            id: '$id-${kind.name}',
-            title: _groupTitle(kind),
-            icon: _groupIcon(kind),
-            items: grouped[kind]!,
-          ),
-    ];
+    final groups = _buildGroups(
+      context: context,
+      appContext: appContext,
+      actions: actions,
+      selection: selection,
+      layoutMode: layoutMode,
+      listController: listController,
+      scope: scope,
+      groupOrder: groupOrder,
+    );
 
     if (groups.isEmpty) {
       return child;
@@ -157,6 +184,56 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     );
   }
 
+  List<LdCommandGroup> _buildGroups({
+    required BuildContext context,
+    required BuildContext appContext,
+    required List<LdMonkeyAction<T, IdType>> actions,
+    required LdMonkeySelection<T, IdType> selection,
+    required LdMonkeyEffectiveLayoutMode layoutMode,
+    required LdListController<T, IdType> listController,
+    required LdMonkeyActionScope<T, IdType> scope,
+    required List<LdMonkeyActionLocationGroup> groupOrder,
+  }) {
+    final flattened = ldFlattenMonkeyActions<T, IdType>(actions).toList();
+    final grouped = <LdMonkeyActionLocationGroup, List<LdCommandItem>>{};
+    final seen = <LdMonkeyAction<T, IdType>>{};
+
+    for (var i = 0; i < flattened.length; i++) {
+      final action = flattened[i];
+      if (seen.contains(action)) continue;
+      if (!action.isVisible(context, location: LdMonkeyActionLocation.palette)) {
+        continue;
+      }
+
+      final groupLocation = _groupLocationFor(action);
+      final actionContext = _LdMonkeyPaletteContext<T, IdType>(
+        context: context,
+        appContext: appContext,
+        groupLocation: groupLocation,
+        selection: selection,
+        layoutMode: layoutMode,
+        listController: listController,
+        scope: scope,
+      );
+      final command = _commandFor(actionContext, action, index: i);
+      if (command == null) continue;
+
+      seen.add(action);
+      grouped.putIfAbsent(actionContext.groupKind, () => <LdCommandItem>[]).add(command);
+    }
+
+    return [
+      for (final kind in groupOrder)
+        if (grouped[kind]?.isNotEmpty ?? false)
+          LdCommandGroup(
+            id: '$id-${kind.name}',
+            title: _groupTitle(kind),
+            icon: _groupIcon(kind),
+            items: grouped[kind]!,
+          ),
+    ];
+  }
+
   LdMonkeyActionLocation _groupLocationFor(LdMonkeyAction<T, IdType> action) {
     for (final location in locations) {
       if (action.visibility.any((entry) => entry.location == location)) {
@@ -166,123 +243,72 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     return locations.isNotEmpty ? locations.first : LdMonkeyActionLocation.masterAppBar;
   }
 
-  LdCommandItem? _commandFor({
-    required BuildContext context,
-    required BuildContext appContext,
-    required LdMonkeyAction<T, IdType> action,
-    required LdMonkeyActionLocation groupLocation,
-    required _LdMonkeyPaletteGroupKind groupKind,
-    required LdMonkeySelection<T, IdType> selection,
-    required LdMonkeyEffectiveLayoutMode layoutMode,
-    required LdListController<T, IdType> listController,
-    required LdMonkeyActionScope<T, IdType> scope,
+  LdCommandItem? _commandFor(
+    _LdMonkeyPaletteContext<T, IdType> context,
+    LdMonkeyAction<T, IdType> action, {
     required int index,
   }) {
     if (action is LdMonkeySubmitAction<T, IdType, dynamic>) {
       return action.ldMonkeyActionDispatch<LdCommandItem?>(
-        <Result>(submitAction) => _buildSubmitCommand<Result>(
-          context: context,
-          appContext: appContext,
-          action: submitAction,
-          groupLocation: groupLocation,
-          groupKind: groupKind,
-          selection: selection,
-          layoutMode: layoutMode,
-          listController: listController,
-          scope: scope,
-        ),
+        <Result>(submitAction) => _buildSubmitCommand(context, submitAction),
       );
     }
 
     if (action is LdMonkeyBareChildAction<T, IdType>) {
-      return _buildBareCommand(
-        context: context,
-        appContext: appContext,
-        action: action,
-        groupLocation: groupLocation,
-        groupKind: groupKind,
-        selection: selection,
-        layoutMode: layoutMode,
-        listController: listController,
-        scope: scope,
-        index: index,
-      );
+      return _buildBareCommand(context, action, index: index);
     }
 
     return null;
   }
 
-  LdCommandItem? _buildSubmitCommand<Result>({
-    required BuildContext context,
-    required BuildContext appContext,
-    required LdMonkeySubmitAction<T, IdType, Result> action,
-    required LdMonkeyActionLocation groupLocation,
-    required _LdMonkeyPaletteGroupKind groupKind,
-    required LdMonkeySelection<T, IdType> selection,
-    required LdMonkeyEffectiveLayoutMode layoutMode,
-    required LdListController<T, IdType> listController,
-    required LdMonkeyActionScope<T, IdType> scope,
-  }) {
-    final controller = scope.submitController<Result>(action.id);
+  LdCommandItem? _buildSubmitCommand<Result>(
+    _LdMonkeyPaletteContext<T, IdType> context,
+    LdMonkeySubmitAction<T, IdType, Result> action,
+  ) {
+    final controller = context.scope.submitController<Result>(action.id);
     if (controller == null) {
       // The offstage host registers its controller after mounting. The scope
       // notifies listeners then, so this action appears on the next build.
       return null;
     }
 
-    final label = _submitLabel(context, action);
+    final label = _submitLabel(context.context, action);
     if (label == null) return null;
 
-    final snapshot = _snapshot(
-      context: context,
-      appContext: appContext,
-      groupLocation: groupLocation,
-      selection: selection,
-      layoutMode: layoutMode,
-      listController: listController,
-    );
-    controller.arg?.value = snapshot;
+    _queueSnapshot(controller, _snapshot(context));
 
     return LdSubmitCommand<Result>(
       id: '$id/submit/${action.id}',
       title: Text(label),
-      subtitle: _subtitle(action.tooltip(context), label),
+      subtitle: _subtitle(action.tooltip(context.context), label),
       leading: action.icon,
-      color: action.color?.call(context),
+      color: action.color?.call(context.context),
       shortcuts: action.shortcutActivators,
-      keywords: [_groupTitle(groupKind), action.id.toString()],
+      keywords: [_groupTitle(context.groupKind), action.id.toString()],
       controller: controller,
     );
   }
 
-  LdCommandItem? _buildBareCommand({
-    required BuildContext context,
-    required BuildContext appContext,
-    required LdMonkeyBareChildAction<T, IdType> action,
-    required LdMonkeyActionLocation groupLocation,
-    required _LdMonkeyPaletteGroupKind groupKind,
-    required LdMonkeySelection<T, IdType> selection,
-    required LdMonkeyEffectiveLayoutMode layoutMode,
-    required LdListController<T, IdType> listController,
-    required LdMonkeyActionScope<T, IdType> scope,
+  LdCommandItem? _buildBareCommand(
+    _LdMonkeyPaletteContext<T, IdType> context,
+    LdMonkeyBareChildAction<T, IdType> action, {
     required int index,
   }) {
-    final snapshot = _snapshot(
-      context: context,
-      appContext: appContext,
-      groupLocation: groupLocation,
-      selection: selection,
-      layoutMode: layoutMode,
-      listController: listController,
-    );
+    final snapshot = _snapshot(context);
 
     final Widget trigger;
     try {
       trigger = action.builder(
         snapshot,
-        () => _triggerBareAction(action, scope),
+        () => _triggerBareAction(action, context.scope),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      if (ldPrintDebugMessages) {
+        debugPrint(
+          'LdMonkeyActionPaletteScope: failed to build action at index '
+          '$index: $error\n$stackTrace',
+        );
+      }
       return null;
     }
 
@@ -318,9 +344,9 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
       leading: leading,
       color: color,
       shortcuts: action.shortcutActivators,
-      keywords: [_groupTitle(groupKind)],
+      keywords: [_groupTitle(context.groupKind)],
       invoke: (invocation) async {
-        await _triggerBareAction(action, scope);
+        await _triggerBareAction(action, context.scope);
         return LdCommandDisposition.dismiss;
       },
     );
@@ -339,34 +365,26 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     );
   }
 
-  LdMonkeyActionContext<T, IdType> _snapshot({
-    required BuildContext context,
-    required BuildContext appContext,
-    required LdMonkeyActionLocation groupLocation,
-    required LdMonkeySelection<T, IdType> selection,
-    required LdMonkeyEffectiveLayoutMode layoutMode,
-    required LdListController<T, IdType> listController,
-  }) {
+  LdMonkeyActionContext<T, IdType> _snapshot(
+    _LdMonkeyPaletteContext<T, IdType> context,
+  ) {
     final snapshotSelection = LdMonkeySelection<T, IdType>(
-      selection: Set.of(selection.selection),
-      viewing: Set.of(selection.viewing),
-      showSelectionControls: selection.showSelectionControls,
+      selection: Set.of(context.selection.selection),
+      viewing: Set.of(context.selection.viewing),
+      showSelectionControls: context.selection.showSelectionControls,
     );
-    final selectedIds = switch (groupLocation) {
-      LdMonkeyActionLocation.detailAppBar ||
-      LdMonkeyActionLocation.detailSecondary =>
-        Set<IdType>.of(snapshotSelection.viewing),
-      _ => Set<IdType>.of(snapshotSelection.selection),
-    };
+    final selectedIds = context.groupLocation.isDetail
+        ? Set<IdType>.of(snapshotSelection.viewing)
+        : Set<IdType>.of(snapshotSelection.selection);
 
     return LdMonkeyActionContext<T, IdType>(
-      appContext: appContext,
+      appContext: context.appContext,
       selectedIds: selectedIds,
       selection: snapshotSelection,
       location: LdMonkeyActionLocation.palette,
-      layoutMode: layoutMode,
-      listController: listController,
-      contextItem: context.read<LdPaginatorItem<T>?>(),
+      layoutMode: context.layoutMode,
+      listController: context.listController,
+      contextItem: context.context.read<LdPaginatorItem<T>?>(),
     );
   }
 
@@ -374,16 +392,19 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     BuildContext context,
     LdMonkeySubmitAction<T, IdType, Result> action,
   ) {
-    final tooltip = _nonEmpty(action.tooltip(context));
-    if (tooltip != null) return tooltip;
-
     Widget? labelWidget;
     try {
       labelWidget = action.childBuilder?.call(context) ?? action.child;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      if (ldPrintDebugMessages) {
+        debugPrint(
+          'LdMonkeyActionPaletteScope: failed to build submit label for '
+          '${action.id}: $error\n$stackTrace',
+        );
+      }
       labelWidget = action.child;
     }
-    return _textOf(labelWidget);
+    return _textOf(labelWidget) ?? _nonEmpty(action.tooltip(context));
   }
 
   static Widget? _subtitle(String? tooltip, String label) {
@@ -393,14 +414,7 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
   }
 
   static String? _textOf(Widget? widget) {
-    if (widget == null) return null;
-    if (widget is Text) {
-      return _nonEmpty(widget.data ?? widget.textSpan?.toPlainText());
-    }
-    if (widget is RichText) {
-      return _nonEmpty(widget.text.toPlainText());
-    }
-    return null;
+    return _nonEmpty(ldCommandTextOf(widget));
   }
 
   static String? _nonEmpty(String? value) {
@@ -408,32 +422,19 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
     return value;
   }
 
-  static _LdMonkeyPaletteGroupKind _groupKindFor(LdMonkeyActionLocation location) {
-    return switch (location) {
-      LdMonkeyActionLocation.masterAppBar ||
-      LdMonkeyActionLocation.detailAppBar ||
-      LdMonkeyActionLocation.palette =>
-        _LdMonkeyPaletteGroupKind.actions,
-      LdMonkeyActionLocation.masterSecondary ||
-      LdMonkeyActionLocation.detailSecondary =>
-        _LdMonkeyPaletteGroupKind.selection,
-      LdMonkeyActionLocation.context => _LdMonkeyPaletteGroupKind.item,
+  static String _groupTitle(LdMonkeyActionLocationGroup kind) {
+    return switch (kind) {
+      LdMonkeyActionLocationGroup.actions => 'Actions',
+      LdMonkeyActionLocationGroup.selection => 'Selection',
+      LdMonkeyActionLocationGroup.item => 'Item',
     };
   }
 
-  static String _groupTitle(_LdMonkeyPaletteGroupKind kind) {
+  static IconData _groupIcon(LdMonkeyActionLocationGroup kind) {
     return switch (kind) {
-      _LdMonkeyPaletteGroupKind.actions => 'Actions',
-      _LdMonkeyPaletteGroupKind.selection => 'Selection',
-      _LdMonkeyPaletteGroupKind.item => 'Item',
-    };
-  }
-
-  static IconData _groupIcon(_LdMonkeyPaletteGroupKind kind) {
-    return switch (kind) {
-      _LdMonkeyPaletteGroupKind.actions => LucideIcons.zap,
-      _LdMonkeyPaletteGroupKind.selection => LucideIcons.listChecks,
-      _LdMonkeyPaletteGroupKind.item => LucideIcons.mousePointerClick,
+      LdMonkeyActionLocationGroup.actions => LucideIcons.zap,
+      LdMonkeyActionLocationGroup.selection => LucideIcons.listChecks,
+      LdMonkeyActionLocationGroup.item => LucideIcons.mousePointerClick,
     };
   }
 }

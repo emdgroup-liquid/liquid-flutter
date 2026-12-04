@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter_test_utils/ld_frame.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'command_palette_test_support.dart';
 
 LdSubmitCommand<int> _submitCommand({
   String id = 'submit',
@@ -39,53 +40,11 @@ LdSubmitCommand<int> _submitCommand({
   );
 }
 
-LdCommandScope _scopeWith(List<LdCommandItem> items) {
-  return LdCommandScope(
-    id: 'root',
-    title: 'Root',
-    groups: [
-      LdCommandGroup(id: 'root', title: 'Root', items: items),
-    ],
-  );
-}
-
-LdCommandPaletteController _controllerWith(List<LdCommandItem> items) {
-  final controller = LdCommandPaletteController();
-  controller.registerScope(_scopeWith(items), depth: 1);
-  return controller;
-}
-
-Widget _harness(
-  LdCommandPaletteController controller, {
-  LdCommandPalettePresentation presentation = LdCommandPalettePresentation.spotlight,
-}) {
-  return ldFrame(
-    size: LdThemeSize.m,
-    child: LdCommandPalette(
-      controller: controller,
-      shortcut: const SingleActivator(LogicalKeyboardKey.keyK, control: true),
-      presentation: presentation,
-      child: const LdScaffold(body: Center(child: Text('Page'))),
-    ),
-  );
-}
-
-Future<void> _openPalette(WidgetTester tester) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 200));
-}
-
 Future<void> _activateSelected(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.enter);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 20));
 }
-
-Finder _row(String id) => find.byKey(ValueKey<String>('LdCommandPalette.row.$id'));
 
 void main() {
   setUp(() => ldDisableAnimations = true);
@@ -102,7 +61,7 @@ void main() {
       final completer = Completer<int>();
       var runs = 0;
       var cancelCalls = 0;
-      final controller = _controllerWith([
+      final controller = cpControllerWithItems([
         _submitCommand(
           title: 'Slow command',
           subtitle: 'Original subtitle',
@@ -120,8 +79,8 @@ void main() {
       ]);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_harness(controller));
-      await _openPalette(tester);
+      await tester.pumpWidget(cpHarness(controller));
+      await cpOpenPalette(tester);
 
       expect(find.byType(LdShortcutIndicator), findsOneWidget);
       expect(find.text('Original subtitle'), findsOneWidget);
@@ -132,14 +91,14 @@ void main() {
 
       expect(runs, 1);
       expect(
-        find.descendant(of: _row('submit'), matching: find.byType(LdLoader)),
+        find.descendant(of: cpRow('submit'), matching: find.byType(LdLoader)),
         findsOneWidget,
       );
       expect(find.text('Working…'), findsOneWidget);
       expect(find.text('Original subtitle'), findsNothing);
       expect(
         find.descendant(
-          of: _row('submit'),
+          of: cpRow('submit'),
           matching: find.byType(LdShortcutIndicator),
         ),
         findsNothing,
@@ -178,7 +137,7 @@ void main() {
     final first = Completer<int>();
     final second = Completer<int>();
     var attempts = 0;
-    final controller = _controllerWith([
+    final controller = cpControllerWithItems([
       _submitCommand(
         action: (_) {
           attempts++;
@@ -190,12 +149,12 @@ void main() {
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      _harness(
+      cpHarness(
         controller,
         presentation: LdCommandPalettePresentation.dock,
       ),
     );
-    await _openPalette(tester);
+    await cpOpenPalette(tester);
     await tester.tap(find.text('Submit'));
     await tester.pump();
 
@@ -215,7 +174,7 @@ void main() {
 
     expect(attempts, 2);
     expect(
-      find.descendant(of: _row('submit'), matching: find.byType(LdLoader)),
+      find.descendant(of: cpRow('submit'), matching: find.byType(LdLoader)),
       findsOneWidget,
     );
     expect(find.byType(LdExceptionView), findsNothing);
@@ -239,7 +198,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final first = Completer<int>();
-    final controller = _controllerWith([
+    final controller = cpControllerWithItems([
       _submitCommand(
         action: (_) => first.future,
         retryConfig: LdRetryConfig(
@@ -251,8 +210,8 @@ void main() {
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
     await tester.tap(find.text('Submit'));
     await tester.pump();
 
@@ -288,7 +247,7 @@ void main() {
       final second = Completer<int>();
       var runs = 0;
       var resultBuilds = 0;
-      final controller = _controllerWith([
+      final controller = cpControllerWithItems([
         _submitCommand(
           action: (_) {
             runs++;
@@ -305,14 +264,14 @@ void main() {
       ]);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_harness(controller, presentation: presentation));
-      await _openPalette(tester);
+      await tester.pumpWidget(cpHarness(controller, presentation: presentation));
+      await cpOpenPalette(tester);
       await tester.tap(find.text('Submit'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(
-        find.descendant(of: _row('submit'), matching: find.byType(LdLoader)),
+        find.descendant(of: cpRow('submit'), matching: find.byType(LdLoader)),
         findsOneWidget,
       );
       expect(find.text('Running…'), findsOneWidget);
@@ -354,7 +313,7 @@ void main() {
       expect(runs, 2);
       expect(find.text('Result: 1'), findsNothing);
       expect(
-        find.descendant(of: _row('submit'), matching: find.byType(LdLoader)),
+        find.descendant(of: cpRow('submit'), matching: find.byType(LdLoader)),
         findsOneWidget,
       );
 
@@ -383,7 +342,7 @@ void main() {
 
     final completer = Completer<int>();
     var runs = 0;
-    final controller = _controllerWith([
+    final controller = cpControllerWithItems([
       _submitCommand(
         subtitle: 'Ready',
         shortcuts: const {
@@ -399,8 +358,8 @@ void main() {
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
     await tester.tap(find.text('Submit'));
     await tester.pump();
 
@@ -427,7 +386,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final completer = Completer<int>();
-    final controller = _controllerWith([
+    final controller = cpControllerWithItems([
       _submitCommand(action: (_) => completer.future),
       const LdCommand(
         id: 'parent',
@@ -439,8 +398,8 @@ void main() {
     ]);
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_harness(controller));
-    await _openPalette(tester);
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
     await tester.tap(find.text('Submit'));
     await tester.pump();
     await tester.tap(find.text('Parent'));

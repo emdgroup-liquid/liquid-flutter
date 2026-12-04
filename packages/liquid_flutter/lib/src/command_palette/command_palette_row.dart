@@ -54,8 +54,15 @@ class LdCommandPaletteRow extends StatelessWidget {
     final activatable = paletteController._canActivate(item);
 
     final shortcuts = item.shortcuts.whereType<SingleActivator>().toList();
-    final loadingText = isLoading ? submit?.config.loadingText : null;
-    final subtitle = isLoading ? (loadingText == null ? null : Text(loadingText)) : item.subtitle;
+    Widget? subtitle;
+    if (isLoading) {
+      final loadingText = submit?.config.loadingText;
+      if (loadingText != null) {
+        subtitle = Text(loadingText);
+      }
+    } else {
+      subtitle = item.subtitle;
+    }
 
     final trailingChildren = <Widget>[
       if (item.trailing != null) item.trailing!,
@@ -121,8 +128,13 @@ class LdCommandPaletteRow extends StatelessWidget {
     );
 
     if (item.disabled) {
-      row = IgnorePointer(
-        child: Opacity(opacity: 0.45, child: row),
+      row = Semantics(
+        key: ValueKey<String>('LdCommandPalette.disabledSemantics.${item.id}'),
+        container: true,
+        enabled: false,
+        child: IgnorePointer(
+          child: Opacity(opacity: 0.45, child: row),
+        ),
       );
     } else if (onHover != null) {
       row = MouseRegion(onEnter: (_) => onHover!(), child: row);

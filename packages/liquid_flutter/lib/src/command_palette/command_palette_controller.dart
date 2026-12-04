@@ -96,6 +96,19 @@ class _LdScopeEntry {
   final Object? parentToken;
 }
 
+/// One scope's contribution after applying composition modes.
+class _LdScopeComposition {
+  const _LdScopeComposition({
+    required this.depth,
+    required this.sequence,
+    required this.groups,
+  });
+
+  final int depth;
+  final int sequence;
+  final List<LdCommandGroup> groups;
+}
+
 /// Activation data captured when the palette triggers a submit command.
 class _LdSubmitActivation {
   const _LdSubmitActivation({
@@ -349,7 +362,7 @@ class LdCommandPaletteController extends ChangeNotifier {
   }
 
   /// Closes the palette without producing a command selection.
-  void close([Object? value]) {
+  void close() {
     if (_disposed) return;
     _isOpen = false;
     _notifySafely();
@@ -389,15 +402,85 @@ class LdCommandPaletteController extends ChangeNotifier {
   }
 
   /// The composed group list after applying scope modes and deduplication.
+  ///
+  /// Composition is root-to-leaf. Display ordering is derived separately so
+  /// the deepest scope can lead without changing the composition contract.
   List<LdCommandGroup> get composedGroups {
-    final groups = <LdCommandGroup>[];
-    for (final scope in activeScopes) {
-      if ((_modeOverride ?? scope.mode) == LdScopeMode.replace) {
-        groups.clear();
+    return [
+      for (final block in _dedupeBlocks(_composeScopeBlocks())) ...block.groups,
+    ];
+  }
+
+  /// Scopes in composition order, with [LdScopeMode.replace] applied.
+  List<_LdScopeComposition> _composeScopeBlocks() {
+    final blocks = <_LdScopeComposition>[];
+    for (final entry in _activeEntries()) {
+      if ((_modeOverride ?? entry.scope.mode) == LdScopeMode.replace) {
+        blocks.clear();
       }
-      groups.addAll(scope.groups);
+      blocks.add(
+        _LdScopeComposition(
+          depth: entry.depth,
+          sequence: entry.sequence,
+          groups: entry.scope.groups,
+        ),
+      );
     }
-    return _dedupeGroups(groups);
+    return blocks;
+  }
+
+  /// Orders blocks for display: deepest scope first, then tree order for
+  /// sibling scopes, while preserving the group order within each scope.
+  List<_LdScopeComposition> _displayOrder(
+    List<_LdScopeComposition> blocks,
+  ) {
+    final indexed = [...blocks];
+    indexed.sort((a, b) {
+      final depth = b.depth.compareTo(a.depth);
+      if (depth != 0) return depth;
+      return a.sequence.compareTo(b.sequence);
+    });
+    return indexed;
+  }
+
+  /// Deduplicates commands by id with the deeper scope winning.
+  ///
+  /// Winners are rendered at their deepest occurrence so the most specific
+  /// scope's contributions lead the display. Declared groups are kept even
+  /// when all their commands moved to a deeper scope.
+  List<_LdScopeComposition> _dedupeBlocks(
+    List<_LdScopeComposition> blocks,
+  ) {
+    final winners = <String, LdCommandItem>{};
+    final lastOccurrence = <String, (int, int, int)>{};
+
+    for (var b = 0; b < blocks.length; b++) {
+      final groups = blocks[b].groups;
+      for (var g = 0; g < groups.length; g++) {
+        final items = groups[g].items;
+        for (var i = 0; i < items.length; i++) {
+          final item = items[i];
+          winners[item.id] = item;
+          lastOccurrence[item.id] = (b, g, i);
+        }
+      }
+    }
+
+    return [
+      for (var b = 0; b < blocks.length; b++)
+        _LdScopeComposition(
+          depth: blocks[b].depth,
+          sequence: blocks[b].sequence,
+          groups: [
+            for (var g = 0; g < blocks[b].groups.length; g++)
+              blocks[b].groups[g]._withItems([
+                for (var i = 0; i < blocks[b].groups[g].items.length; i++)
+                  if (lastOccurrence[blocks[b].groups[g].items[i].id] == (b, g, i))
+                    winners[blocks[b].groups[g].items[i].id]!,
+              ]),
+          ],
+        ),
+    ];
   }
 
   /// Current search query.
@@ -471,11 +554,13 @@ class LdCommandPaletteController extends ChangeNotifier {
 
   bool _canActivate(LdCommandItem item) {
     if (item.disabled) return false;
+    // A tier is always reachable, even when the command's submit is busy.
+    if (item.children.isNotEmpty) return true;
     if (item is LdSubmitCommand) {
       final submit = item.controller ?? submitControllerForId(item.id);
       if (submit != null) {
         if (submit.state.type == LdSubmitStateType.loading) return false;
-        if (item.children.isEmpty && !submit.canTrigger) return false;
+        if (!submit.canTrigger) return false;
       }
     }
     return true;
@@ -493,15 +578,18 @@ class LdCommandPaletteController extends ChangeNotifier {
   ]) async {
     if (_disposed) return;
     final target = item ?? selectedItem;
-    if (target == null || !_canActivate(target)) return;
+    if (target == null || target.disabled) return;
     if (context != null) {
       _context = context;
     }
 
+    // Tier navigation takes precedence over submit state and invocation.
     if (target.children.isNotEmpty) {
       pushTier(target);
       return;
     }
+
+    if (!_canActivate(target)) return;
 
     final path = List<LdCommandItem>.unmodifiable([..._tiers, target]);
     final scopes = List<LdCommandScope>.unmodifiable(activeScopes);
@@ -605,23 +693,38 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
-  /// Root groups after scope composition and query filtering.
+  /// Root groups after scope composition and query filtering, in display
+  /// order (deepest scope first).
   ///
   /// This intentionally ignores tiers and the console group filter so the
   /// console can build its rail from the same query result.
   List<LdCommandGroup> get _queryGroups {
-    final groups = composedGroups;
+    final blocks = _dedupeBlocks(_composeScopeBlocks());
     final normalized = _normalizedQuery;
-    if (normalized.isEmpty) return groups;
 
-    final result = <LdCommandGroup>[];
-    for (final group in groups) {
-      final items = _filterItems(group.items, normalized);
-      if (items.isNotEmpty) {
-        result.add(group._withItems(items));
+    final displayBlocks = <_LdScopeComposition>[];
+    for (final block in blocks) {
+      final groups = <LdCommandGroup>[];
+      for (final group in block.groups) {
+        final items = normalized.isEmpty ? group.items : _filterItems(group.items, normalized);
+        if (normalized.isEmpty || items.isNotEmpty) {
+          groups.add(group._withItems(items));
+        }
+      }
+      if (groups.isNotEmpty) {
+        displayBlocks.add(
+          _LdScopeComposition(
+            depth: block.depth,
+            sequence: block.sequence,
+            groups: groups,
+          ),
+        );
       }
     }
-    return result;
+
+    return [
+      for (final block in _displayOrder(displayBlocks)) ...block.groups,
+    ];
   }
 
   /// Groups after applying the query at the current root or tier level.
@@ -869,31 +972,6 @@ class LdCommandPaletteController extends ChangeNotifier {
     }
 
     return hidden;
-  }
-
-  List<LdCommandGroup> _dedupeGroups(List<LdCommandGroup> groups) {
-    final winners = <String, LdCommandItem>{};
-    for (final group in groups) {
-      for (final item in group.items) {
-        winners[item.id] = item;
-      }
-    }
-
-    final seen = <String>{};
-    final result = <LdCommandGroup>[];
-    for (final group in groups) {
-      final items = <LdCommandItem>[];
-      for (final item in group.items) {
-        if (seen.add(item.id)) {
-          items.add(winners[item.id]!);
-        }
-      }
-      // Keep declared groups even when all their commands were superseded by
-      // deeper scopes. An empty query should still show the group structure;
-      // filtering removes groups with no matches.
-      result.add(group._withItems(items));
-    }
-    return result;
   }
 
   void _notifySafely() {

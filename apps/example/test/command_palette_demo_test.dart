@@ -75,7 +75,9 @@ void main() {
       await _settlePalette(tester);
 
       expect(find.byKey(LdCommandPalette.panelKey), findsOneWidget);
-      expect(find.text('Reply to comment'), findsOneWidget);
+      // The console detail strip mirrors the selected command, so the title
+      // can appear both in the row and in the detail pane.
+      expect(find.text('Reply to comment'), findsAtLeastNWidgets(1));
 
       await tester.tap(find.byKey(LdCommandPalette.closeButtonKey));
       await _settlePalette(tester);

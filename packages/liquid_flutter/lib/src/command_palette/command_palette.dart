@@ -18,3 +18,11 @@ part 'command_palette_show.dart';
 part 'command_palette_shell.dart';
 part 'command_palette_row.dart';
 part 'command_palette_console.dart';
+
+/// Whether palette animations should run for [context].
+///
+/// Combines the package-wide test flag with the platform's reduced-motion
+/// accessibility setting.
+bool _animationsEnabled(BuildContext context) {
+  return !ldDisableAnimations && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+}
