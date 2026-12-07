@@ -83,7 +83,8 @@ abstract final class LdLog {
   /// installed. It also returns without emitting when logging is disabled or
   /// when the event has no stable identity. Configuration and redaction are
   /// resolved before the event is constructed. [route] defaults to the
-  /// enclosing modal route name.
+  /// enclosing modal route name. [error] and [stackTrace] carry failure context
+  /// for events that represent an outcome, such as a failed submit action.
   static void interaction(
     BuildContext context, {
     required String action,
@@ -97,6 +98,8 @@ abstract final class LdLog {
     bool sensitive = false,
     LiquidLogLevel? level,
     String? route,
+    Object? error,
+    StackTrace? stackTrace,
   }) {
     final scope = LdEventScope.maybeOf(context);
     final emitter = scope?.emitter;
@@ -132,6 +135,8 @@ abstract final class LdLog {
         ),
         attributes: _resolveAttributes(config, attributes),
         level: level ?? LiquidLogLevel.info,
+        error: error,
+        stackTrace: stackTrace,
       ),
     );
   }
