@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid/window/appearance_commands.dart';
 import 'package:liquid/window/drawer.dart';
 import 'package:liquid/window/font_selector.dart';
 import 'package:liquid/window/headline_font_selector.dart';
@@ -52,113 +53,121 @@ class _AppScaffoldState extends State<AppScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+
     return ListenableProvider<LdCommandPaletteController>.value(
       value: _paletteController,
       child: LdCommandScopeHost(
         controller: _paletteController,
         child: LdCommandScopeProvider(
           scope: _navigationScope,
-          child: LdCommandPalette(
-            controller: _paletteController,
-            onResult: _handlePaletteSelection,
-            child: ValueListenableBuilder(
-              valueListenable: mockSystemUi,
-              builder: (context, value, child) {
-                final mockPadding = EdgeInsets.only(top: 50, bottom: 50);
-                var mediaQuery = MediaQuery.of(context);
-                if (mockSystemUi.value) {
-                  mediaQuery = mediaQuery.copyWith(padding: mockPadding, viewPadding: mockPadding);
-                }
-                return MediaQuery(
-                  data: mediaQuery,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: LdScaffold(
-                          drawer: MainNavigationDrawer(),
-                          body: LdAppBar(
-                            scrollBehavior: LdAppBarScrollBehavior.static,
-                            debugName: "Master App Bar",
+          child: LdCommandScopeProvider(
+            scope: buildAppearanceCommandScope(
+              theme: theme,
+              onToggleMockSystemUi: () => mockSystemUi.value = !mockSystemUi.value,
+            ),
+            child: LdCommandPalette(
+              controller: _paletteController,
+              onResult: _handlePaletteSelection,
+              child: ValueListenableBuilder(
+                valueListenable: mockSystemUi,
+                builder: (context, value, child) {
+                  final mockPadding = EdgeInsets.only(top: 50, bottom: 50);
+                  var mediaQuery = MediaQuery.of(context);
+                  if (mockSystemUi.value) {
+                    mediaQuery = mediaQuery.copyWith(padding: mockPadding, viewPadding: mockPadding);
+                  }
+                  return MediaQuery(
+                    data: mediaQuery,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: LdScaffold(
+                            drawer: MainNavigationDrawer(),
+                            body: LdAppBar(
+                              scrollBehavior: LdAppBarScrollBehavior.static,
+                              debugName: "Master App Bar",
 
-                            leading: Container(
-                              height: 24,
-                              decoration: BoxDecoration(borderRadius: LdTheme.of(context).radius(LdSize.m)),
-                              clipBehavior: Clip.hardEdge,
-                              child: Image.asset("liquid_flutter_icon.jpg"),
-                            ),
-                            title: widget.title,
-                            actions: [
-                              LdAppBarAction(
-                                tooltip: "GitHub",
-                                leading: Icon(LucideIcons.gitFork),
-                                onPressed: () {
-                                  launchUrl(Uri.parse("https://github.com/emdgroup-liquid/liquid-flutter"));
-                                },
-                                child: const Text("GitHub"),
+                              leading: Container(
+                                height: 24,
+                                decoration: BoxDecoration(borderRadius: LdTheme.of(context).radius(LdSize.m)),
+                                clipBehavior: Clip.hardEdge,
+                                child: Image.asset("liquid_flutter_icon.jpg"),
                               ),
-                              LdAppBarAction(
-                                tooltip: "Search (⌘K)",
-                                leading: const Icon(LucideIcons.search),
-                                onPressed: _openPalette,
-                                overflowMode: LdAppBarActionOverflowMode.pinned,
-                                child: const Text("Search"),
-                              ),
-                              LdContextMenu(
-                                builder: (context, isShuttle, open, isOpen, child) => LdAppBarAction(
-                                  tooltip: "Theme",
-                                  leading: const Icon(LucideIcons.paintBucket),
-                                  onPressed: open,
-                                  active: isOpen,
-                                  child: const Text("Theme"),
+                              title: widget.title,
+                              actions: [
+                                LdAppBarAction(
+                                  tooltip: "GitHub",
+                                  leading: Icon(LucideIcons.gitFork),
+                                  onPressed: () {
+                                    launchUrl(Uri.parse("https://github.com/emdgroup-liquid/liquid-flutter"));
+                                  },
+                                  child: const Text("GitHub"),
                                 ),
-                                menuBuilder: (context) => ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 300),
-                                  child: SingleChildScrollView(
-                                    child: LdAutoSpace(
-                                      children: [
-                                        const PlatformSelector(),
+                                LdAppBarAction(
+                                  tooltip: "Search (⌘K)",
+                                  leading: const Icon(LucideIcons.search),
+                                  onPressed: _openPalette,
+                                  overflowMode: LdAppBarActionOverflowMode.pinned,
+                                  child: const Text("Search"),
+                                ),
+                                LdContextMenu(
+                                  builder: (context, isShuttle, open, isOpen, child) => LdAppBarAction(
+                                    tooltip: "Theme",
+                                    leading: const Icon(LucideIcons.paintBucket),
+                                    onPressed: open,
+                                    active: isOpen,
+                                    child: const Text("Theme"),
+                                  ),
+                                  menuBuilder: (context) => ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 300),
+                                    child: SingleChildScrollView(
+                                      child: LdAutoSpace(
+                                        children: [
+                                          const PlatformSelector(),
 
-                                        const ThemeSelector(),
+                                          const ThemeSelector(),
 
-                                        const SizeSelector(),
+                                          const SizeSelector(),
 
-                                        const RadiusSelector(),
+                                          const RadiusSelector(),
 
-                                        const FontSelector(),
+                                          const FontSelector(),
 
-                                        const HeadlineFontSelector(),
+                                          const HeadlineFontSelector(),
 
-                                        MockSystemUiToggle(mockSystemUi: mockSystemUi),
-                                      ],
-                                    ).padL(),
+                                          MockSystemUiToggle(mockSystemUi: mockSystemUi),
+                                        ],
+                                      ).padL(),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            child: widget.child,
+                              ],
+                              child: widget.child,
+                            ),
                           ),
                         ),
-                      ),
-                      if (mockSystemUi.value)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: 0,
-                          height: mockPadding.top,
-                          child: ColoredBox(color: LdTheme.of(context).primaryColor.withValues(alpha: 0.18)),
-                        ),
-                      if (mockSystemUi.value)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: mockPadding.bottom,
-                          child: ColoredBox(color: LdTheme.of(context).primaryColor.withValues(alpha: 0.18)),
-                        ),
-                    ],
-                  ),
-                );
-              },
+                        if (mockSystemUi.value)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            height: mockPadding.top,
+                            child: ColoredBox(color: LdTheme.of(context).primaryColor.withValues(alpha: 0.18)),
+                          ),
+                        if (mockSystemUi.value)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: mockPadding.bottom,
+                            child: ColoredBox(color: LdTheme.of(context).primaryColor.withValues(alpha: 0.18)),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
