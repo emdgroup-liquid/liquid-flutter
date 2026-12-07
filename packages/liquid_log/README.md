@@ -56,6 +56,57 @@ Future<void> main() async {
 }
 ```
 
+## Non-Flutter usage
+
+The package has no Flutter dependency, so it works unchanged in CLIs, servers,
+workers, and tests. Create one `LiquidLog` per process (or per isolated
+subsystem), pass it to the collaborators that need it, and name each logger
+after its subsystem:
+
+```dart
+import 'dart:async';
+import 'package:liquid_log/liquid_log.dart';
+
+Future<void> main(List<String> args) async {
+  final log = LiquidLog(
+    capacity: 2000,
+    minLevel: LiquidLogLevel.info,
+    sinks: [const LiquidLogConsoleSink()],
+  );
+  final shutdown = Completer<void>();
+
+  final server = MyServer(log.logger('server'));
+  final jobs = MyJobQueue(log.logger('jobs'));
+
+  ProcessSignal.sigint.watch().listen((_) async {
+    server.stop();
+    await jobs.drain();
+    await log.close();       // closes sinks and the stream
+    shutdown.complete();
+  });
+
+  await server.start();
+  await shutdown.future;
+}
+```
+
+`LiquidLog` is instance-based: there is no global singleton and no ambient
+transport. That keeps tests isolated and lets a host application embed several
+independently configured logs. Call `flush()` before an orderly shutdown if a
+sink buffers, and `close()` when the log is no longer needed.
+
+For command-line output, the built-in `LiquidLogConsoleSink` writes through
+`dart:developer`; implement `LiquidLogSink` to forward to files, HTTP, or an
+existing telemetry pipeline.
+
+## Using from Flutter
+
+Flutter applications normally add
+[`liquid_flutter_log`](https://pub.dev/packages/liquid_flutter_log) instead. It
+re-exports this package and adds app-root activation, automatic Liquid component
+instrumentation, a navigator observer, error capture, a State mixin, the Log
+Console, export, and optional file persistence.
+
 ## Levels
 
 `trace`, `debug`, `info`, `warning`, `error`, and `fatal` are ordered by
@@ -226,6 +277,16 @@ class ImportService with LiquidLogMixin {
 `logSource` defaults to `runtimeType.toString()` and can be overridden. The
 mixin provides `logger` plus `logTrace`, `logDebug`, `logInfo`, `logWarning`,
 `logError`, `logFatal`, and `logInteraction` helpers.
+
+## See also
+
+- [`liquid_flutter_log`](https://pub.dev/packages/liquid_flutter_log) — Flutter
+  activation, automatic component instrumentation, navigator observation, error
+  capture, the Log Console, export, and persistence, with this package
+  re-exported.
+- [Liquid Log migration plan](../../docs/plans/liquid-log-migration.md) and
+  [package boundaries](../../docs/adr/0001-liquid-log-package-boundaries.md).
+- [Glossary](../../GLOSSARY.md) — shared domain vocabulary.
 
 ## License
 

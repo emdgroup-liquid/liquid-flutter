@@ -43,6 +43,8 @@ melos:
     generate_api:
       run: >-
         mkdir -p apps/example/.api_guard &&
+        mtrust_api_guard generate --root packages/liquid_log --out apps/example/.api_guard/liquid_log.json &&
+        mtrust_api_guard generate --root packages/liquid_flutter_log --out apps/example/.api_guard/liquid_flutter_log.json &&
         mtrust_api_guard generate --root packages/liquid_flutter --out apps/example/.api_guard/liquid_flutter.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_md --out apps/example/.api_guard/liquid_flutter_md.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_reactive_forms --out apps/example/.api_guard/liquid_flutter_reactive_forms.json &&

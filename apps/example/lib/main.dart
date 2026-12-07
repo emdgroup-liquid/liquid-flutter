@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid/router.dart';
 
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_log/liquid_flutter_log.dart';
 import 'package:liquid_flutter_window_utils/liquid_flutter_window_utils.dart';
 import 'package:liquid_flutter_window_utils/screen_radius_defaults.dart';
 
@@ -57,6 +60,9 @@ class LiquidExample extends StatefulWidget {
 }
 
 class _LiquidExampleState extends State<LiquidExample> {
+  /// One controller for the whole app, shared by the scope and the router.
+  final LiquidLogController _logController = LiquidLogController(captureErrors: true);
+
   @override
   void initState() {
     super.initState();
@@ -64,48 +70,53 @@ class _LiquidExampleState extends State<LiquidExample> {
 
   @override
   void dispose() {
+    unawaited(_logController.dispose());
     super.dispose();
   }
 
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return Provider<AppRouter>(
-      create: (context) => AppRouter(),
-      child: Builder(
-        builder: (BuildContext context) {
-          return CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
-                searchFocusNode.requestFocus();
+    return LiquidLogScope(
+      controller: _logController,
+      captureErrors: true,
+      child: Provider<AppRouter>(
+        create: (context) => AppRouter(logController: _logController),
+        child: Builder(
+          builder: (BuildContext context) {
+            return CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
+                  searchFocusNode.requestFocus();
+                },
+                const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+                  searchFocusNode.requestFocus();
+                },
               },
-              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-                searchFocusNode.requestFocus();
-              },
-            },
-            child: LdNotificationProvider(
-              child: LdThemeProvider(
-                screenRadius: Future.value(widget.screenRadius),
-                windowMaximizedStream: LiquidFlutterWindowUtils.instance.windowMaximizedStream,
-                child: LdThemedAppBuilder(
-                  appBuilder: (context, theme) {
-                    // We use a root navigator because else our nested navigation will not work
-                    var router = context.read<AppRouter>().router;
+              child: LdNotificationProvider(
+                child: LdThemeProvider(
+                  screenRadius: Future.value(widget.screenRadius),
+                  windowMaximizedStream: LiquidFlutterWindowUtils.instance.windowMaximizedStream,
+                  child: LdThemedAppBuilder(
+                    appBuilder: (context, theme) {
+                      // We use a root navigator because else our nested navigation will not work
+                      var router = context.read<AppRouter>().router;
 
-                    return MaterialApp.router(
-                      localizationsDelegates: liquidLocalizationsDelegates,
-                      locale: const Locale('en'),
-                      title: 'Liquid Design Demo',
-                      debugShowCheckedModeBanner: false,
-                      theme: theme,
-                      routerConfig: router,
-                    );
-                  },
+                      return MaterialApp.router(
+                        localizationsDelegates: liquidLocalizationsDelegates,
+                        locale: const Locale('en'),
+                        title: 'Liquid Design Demo',
+                        debugShowCheckedModeBanner: false,
+                        theme: theme,
+                        routerConfig: router,
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
