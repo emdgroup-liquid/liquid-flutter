@@ -80,11 +80,12 @@ class LdNavigationRail extends StatelessWidget {
                         active: destination.matches(context, activeRoute),
                         isExtended: isExtended,
                         onPressed: () {
+                          final eventKey = destination.eventKey;
                           LdLog.interaction(
                             context,
                             action: 'selected',
                             componentType: 'navigationRail',
-                            eventKey: destination.eventKey ?? destination.route,
+                            eventKey: eventKey == null || eventKey.isEmpty ? destination.route : eventKey,
                             value: destination.route,
                             logEvents: logEvents,
                           );

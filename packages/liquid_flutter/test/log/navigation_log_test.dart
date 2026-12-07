@@ -115,6 +115,44 @@ void main() {
     expect(event.value, '/search');
   });
 
+  testWidgets('an empty tab event key falls back to the route', (tester) async {
+    ldDisableAnimations = true;
+    final emitter = RecordingEmitter();
+    final tabs = [
+      LdNavigationTab(
+        label: 'Home',
+        icon: const Icon(LucideIcons.circle),
+        route: '/home',
+      ),
+      LdNavigationTab(
+        label: 'Search',
+        icon: const Icon(LucideIcons.search),
+        route: '/search',
+        eventKey: '',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      _app(
+        emitter: emitter,
+        child: LdScaffold(
+          body: LdTabNavigation(
+            tabs: tabs,
+            activeRoute: '/home',
+            onTabPressed: (_) {},
+            child: const Center(child: Text('Body')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+
+    expect(emitter.events.single.componentId, '/search');
+  });
+
   testWidgets('dragging the tab indicator emits exactly one selection event', (tester) async {
     ldDisableAnimations = true;
     final emitter = RecordingEmitter();
