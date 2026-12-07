@@ -59,6 +59,24 @@ class LdListItemWidget extends StatefulWidget {
 
   final bool tradeTrailingForDragHandle;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` on the widget or its enclosing
+  /// [LdListItem], then to the nearest `LdEventIdentityScope`. Items without
+  /// any stable identity are not logged. Inside an [LdContextMenu] the explicit
+  /// key is also recorded as the optional safe event value.
+  final String? eventKey;
+
+  /// Whether activating this item emits an interaction event.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the interaction event may carry a captured value.
+  ///
+  /// `false` suppresses the optional context-menu safe id.
+  final bool? captureValue;
+
   @ContextConfigurable()
   const LdListItemWidget({
     super.key,
@@ -85,6 +103,9 @@ class LdListItemWidget extends StatefulWidget {
     this.width,
     this.isOdd = false,
     this.selectionControl = LdSelectionControl.none,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
   @override
@@ -241,6 +262,49 @@ class _LdListItemWidgetState extends State<LdListItemWidget> with AutomaticKeepA
     };
   }
 
+  bool get _isDragging => widget.dragCallbacks?.isDragging ?? false;
+
+  /// The public key that participates in Component Identity resolution.
+  ///
+  /// [LdListItem] is generated and does not forward its key to the inner
+  /// widget, so fall back to the enclosing item's key. Private keys are
+  /// ignored by [LdLog.resolveIdentity]; this never becomes a tree path.
+  Key? get _identityKey {
+    return widget.key ?? context.findAncestorWidgetOfExactType<LdListItem>()?.key;
+  }
+
+  /// Emits the semantic activation event for this item.
+  ///
+  /// Disabled items and items without stable identity emit nothing. Items
+  /// inside an [LdContextMenu] emit `selected` (component type `contextMenu`)
+  /// instead of `pressed`; the optional safe id is the explicit [eventKey] and
+  /// arbitrary payloads are never captured. The event is emitted before the
+  /// app callback so a throwing callback still leaves the interaction in the
+  /// log.
+  void _logActivation(BuildContext context) {
+    if (_isDisabled || _isDragging) {
+      return;
+    }
+    if (LdEventScope.maybeOf(context) == null) {
+      return;
+    }
+
+    final inMenu = LdContextMenu.isMenuContext(context);
+    final rawKey = widget.eventKey;
+    final explicitKey = rawKey == null || rawKey.isEmpty ? null : rawKey;
+
+    LdLog.interaction(
+      context,
+      action: inMenu ? 'selected' : 'pressed',
+      componentType: inMenu ? 'contextMenu' : 'listItem',
+      eventKey: explicitKey,
+      widgetKey: _identityKey,
+      value: inMenu ? explicitKey : null,
+      logEvents: widget.logEvents,
+      captureValue: widget.captureValue,
+    );
+  }
+
   Widget _buildInnerContent(BuildContext context, LdColorBundle? bundle) {
     final theme = LdTheme.of(context, listen: true);
     return Container(
@@ -319,6 +383,7 @@ class _LdListItemWidgetState extends State<LdListItemWidget> with AutomaticKeepA
         focusNode: effectiveFocusNode,
         isOdd: widget.isOdd,
         onPressed: () {
+          _logActivation(context);
           if (widget.selectionControl != LdSelectionControl.none) {
             widget.onSelectionChanged?.call(!widget.isSelected);
           } else {
