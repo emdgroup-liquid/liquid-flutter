@@ -372,6 +372,8 @@ class _LiquidLogConsoleFilterBar extends StatelessWidget {
             controller: searchController,
             showClear: true,
             size: LdSize.s,
+            logEvents: false,
+            captureValue: false,
           ),
           SizedBox(height: theme.paddingSize(size: LdSize.s)),
           Wrap(
