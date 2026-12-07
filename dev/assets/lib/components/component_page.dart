@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:liquid/components/layout/components_accordion.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 import 'package:provider/provider.dart';
 
 class ComponentPagePath {
@@ -51,7 +51,7 @@ class ComponentPage extends StatelessWidget {
             children: [
               LdText.h(title),
 
-              if (text != null) MarkdownBody(data: text!),
+              if (text != null) LdMarkdown(data: text!),
 
               // Demo
               demo ?? Container(),
