@@ -19,7 +19,7 @@ class LdMonkeyPaletteConfig {
   /// Stable scope id. Defaults to the route's `itemName`.
   final String? id;
 
-  /// Scope title shown in palette chips. Defaults to the route's `itemName`.
+  /// Scope title shown on palette scope cards. Defaults to the route's `itemName`.
   final String? title;
 
   /// Optional widget shown next to [title].

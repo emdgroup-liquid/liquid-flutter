@@ -8,7 +8,7 @@ https://github.com/emdgroup-liquid/liquid-flutter?tab=readme-ov-file
 presentations: Spotlight, Command dock and Console. Commands are contributed
 by nested scopes, so a page can add its own actions without prop drilling. The
 palette owns the modal route, search field, filtering, keyboard navigation,
-tiers, scope chips, submit state and the final selection result.
+tiers, scope cards, submit state and the final selection result.
 
 ### Quick start
 
@@ -87,8 +87,9 @@ the contribution tree mirrors the widget tree.
 
 Scopes are composed root-to-leaf and deduplicated by command id; deeper
 commands win. Sibling scopes keep tree order. The active scopes appear as
-chips in front of the search field. Dismissing a chip removes that scope and
-all deeper scopes. Backspace on an empty query climbs one scope at a time.
+cards stacked above the search field. Tap the stack to fan it out; dismissing
+a card removes that scope and all deeper scopes. Backspace on an empty query
+climbs one scope at a time.
 
 ```dart
 LdCommandScopeProvider(

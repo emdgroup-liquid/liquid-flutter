@@ -77,8 +77,23 @@ class LdCommandPalette extends StatelessWidget {
   /// Key used by the scrim in widget tests.
   static const Key scrimKey = ValueKey<String>('LdCommandPalette.scrim');
 
-  /// Key used by the scope chip viewport in widget tests.
-  static const Key scopeChipsKey = ValueKey<String>('LdCommandPalette.scopeChips');
+  /// Key used by the scope card stack in widget tests.
+  static const Key scopeStackKey = ValueKey<String>('LdCommandPalette.scopeStack');
+
+  /// Legacy alias for [scopeStackKey].
+  static const Key scopeChipsKey = scopeStackKey;
+
+  /// Key used by the expanded scope card stack in widget tests.
+  static const Key scopeStackExpandedKey = ValueKey<String>('LdCommandPalette.scopeStack.expanded');
+
+  /// Key used by the collapsed scope card stack in widget tests.
+  static const Key scopeStackCollapsedKey = ValueKey<String>('LdCommandPalette.scopeStack.collapsed');
+
+  /// Key used by the card for [scopeId] in widget tests.
+  static Key scopeCardKey(String scopeId) => ValueKey<String>('LdCommandPalette.scopeCard.$scopeId');
+
+  /// Key used by the dismiss button on the card for [scopeId].
+  static Key scopeCardDismissKey(String scopeId) => ValueKey<String>('LdCommandPalette.scopeCard.$scopeId.dismiss');
 
   /// Key used by the footer result count in widget tests.
   static const Key footerCountKey = ValueKey<String>('LdCommandPalette.footerCount');

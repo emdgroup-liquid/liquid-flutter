@@ -185,7 +185,7 @@ void main() {
     expect(controller.activeScopes, isEmpty);
   });
 
-  testWidgets('scope chips are capped, fade, scroll and dismiss deeper scopes', (tester) async {
+  testWidgets('scope stack sits above the palette, fans out and dismisses scopes', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -214,38 +214,116 @@ void main() {
     );
     await cpOpenPalette(tester);
 
-    expect(find.byKey(LdCommandPalette.scopeChipsKey), findsOneWidget);
-    final horizontal = tester.widget<LdHorizontalScroll>(
-      find.descendant(
-        of: find.byKey(LdCommandPalette.scopeChipsKey),
-        matching: find.byType(LdHorizontalScroll),
-      ),
-    );
-    expect(horizontal.layout, LdHorizontalScrollLayout.scroll);
-    expect(horizontal.hint, LdHorizontalScrollHint.edgeFade);
-    expect(horizontal.reverse, isTrue);
+    final stack = find.byKey(LdCommandPalette.scopeStackKey);
+    expect(stack, findsOneWidget);
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+    expect(find.text('An even longer grandchild scope'), findsOneWidget);
 
-    final inputWidth = tester.getSize(find.byKey(LdCommandPalette.searchFieldKey)).width;
-    final chipsWidth = tester.getSize(find.byKey(LdCommandPalette.scopeChipsKey)).width;
-    expect(chipsWidth, lessThanOrEqualTo(inputWidth * 0.3 + 1));
+    // The deck floats above the palette surface, not inside the search bar.
+    final stackRect = tester.getRect(stack);
+    final panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
+    expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top + 1));
 
-    // Dismissing the middle scope removes it and the deeper scope.
-    final childChip = find.ancestor(
-      of: find.text('A much longer child scope'),
-      matching: find.byType(LdTag),
-    );
-    expect(childChip, findsOneWidget);
-    await tester.ensureVisible(childChip);
+    await tester.tap(stack);
     await tester.pump();
-    await tester.tap(
-      find.descendant(of: childChip, matching: find.byIcon(Icons.clear)),
-    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+    for (final title in [
+      'Root',
+      'A much longer child scope',
+      'An even longer grandchild scope',
+    ]) {
+      expect(find.text(title), findsOneWidget);
+    }
+
+    // Dismissing a scope fades it out and removes everything nested below it.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('child')));
     await tester.pump();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(controller.activeScopes.map((scope) => scope.id), ['root']);
     expect(find.text('A much longer child scope'), findsNothing);
     expect(find.text('An even longer grandchild scope'), findsNothing);
     expect(find.text('Root command'), findsOneWidget);
+  });
+
+  testWidgets('scope cards fade out when dismissed', (tester) async {
+    ldDisableAnimations = false;
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
+      ]),
+      cpScope('child', title: 'Child scope', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+
+    await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('child')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // The dismissed card is still fading out.
+    expect(find.text('Child scope'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Child scope'), findsNothing);
+    expect(controller.activeScopes.map((scope) => scope.id), ['root']);
+
+    // Removing the last scope also fades in place before the deck disappears.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('root')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Root'), findsOneWidget);
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(LdCommandPalette.scopeStackKey), findsNothing);
+    expect(controller.activeScopes, isEmpty);
+  });
+
+  testWidgets('collapsed stack clears scopes beyond the visible depth', (tester) async {
+    ldDisableAnimations = false;
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      for (var i = 0; i < 7; i++)
+        cpScope('scope-$i', title: 'Scope $i', groups: [
+          cpGroup('scope-$i', [cpCommand('command-$i', title: 'Command $i')]),
+        ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+
+    controller.dismissScope('scope-0');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(controller.activeScopes, isEmpty);
+    expect(find.byKey(LdCommandPalette.scopeStackKey), findsNothing);
   });
 
   testWidgets('close button and scrim dismiss without a selection', (tester) async {
@@ -279,6 +357,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(TextField), findsNothing);
+    expect(find.byKey(LdCommandPalette.scopeStackKey), findsNothing);
     expect(controller.isOpen, isFalse);
 
     await cpOpenPalette(tester);
@@ -430,7 +509,8 @@ void main() {
       if (presentation == LdCommandPalettePresentation.dock) {
         expect(rect.width, 420);
         expect(rect.right, 1000 - 24);
-        expect(rect.top, 24);
+        // The dock leaves room above its panel for the scope card stack.
+        expect(rect.top, 112);
         expect(rect.bottom, 800 - 24);
       } else {
         expect(rect.width, 620);
@@ -614,9 +694,13 @@ void main() {
     await cpOpenPalette(tester);
 
     expect(find.byKey(LdCommandPalette.scrimKey), findsNothing);
-    final size = tester.getSize(find.byKey(LdCommandPalette.panelKey));
-    expect(size.width, 390);
-    expect(size.height, closeTo(844 * 0.8, 1));
+    final panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
+    expect(panelRect.width, 390);
+    expect(panelRect.height, closeTo(844 * 0.8, 1));
+
+    // The scope deck rides above the sheet as well.
+    final stackRect = tester.getRect(find.byKey(LdCommandPalette.scopeStackKey));
+    expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top + 1));
 
     // The sheet still hosts the same interactive panel.
     await tester.enterText(find.byType(TextField), 'alp');

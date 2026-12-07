@@ -45,7 +45,7 @@ class LdCommandScope {
 
   final String id;
 
-  /// Short label used by the palette, for example in a scope chip.
+  /// Short label used by the palette, for example on a scope card.
   final String title;
 
   /// Optional widget shown alongside [title].

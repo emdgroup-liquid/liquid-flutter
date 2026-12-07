@@ -105,7 +105,7 @@ class LdMonkeyActionPaletteScope<T extends Identifiable<IdType>, IdType> extends
   /// Stable identity for this scope.
   final String id;
 
-  /// Scope title used by the palette, for example in a scope chip.
+  /// Scope title used by the palette, for example on a scope card.
   ///
   /// [label] is accepted as an alias for parity with the prototype bridge.
   final String? title;

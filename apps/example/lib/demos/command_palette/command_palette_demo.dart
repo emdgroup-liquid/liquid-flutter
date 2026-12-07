@@ -276,8 +276,9 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
             ],
           ),
           LdText.ps(
-            'Each nested provider contributes a scope. The palette shows the active scopes as '
-            'dismissible chips; Backspace on an empty query climbs one scope at a time.',
+            'Each nested provider contributes a scope. The palette stacks the active scopes as '
+            'cards above the search field; tap the stack to fan them out and dismiss one, or '
+            'press Backspace on an empty query to climb one scope at a time.',
             color: theme.textMuted,
           ),
           Wrap(

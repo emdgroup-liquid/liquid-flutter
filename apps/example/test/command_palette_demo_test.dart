@@ -41,10 +41,19 @@ void main() {
 
     expect(find.byKey(LdCommandPalette.panelKey), findsOneWidget);
 
-    final chips = find.byKey(LdCommandPalette.scopeChipsKey);
-    expect(chips, findsOneWidget);
+    final stack = find.byKey(LdCommandPalette.scopeStackKey);
+    expect(stack, findsOneWidget);
+    final stackRect = tester.getRect(stack);
+    final panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
+    expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top + 1));
+
+    await tester.tap(stack);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
     for (final label in ['Workspace', 'All files', 'Design system notes', 'Comment by Ana']) {
-      expect(find.descendant(of: chips, matching: find.text(label)), findsOneWidget);
+      expect(find.descendant(of: stack, matching: find.text(label)), findsOneWidget);
     }
 
     expect(find.text('Reply to comment'), findsOneWidget);
