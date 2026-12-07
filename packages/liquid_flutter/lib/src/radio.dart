@@ -23,6 +23,22 @@ class _LdRadioWidget extends StatelessWidget {
   final LdColor? color;
   final Function(bool)? onChanged;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Radios without identity are not logged.
+  final String? eventKey;
+
+  /// Whether this radio emits interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the new value is captured.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting.
+  final bool? captureValue;
+
   const _LdRadioWidget({
     this.label,
     required this.checked,
@@ -31,12 +47,29 @@ class _LdRadioWidget extends StatelessWidget {
     this.color,
     this.focusNode,
     this.disabled = false,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
-  void _onTap() {
+  /// The public [LdRadio] key, used as a fallback Component Identity.
+  Key? _loggingKey(BuildContext context) => context.findAncestorWidgetOfExactType<LdRadio>()?.key;
+
+  void _onTap(BuildContext context) {
     if (onChanged != null) {
+      final next = !checked;
+      LdLog.interaction(
+        context,
+        action: 'changed',
+        componentType: 'radio',
+        eventKey: eventKey,
+        widgetKey: _loggingKey(context),
+        value: next.toString(),
+        logEvents: logEvents,
+        captureValue: captureValue,
+      );
       LdHaptics.vibrate(HapticsType.selection);
-      onChanged!(!checked);
+      onChanged!(next);
     }
   }
 
@@ -59,7 +92,7 @@ class _LdRadioWidget extends StatelessWidget {
     );
 
     return LdTouchableSurface(
-      onPressed: _onTap,
+      onPressed: () => _onTap(context),
       hitTestBehavior: HitTestBehavior.opaque,
       focusNode: focusNode,
       active: checked,

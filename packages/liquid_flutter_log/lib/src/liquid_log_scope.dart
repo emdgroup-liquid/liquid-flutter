@@ -19,8 +19,9 @@ class LiquidLogScope extends StatefulWidget {
   ///
   /// When [controller] is `null`, the scope creates and owns a controller from
   /// [capacity], [minLevel], [sinks], [redactor], [config], and
-  /// [captureErrors]. [captureErrors] reserves error handler installation for
-  /// the error integration and currently installs nothing.
+  /// [captureErrors]. When [captureErrors] is `true`, uncaught Flutter and Dart
+  /// errors are recorded as error entries while existing handlers keep
+  /// running; `false` leaves the global handlers untouched.
   const LiquidLogScope({
     super.key,
     this.controller,
@@ -36,7 +37,11 @@ class LiquidLogScope extends StatefulWidget {
   /// An external controller, or `null` when the scope owns one.
   final LiquidLogController? controller;
 
-  /// Whether the scope should install error handlers.
+  /// Whether the scope installs uncaught error handlers.
+  ///
+  /// When `true`, handlers are installed while the scope is mounted and
+  /// restored when it is disposed (only if they are still ours). `false` leaves
+  /// `FlutterError.onError` and `PlatformDispatcher.onError` untouched.
   final bool captureErrors;
 
   /// The in-memory capacity of an owned controller.
@@ -90,6 +95,7 @@ class LiquidLogScope extends StatefulWidget {
 class _LiquidLogScopeState extends State<LiquidLogScope> {
   LiquidLogController? _owned;
   LiquidLogController? _attached;
+  bool _errorsInstalled = false;
   LiquidLogController? _emitterController;
   _LiquidLogEmitter? _emitter;
 
@@ -147,13 +153,15 @@ class _LiquidLogScopeState extends State<LiquidLogScope> {
     }
     if (widget.captureErrors) {
       controller.installErrorHandlers();
+      _errorsInstalled = true;
     }
   }
 
   void _detach() {
     final attached = _attached;
     _attached = null;
-    if (attached != null) {
+    if (attached != null && _errorsInstalled) {
+      _errorsInstalled = false;
       attached.restoreErrorHandlers();
     }
   }

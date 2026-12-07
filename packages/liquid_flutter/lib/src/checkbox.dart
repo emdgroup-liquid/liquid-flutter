@@ -44,6 +44,22 @@ class _LdCheckboxWidget extends StatefulWidget {
   final Function(bool)? onChanged;
   final LdColor? color;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Checkboxes without identity are not logged.
+  final String? eventKey;
+
+  /// Whether this checkbox emits interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the new value is captured.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting.
+  final bool? captureValue;
+
   @ContextConfigurable()
   const _LdCheckboxWidget({
     this.label,
@@ -53,6 +69,9 @@ class _LdCheckboxWidget extends StatefulWidget {
     this.focusNode,
     this.size = LdSize.m,
     this.disabled = false,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
   @override
@@ -60,6 +79,12 @@ class _LdCheckboxWidget extends StatefulWidget {
 }
 
 class _LdCheckboxState extends State<_LdCheckboxWidget> {
+  /// The public [LdCheckbox] key, used as a fallback Component Identity.
+  ///
+  /// The generated public wrapper does not forward its key to the private
+  /// widget, so the key is read from the ancestor widget.
+  Key? get _loggingKey => context.findAncestorWidgetOfExactType<LdCheckbox>()?.key;
+
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
@@ -78,7 +103,18 @@ class _LdCheckboxState extends State<_LdCheckboxWidget> {
       focusNode: widget.focusNode,
       onPressed: () {
         if (widget.onChanged != null) {
-          widget.onChanged!(!widget.checked);
+          final next = !widget.checked;
+          LdLog.interaction(
+            context,
+            action: 'changed',
+            componentType: 'checkbox',
+            eventKey: widget.eventKey,
+            widgetKey: _loggingKey,
+            value: next.toString(),
+            logEvents: widget.logEvents,
+            captureValue: widget.captureValue,
+          );
+          widget.onChanged!(next);
         }
         LdHaptics.vibrate(HapticsType.selection);
       },
