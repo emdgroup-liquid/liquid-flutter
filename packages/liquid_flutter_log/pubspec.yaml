@@ -17,6 +17,7 @@ dependencies:
   liquid_flutter: ^23.0.0-17
   liquid_log: ^0.1.0
   lucide_icons_flutter: ^3.1.9
+  path: ^1.9.0
 
 dev_dependencies:
   flutter_test:
