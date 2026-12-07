@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_log/liquid_log.dart';
 import 'package:provider/provider.dart';
 
 /// A callback that triggers the action
@@ -78,6 +79,21 @@ class LdSubmit<T, Arg> extends StatefulWidget {
   /// mapper, same as [LdExceptionLocalizer]'s own chaining behavior.
   final LdExceptionLocalizeFunction? onException;
 
+  /// An explicit Component Identity for the submit lifecycle events.
+  ///
+  /// Precedence is [eventKey], then a public `ValueKey<String>` on this widget,
+  /// then the nearest [LdEventIdentityScope]. Submits without a stable identity
+  /// emit no lifecycle events.
+  final String? eventKey;
+
+  /// Whether this submit emits lifecycle events.
+  ///
+  /// `null` inherits the global [LdLogConfig.logEvents] switch. The default
+  /// builder's submit button is a normal [LdButton] and logs its own pressed
+  /// event when it has an identity, which stays distinct from these lifecycle
+  /// events.
+  final bool? logEvents;
+
   const LdSubmit({
     super.key,
     this.arg,
@@ -90,6 +106,8 @@ class LdSubmit<T, Arg> extends StatefulWidget {
     this.child,
     this.argEquals,
     this.onException,
+    this.eventKey,
+    this.logEvents,
   });
 
   @override
@@ -103,6 +121,9 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
 
   LdSubmitController<T, Arg>? _controller;
   bool _createdController = false;
+
+  StreamSubscription<LdSubmitState<T>>? _stateSubscription;
+  LdSubmitStateType? _lastStateType;
 
   bool _isInitialRender = true;
   Timer? _initialRenderTimer;
@@ -119,6 +140,7 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
     if (widget.disabled != null) {
       _controller?.disabled = widget.disabled!;
     }
+    _subscribeToController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller?.init();
     });
@@ -147,6 +169,7 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
     }
 
     if (widget.config != oldWidget.config) {
+      _detachController();
       if (_createdController) {
         _controller?.dispose();
         _createdController = false;
@@ -156,6 +179,32 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
         arg: _argNotifier,
       );
       _createdController = true;
+      _subscribeToController();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _controller?.init();
+      });
+    } else if (!identical(widget.controller, oldWidget.controller)) {
+      // Follow a replaced externally supplied controller instead of keeping a
+      // subscription (and a provider) pointed at the previous instance.
+      _detachController();
+      if (_createdController) {
+        _controller?.dispose();
+        _createdController = false;
+      }
+      final external = widget.controller;
+      if (external != null) {
+        _controller = external;
+        if (widget.disabled != null) {
+          _controller?.disabled = widget.disabled!;
+        }
+      } else {
+        _controller = LdSubmitController<T, Arg>(
+          config: widget.config!,
+          arg: _argNotifier,
+        );
+        _createdController = true;
+      }
+      _subscribeToController();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _controller?.init();
       });
@@ -166,9 +215,92 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
     }
   }
 
+  /// Listens to the active controller's state stream.
+  ///
+  /// The current state is used as the baseline so mounting (or swapping a
+  /// controller) never replays a lifecycle event for work that already
+  /// happened.
+  void _subscribeToController() {
+    _stateSubscription?.cancel();
+    _stateSubscription = null;
+    final controller = _controller;
+    _lastStateType = controller?.state.type;
+    _stateSubscription = controller?.stateStream.listen(_onSubmitState);
+  }
+
+  void _detachController() {
+    _stateSubscription?.cancel();
+    _stateSubscription = null;
+    _lastStateType = null;
+  }
+
+  void _onSubmitState(LdSubmitState<T> state) {
+    if (!mounted) {
+      return;
+    }
+
+    final previous = _lastStateType;
+    _lastStateType = state.type;
+    if (previous == state.type) {
+      return;
+    }
+
+    switch (state.type) {
+      case LdSubmitStateType.idle:
+        if (state.cancelled) {
+          _logLifecycle('cancelled', LiquidLogLevel.info);
+        }
+        break;
+      case LdSubmitStateType.loading:
+        _logLifecycle('started', LiquidLogLevel.debug);
+        break;
+      case LdSubmitStateType.result:
+        if (previous == LdSubmitStateType.loading) {
+          _logLifecycle('succeeded', LiquidLogLevel.info);
+        }
+        break;
+      case LdSubmitStateType.error:
+        if (previous == LdSubmitStateType.loading) {
+          final error = state.error;
+          _logLifecycle(
+            'failed',
+            LiquidLogLevel.error,
+            error: error,
+            stackTrace: error?.stackTrace,
+          );
+        }
+        break;
+    }
+  }
+
+  /// Emits one submit lifecycle event through the nearest event scope.
+  ///
+  /// Only identity, failure context, and the stable action vocabulary are
+  /// passed on. The submitted argument and the result are deliberately never
+  /// captured.
+  void _logLifecycle(
+    String action,
+    LiquidLogLevel level, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    LdLog.interaction(
+      context,
+      action: action,
+      componentType: 'submit',
+      eventKey: widget.eventKey,
+      widgetKey: widget.key,
+      logEvents: widget.logEvents,
+      level: level,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
   @override
   void dispose() {
     _initialRenderTimer?.cancel();
+    _detachController();
     _argNotifier.dispose();
     if (_createdController) {
       _controller?.dispose();
