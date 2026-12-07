@@ -12,8 +12,9 @@ import '../liquid_log_scope.dart';
 ///
 /// The console reads the entries of a [LiquidLogController] and shows message,
 /// level, source, and timestamp for each entry. Errors are highlighted with
-/// their error context. Use [showLiquidLogConsole] to present the same console
-/// modally.
+/// their error context. A filter bar narrows entries by level, text, source,
+/// route, and component identity. Tapping an entry opens a structured detail
+/// view. Use [showLiquidLogConsole] to present the same console modally.
 ///
 /// The console is not an automatic overlay: place it in a debug or support
 /// screen, or open it through [showLiquidLogConsole].
@@ -22,9 +23,10 @@ class LiquidLogConsole extends StatefulWidget {
   ///
   /// When [controller] is `null`, the console uses the controller of the
   /// nearest `LiquidLogScope`. [showStackTraces] controls whether stack traces
-  /// of error entries are shown below their error message. [initialLevelFilter]
-  /// hides entries below the given level; this is the only filter in the MVP
-  /// console.
+  /// are shown in entry rows and in the structured detail view. Stack traces
+  /// are captured and shown in every build mode. [initialLevelFilter] hides
+  /// entries below the given level; the level filter in the console chrome can
+  /// change or clear it at runtime.
   const LiquidLogConsole({
     super.key,
     this.controller,
@@ -36,7 +38,7 @@ class LiquidLogConsole extends StatefulWidget {
   /// `LiquidLogScope`.
   final LiquidLogController? controller;
 
-  /// Whether stack traces of error entries are shown.
+  /// Whether stack traces are shown in entry rows and detail views.
   final bool showStackTraces;
 
   /// Hides entries below this level when non-null.
@@ -50,12 +52,20 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
   LiquidLogController? _controller;
   StreamSubscription<LiquidLogEntry>? _subscription;
   List<LiquidLogEntry> _entries = const [];
+
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
   LiquidLogLevel? _levelFilter;
+  String? _sourceFilter;
+  String? _routeFilter;
+  String? _componentFilter;
 
   @override
   void initState() {
     super.initState();
     _levelFilter = widget.initialLevelFilter;
+    _searchController.addListener(_onSearchChanged);
   }
 
   @override
@@ -77,6 +87,10 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
 
   @override
   void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    _scrollController.dispose();
     unawaited(_subscription?.cancel());
     super.dispose();
   }
@@ -95,19 +109,93 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
     if (!mounted) {
       return;
     }
+    _refreshEntries();
+  }
+
+  void _onSearchChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// Applies live entry updates without moving the user's scroll position.
+  void _refreshEntries() {
+    final offset =
+        _scrollController.hasClients ? _scrollController.offset : null;
     setState(() {
       _entries = _controller?.entries ?? const [];
     });
+    if (offset == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) {
+        return;
+      }
+      final position = _scrollController.position;
+      final target = offset.clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if ((position.pixels - target).abs() > 0.5) {
+        _scrollController.jumpTo(target);
+      }
+    });
   }
 
-  List<LiquidLogEntry> get _filteredEntries {
-    final filter = _levelFilter;
-    if (filter == null) {
-      return _entries;
+  List<String> _distinctValues(String? Function(LiquidLogEntry entry) select) {
+    final values = <String>{};
+    for (final entry in _entries) {
+      final value = select(entry);
+      if (value != null && value.isNotEmpty) {
+        values.add(value);
+      }
     }
+    return values.toList()..sort();
+  }
+
+  String? _effectiveFilter(String? filter, List<String> options) {
+    if (filter == null || !options.contains(filter)) {
+      return null;
+    }
+    return filter;
+  }
+
+  bool _matchesSearch(LiquidLogEntry entry, String query) {
+    bool matches(Object? candidate) {
+      return candidate?.toString().toLowerCase().contains(query) ?? false;
+    }
+
+    if (matches(entry.message) ||
+        matches(entry.source) ||
+        matches(entry.route) ||
+        matches(entry.componentType) ||
+        matches(entry.componentId) ||
+        matches(entry.category) ||
+        matches(entry.action) ||
+        matches(entry.value) ||
+        matches(entry.errorString)) {
+      return true;
+    }
+    return entry.attributes.values.any(matches);
+  }
+
+  List<LiquidLogEntry> _applyFilters({
+    required String? sourceFilter,
+    required String? routeFilter,
+    required String? componentFilter,
+  }) {
+    final levelFilter = _levelFilter;
+    final query = _searchController.text.trim().toLowerCase();
+
     return [
       for (final entry in _entries)
-        if (entry.level >= filter) entry,
+        if ((levelFilter == null || entry.level >= levelFilter) &&
+            (sourceFilter == null || entry.source == sourceFilter) &&
+            (routeFilter == null || entry.route == routeFilter) &&
+            (componentFilter == null || entry.componentId == componentFilter) &&
+            (query.isEmpty || _matchesSearch(entry, query)))
+          entry,
     ];
   }
 
@@ -128,10 +216,35 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
     });
   }
 
+  Future<void> _openDetails(LiquidLogEntry entry) async {
+    await LdModalRoute<void>(
+      context: context,
+      dialogSize: LdSize.l,
+      pageBuilder: (context) => _LiquidLogConsoleDetails(
+        key: const ValueKey('liquidLogConsoleDetails'),
+        entry: entry,
+        showStackTraces: widget.showStackTraces,
+      ),
+    ).show(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = LiquidLocalizations.of(context);
-    final entries = _filteredEntries;
+
+    final sources = _distinctValues((entry) => entry.source);
+    final routes = _distinctValues((entry) => entry.route);
+    final components = _distinctValues((entry) => entry.componentId);
+
+    final sourceFilter = _effectiveFilter(_sourceFilter, sources);
+    final routeFilter = _effectiveFilter(_routeFilter, routes);
+    final componentFilter = _effectiveFilter(_componentFilter, components);
+
+    final entries = _applyFilters(
+      sourceFilter: sourceFilter,
+      routeFilter: routeFilter,
+      componentFilter: componentFilter,
+    );
 
     final Widget body;
     if (_entries.isEmpty) {
@@ -143,24 +256,50 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
           body: locale.logConsoleEmptyBody,
         ),
       );
-    } else if (entries.isEmpty) {
-      body = LdScaffoldBodyCentered(
-        child: _LiquidLogConsoleMessage(
-          key: const ValueKey('liquidLogConsoleFilteredEmpty'),
-          icon: LucideIcons.listFilter,
-          title: locale.logConsoleFilteredEmptyTitle,
-          body: locale.logConsoleFilteredEmptyBody,
-        ),
-      );
     } else {
-      body = LdScaffoldBody(
-        key: const ValueKey('liquidLogConsoleList'),
-        itemCount: entries.length,
-        itemBuilder: (context, index) => _LiquidLogConsoleEntry(
-          key: ValueKey('liquidLogConsoleEntry.$index'),
-          entry: entries[index],
-          showStackTraces: widget.showStackTraces,
-        ),
+      final Widget content;
+      if (entries.isEmpty) {
+        content = LdScaffoldBodyCentered(
+          child: _LiquidLogConsoleMessage(
+            key: const ValueKey('liquidLogConsoleFilteredEmpty'),
+            icon: LucideIcons.listFilter,
+            title: locale.logConsoleFilteredEmptyTitle,
+            body: locale.logConsoleFilteredEmptyBody,
+          ),
+        );
+      } else {
+        content = LdScaffoldBody(
+          key: const ValueKey('liquidLogConsoleList'),
+          scrollController: _scrollController,
+          itemCount: entries.length,
+          itemBuilder: (context, index) => _LiquidLogConsoleEntry(
+            key: ValueKey('liquidLogConsoleEntry.$index'),
+            entry: entries[index],
+            showStackTraces: widget.showStackTraces,
+            onPressed: () => _openDetails(entries[index]),
+          ),
+        );
+      }
+
+      body = Column(
+        children: [
+          _LiquidLogConsoleFilterBar(
+            searchController: _searchController,
+            levelFilter: _levelFilter,
+            sourceFilter: sourceFilter,
+            routeFilter: routeFilter,
+            componentFilter: componentFilter,
+            sources: sources,
+            routes: routes,
+            components: components,
+            onLevelChanged: (level) => setState(() => _levelFilter = level),
+            onSourceChanged: (source) => setState(() => _sourceFilter = source),
+            onRouteChanged: (route) => setState(() => _routeFilter = route),
+            onComponentChanged: (component) =>
+                setState(() => _componentFilter = component),
+          ),
+          Expanded(child: content),
+        ],
       );
     }
 
@@ -181,6 +320,163 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
         child: body,
       ),
     );
+  }
+}
+
+class _LiquidLogConsoleFilterBar extends StatelessWidget {
+  const _LiquidLogConsoleFilterBar({
+    required this.searchController,
+    required this.levelFilter,
+    required this.sourceFilter,
+    required this.routeFilter,
+    required this.componentFilter,
+    required this.sources,
+    required this.routes,
+    required this.components,
+    required this.onLevelChanged,
+    required this.onSourceChanged,
+    required this.onRouteChanged,
+    required this.onComponentChanged,
+  });
+
+  final TextEditingController searchController;
+  final LiquidLogLevel? levelFilter;
+  final String? sourceFilter;
+  final String? routeFilter;
+  final String? componentFilter;
+  final List<String> sources;
+  final List<String> routes;
+  final List<String> components;
+  final ValueChanged<LiquidLogLevel?> onLevelChanged;
+  final ValueChanged<String?> onSourceChanged;
+  final ValueChanged<String?> onRouteChanged;
+  final ValueChanged<String?> onComponentChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final locale = LiquidLocalizations.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.surface,
+        border: Border(bottom: BorderSide(color: theme.border)),
+      ),
+      padding: theme.pad(size: LdSize.s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LdInput(
+            key: const ValueKey('liquidLogConsoleSearch'),
+            hint: locale.logConsoleSearchHint,
+            controller: searchController,
+            showClear: true,
+            size: LdSize.s,
+          ),
+          SizedBox(height: theme.paddingSize(size: LdSize.s)),
+          Wrap(
+            spacing: theme.paddingSize(size: LdSize.s),
+            runSpacing: theme.paddingSize(size: LdSize.s),
+            children: [
+              SizedBox(
+                width: 160,
+                child: LdSelect<LiquidLogLevel?>(
+                  key: const ValueKey('liquidLogConsoleLevelFilter'),
+                  label: locale.logConsoleLevelFilterLabel,
+                  size: LdSize.s,
+                  logEvents: false,
+                  value: levelFilter,
+                  onChanged: onLevelChanged,
+                  items: [
+                    LdSelectItem(
+                      value: null,
+                      key: const ValueKey('liquidLogConsoleLevelFilter.all'),
+                      child: Text(locale.logConsoleAllLevels),
+                    ),
+                    for (final level in LiquidLogLevel.values)
+                      LdSelectItem(
+                        value: level,
+                        key: ValueKey(
+                          'liquidLogConsoleLevelFilter.${level.name}',
+                        ),
+                        child: Text(_levelLabel(locale, level)),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 180,
+                child: LdSelect<String?>(
+                  key: const ValueKey('liquidLogConsoleSourceFilter'),
+                  label: locale.logConsoleSourceFilterLabel,
+                  size: LdSize.s,
+                  logEvents: false,
+                  value: sourceFilter,
+                  onChanged: onSourceChanged,
+                  items: _stringItems(
+                    optionPrefix: 'liquidLogConsoleSourceFilter',
+                    allLabel: locale.logConsoleAllSources,
+                    values: sources,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 180,
+                child: LdSelect<String?>(
+                  key: const ValueKey('liquidLogConsoleRouteFilter'),
+                  label: locale.logConsoleRouteFilterLabel,
+                  size: LdSize.s,
+                  logEvents: false,
+                  value: routeFilter,
+                  onChanged: onRouteChanged,
+                  items: _stringItems(
+                    optionPrefix: 'liquidLogConsoleRouteFilter',
+                    allLabel: locale.logConsoleAllRoutes,
+                    values: routes,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 180,
+                child: LdSelect<String?>(
+                  key: const ValueKey('liquidLogConsoleComponentFilter'),
+                  label: locale.logConsoleComponentFilterLabel,
+                  size: LdSize.s,
+                  logEvents: false,
+                  value: componentFilter,
+                  onChanged: onComponentChanged,
+                  items: _stringItems(
+                    optionPrefix: 'liquidLogConsoleComponentFilter',
+                    allLabel: locale.logConsoleAllComponents,
+                    values: components,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<LdSelectItem<String?>> _stringItems({
+    required String optionPrefix,
+    required String allLabel,
+    required List<String> values,
+  }) {
+    return [
+      LdSelectItem(
+        value: null,
+        key: ValueKey('$optionPrefix.all'),
+        child: Text(allLabel),
+      ),
+      for (final value in values)
+        LdSelectItem(
+          value: value,
+          key: ValueKey('$optionPrefix.$value'),
+          child: Text(value),
+        ),
+    ];
   }
 }
 
@@ -244,8 +540,8 @@ Future<void> showLiquidLogConsole(
   ).show(context);
 }
 
-class _LiquidLogConsoleEntry extends StatelessWidget {
-  const _LiquidLogConsoleEntry({
+class _LiquidLogConsoleDetails extends StatelessWidget {
+  const _LiquidLogConsoleDetails({
     super.key,
     required this.entry,
     required this.showStackTraces,
@@ -253,6 +549,129 @@ class _LiquidLogConsoleEntry extends StatelessWidget {
 
   final LiquidLogEntry entry;
   final bool showStackTraces;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = LiquidLocalizations.of(context);
+    final stackTrace = showStackTraces ? entry.stackTrace?.toString() : null;
+    final attributes = entry.attributes;
+
+    return LdScaffold(
+      body: LdAppBar.top(
+        title: Text(locale.logConsoleDetailsTitle),
+        child: LdScaffoldBody(
+          children: [
+            _LiquidLogConsoleDetailField(
+              label: locale.logConsoleDetailMessage,
+              value: entry.message,
+            ),
+            _LiquidLogConsoleDetailField(
+              label: locale.logConsoleDetailTimestamp,
+              value: _formatTimestamp(entry.timestamp),
+            ),
+            _LiquidLogConsoleDetailField(
+              label: locale.logConsoleDetailLevel,
+              value: _levelLabel(locale, entry.level),
+            ),
+            _LiquidLogConsoleDetailField(
+              label: locale.logConsoleDetailSource,
+              value: entry.source,
+            ),
+            if (entry.category != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailCategory,
+                value: entry.category!,
+              ),
+            if (entry.action != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailAction,
+                value: entry.action!,
+              ),
+            if (entry.componentType != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailComponentType,
+                value: entry.componentType!,
+              ),
+            if (entry.componentId != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailComponentId,
+                value: entry.componentId!,
+              ),
+            if (entry.route != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailRoute,
+                value: entry.route!,
+              ),
+            if (entry.value != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailValue,
+                value: entry.value!,
+              ),
+            if (attributes.isNotEmpty)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailAttributes,
+                value: [
+                  for (final attribute in attributes.entries)
+                    '${attribute.key}: ${attribute.value}',
+                ].join('\n'),
+              ),
+            if (entry.errorString != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailError,
+                value: entry.errorString!,
+                isError: true,
+              ),
+            if (stackTrace != null)
+              _LiquidLogConsoleDetailField(
+                label: locale.logConsoleDetailStackTrace,
+                value: stackTrace,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiquidLogConsoleDetailField extends StatelessWidget {
+  const _LiquidLogConsoleDetailField({
+    required this.label,
+    required this.value,
+    this.isError = false,
+  });
+
+  final String label;
+  final String value;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LdMute(child: LdText.lxs(label)),
+        SizedBox(height: theme.paddingSize(size: LdSize.xs) / 2),
+        LdText.pxs(
+          value,
+          color: isError ? theme.errorColor : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _LiquidLogConsoleEntry extends StatelessWidget {
+  const _LiquidLogConsoleEntry({
+    super.key,
+    required this.entry,
+    required this.showStackTraces,
+    required this.onPressed,
+  });
+
+  final LiquidLogEntry entry;
+  final bool showStackTraces;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +685,9 @@ class _LiquidLogConsoleEntry extends StatelessWidget {
         _levelIcon(entry.level),
         color: _levelColor(theme, entry.level),
       ),
+      trailing: LdMute(child: const Icon(LucideIcons.chevronRight)),
+      onPressed: onPressed,
+      logEvents: false,
       title: Text(entry.message),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -675,4 +675,73 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
 
   @override
   String get logConsoleLevelFatal => 'Fatal';
+
+  @override
+  String get logConsoleSearchHint => 'Nachrichten, Quellen, Routen und Komponenten durchsuchen';
+
+  @override
+  String get logConsoleLevelFilterLabel => 'Stufe';
+
+  @override
+  String get logConsoleAllLevels => 'Alle Stufen';
+
+  @override
+  String get logConsoleSourceFilterLabel => 'Quelle';
+
+  @override
+  String get logConsoleAllSources => 'Alle Quellen';
+
+  @override
+  String get logConsoleRouteFilterLabel => 'Route';
+
+  @override
+  String get logConsoleAllRoutes => 'Alle Routen';
+
+  @override
+  String get logConsoleComponentFilterLabel => 'Komponente';
+
+  @override
+  String get logConsoleAllComponents => 'Alle Komponenten';
+
+  @override
+  String get logConsoleDetailsTitle => 'Log-Eintrag';
+
+  @override
+  String get logConsoleDetailMessage => 'Nachricht';
+
+  @override
+  String get logConsoleDetailTimestamp => 'Zeitstempel';
+
+  @override
+  String get logConsoleDetailLevel => 'Stufe';
+
+  @override
+  String get logConsoleDetailSource => 'Quelle';
+
+  @override
+  String get logConsoleDetailCategory => 'Kategorie';
+
+  @override
+  String get logConsoleDetailAction => 'Aktion';
+
+  @override
+  String get logConsoleDetailComponentType => 'Komponententyp';
+
+  @override
+  String get logConsoleDetailComponentId => 'Komponentenidentität';
+
+  @override
+  String get logConsoleDetailRoute => 'Route';
+
+  @override
+  String get logConsoleDetailValue => 'Wert';
+
+  @override
+  String get logConsoleDetailAttributes => 'Attribute';
+
+  @override
+  String get logConsoleDetailError => 'Fehler';
+
+  @override
+  String get logConsoleDetailStackTrace => 'Stacktrace';
 }
