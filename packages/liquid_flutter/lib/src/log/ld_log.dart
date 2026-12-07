@@ -1,0 +1,163 @@
+import 'package:flutter/widgets.dart';
+import 'package:liquid_log/liquid_log.dart';
+
+import 'ld_event_identity_scope.dart';
+import 'ld_event_scope.dart';
+import 'ld_interaction_event.dart';
+import 'ld_log_config.dart';
+import 'ld_redaction_scope.dart';
+
+/// Resolves Component Identity, values, redaction, and interaction emission.
+///
+/// All helpers are no-ops outside an [LdEventScope] where logging is not
+/// installed, so adopting Liquid components does not require logging setup.
+abstract final class LdLog {
+  /// The single redaction sentinel used by the Liquid Log core.
+  static const String redactedValue = LiquidLogEntry.redactedValue;
+
+  /// The configuration of the nearest event scope.
+  ///
+  /// Returns a default [LdLogConfig] when no [LdEventScope] is present.
+  static LdLogConfig configOf(BuildContext context) {
+    return LdEventScope.maybeOf(context)?.config ?? const LdLogConfig();
+  }
+
+  /// Resolves the Component Identity for a component.
+  ///
+  /// Precedence is explicit [eventKey], a public `ValueKey<String>` in
+  /// [widgetKey], then the nearest [LdEventIdentityScope]. Empty strings are
+  /// treated as absent. Returns `null` when the component has no stable
+  /// identity and should be skipped.
+  static String? resolveIdentity(
+    BuildContext context, {
+    String? eventKey,
+    Key? widgetKey,
+  }) {
+    if (_isIdentity(eventKey)) {
+      return eventKey;
+    }
+    if (widgetKey is ValueKey<String> && _isIdentity(widgetKey.value)) {
+      return widgetKey.value;
+    }
+    return LdEventIdentityScope.maybeIdOf(context);
+  }
+
+  /// Resolves the string value for an interaction.
+  ///
+  /// Returns `null` when value capture is disabled. Sensitive values and values
+  /// inside an [LdRedactionScope] resolve to [redactedValue]. Otherwise
+  /// [rawValue] is converted with `toString()` and passed through the configured
+  /// redactor. The raw object is never retained.
+  static String? resolveValue(
+    BuildContext context,
+    Object? rawValue, {
+    bool? captureValue,
+    bool sensitive = false,
+  }) {
+    if (rawValue == null) {
+      return null;
+    }
+
+    final config = configOf(context);
+    final capture = captureValue;
+    if (capture == false || !config.captureValues) {
+      return null;
+    }
+
+    if (sensitive || LdRedactionScope.isRedacted(context)) {
+      return redactedValue;
+    }
+
+    final text = rawValue.toString();
+    if (text == redactedValue) {
+      return text;
+    }
+
+    final redactor = config.redactor;
+    return redactor == null ? text : redactor.redact(text);
+  }
+
+  /// Emits a semantic interaction through the nearest [LdEventScope].
+  ///
+  /// The method returns without touching the widget tree when no event scope is
+  /// installed. It also returns without emitting when logging is disabled or
+  /// when the event has no stable identity. Configuration and redaction are
+  /// resolved before the event is constructed. [route] defaults to the
+  /// enclosing modal route name.
+  static void interaction(
+    BuildContext context, {
+    required String action,
+    required String componentType,
+    String? eventKey,
+    Key? widgetKey,
+    String? value,
+    Map<String, Object?>? attributes,
+    bool? logEvents,
+    bool? captureValue,
+    bool sensitive = false,
+    LiquidLogLevel? level,
+    String? route,
+  }) {
+    final scope = LdEventScope.maybeOf(context);
+    final emitter = scope?.emitter;
+    if (scope == null || emitter == null) {
+      return;
+    }
+
+    final config = scope.config;
+    if (!(logEvents ?? config.logEvents)) {
+      return;
+    }
+
+    final identity = resolveIdentity(
+      context,
+      eventKey: eventKey,
+      widgetKey: widgetKey,
+    );
+    if (identity == null) {
+      return;
+    }
+
+    emitter.emit(
+      LdInteractionEvent(
+        action: action,
+        componentType: componentType,
+        componentId: identity,
+        route: route ?? ModalRoute.of(context)?.settings.name,
+        value: resolveValue(
+          context,
+          value,
+          captureValue: captureValue,
+          sensitive: sensitive,
+        ),
+        attributes: _resolveAttributes(config, attributes),
+        level: level ?? LiquidLogLevel.info,
+      ),
+    );
+  }
+
+  static bool _isIdentity(String? identity) => identity != null && identity.isNotEmpty;
+
+  static Map<String, Object?> _resolveAttributes(
+    LdLogConfig config,
+    Map<String, Object?>? attributes,
+  ) {
+    if (attributes == null || attributes.isEmpty) {
+      return const {};
+    }
+
+    final redactor = config.redactor;
+    if (redactor == null) {
+      return attributes;
+    }
+
+    return {
+      for (final attribute in attributes.entries)
+        attribute.key: attribute.value is String ? _redact(redactor, attribute.value! as String) : attribute.value,
+    };
+  }
+
+  static String _redact(LiquidLogRedactor redactor, String value) {
+    return value == redactedValue ? value : redactor.redact(value);
+  }
+}
