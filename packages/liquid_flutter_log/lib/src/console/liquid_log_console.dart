@@ -90,7 +90,12 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _bindController(widget.controller ?? LiquidLogScope.of(context));
+    final explicit = widget.controller;
+    if (explicit != null) {
+      _bindController(explicit);
+      return;
+    }
+    _bindController(LiquidLogScope.dependOn(context));
   }
 
   @override
@@ -103,7 +108,7 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
       _exporter = widget.exporter ?? createLiquidLogExporter();
     }
     if (!identical(oldWidget.controller, widget.controller)) {
-      _bindController(widget.controller ?? LiquidLogScope.of(context));
+      _bindController(widget.controller ?? LiquidLogScope.dependOn(context));
     }
   }
 
@@ -142,8 +147,9 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
 
   /// Applies live entry updates without moving the user's scroll position.
   void _refreshEntries() {
-    final offset =
-        _scrollController.hasClients ? _scrollController.offset : null;
+    final offset = _scrollController.hasClients
+        ? _scrollController.offset
+        : null;
     setState(() {
       _entries = _controller?.entries ?? const [];
     });
@@ -425,7 +431,8 @@ class _LiquidLogConsoleFilterBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: theme.border)),
       ),
       padding: theme.pad(size: LdSize.s),
-      child: Column(
+      child: LdAutoSpace(
+        defaultSpacing: LdSize.s,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LdInput(
@@ -437,7 +444,6 @@ class _LiquidLogConsoleFilterBar extends StatelessWidget {
             logEvents: false,
             captureValue: false,
           ),
-          SizedBox(height: theme.paddingSize(size: LdSize.s)),
           Wrap(
             spacing: theme.paddingSize(size: LdSize.s),
             runSpacing: theme.paddingSize(size: LdSize.s),
@@ -468,57 +474,63 @@ class _LiquidLogConsoleFilterBar extends StatelessWidget {
                   ],
                 ),
               ),
-              SizedBox(
-                width: 180,
-                child: LdSelect<String?>(
-                  key: const ValueKey('liquidLogConsoleSourceFilter'),
-                  label: locale.logConsoleSourceFilterLabel,
-                  size: LdSize.s,
-                  logEvents: false,
-                  value: sourceFilter,
-                  onChanged: onSourceChanged,
-                  items: _stringItems(
-                    optionPrefix: 'liquidLogConsoleSourceFilter',
-                    allLabel: locale.logConsoleAllSources,
-                    values: sources,
-                  ),
-                ),
+              _stringFilterSelect(
+                key: const ValueKey('liquidLogConsoleSourceFilter'),
+                label: locale.logConsoleSourceFilterLabel,
+                value: sourceFilter,
+                onChanged: onSourceChanged,
+                optionPrefix: 'liquidLogConsoleSourceFilter',
+                allLabel: locale.logConsoleAllSources,
+                values: sources,
               ),
-              SizedBox(
-                width: 180,
-                child: LdSelect<String?>(
-                  key: const ValueKey('liquidLogConsoleRouteFilter'),
-                  label: locale.logConsoleRouteFilterLabel,
-                  size: LdSize.s,
-                  logEvents: false,
-                  value: routeFilter,
-                  onChanged: onRouteChanged,
-                  items: _stringItems(
-                    optionPrefix: 'liquidLogConsoleRouteFilter',
-                    allLabel: locale.logConsoleAllRoutes,
-                    values: routes,
-                  ),
-                ),
+              _stringFilterSelect(
+                key: const ValueKey('liquidLogConsoleRouteFilter'),
+                label: locale.logConsoleRouteFilterLabel,
+                value: routeFilter,
+                onChanged: onRouteChanged,
+                optionPrefix: 'liquidLogConsoleRouteFilter',
+                allLabel: locale.logConsoleAllRoutes,
+                values: routes,
               ),
-              SizedBox(
-                width: 180,
-                child: LdSelect<String?>(
-                  key: const ValueKey('liquidLogConsoleComponentFilter'),
-                  label: locale.logConsoleComponentFilterLabel,
-                  size: LdSize.s,
-                  logEvents: false,
-                  value: componentFilter,
-                  onChanged: onComponentChanged,
-                  items: _stringItems(
-                    optionPrefix: 'liquidLogConsoleComponentFilter',
-                    allLabel: locale.logConsoleAllComponents,
-                    values: components,
-                  ),
-                ),
+              _stringFilterSelect(
+                key: const ValueKey('liquidLogConsoleComponentFilter'),
+                label: locale.logConsoleComponentFilterLabel,
+                value: componentFilter,
+                onChanged: onComponentChanged,
+                optionPrefix: 'liquidLogConsoleComponentFilter',
+                allLabel: locale.logConsoleAllComponents,
+                values: components,
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _stringFilterSelect({
+    required Key key,
+    required String label,
+    required String? value,
+    required ValueChanged<String?> onChanged,
+    required String optionPrefix,
+    required String allLabel,
+    required List<String> values,
+  }) {
+    return SizedBox(
+      width: 180,
+      child: LdSelect<String?>(
+        key: key,
+        label: label,
+        size: LdSize.s,
+        logEvents: false,
+        value: value,
+        onChanged: onChanged,
+        items: _stringItems(
+          optionPrefix: optionPrefix,
+          allLabel: allLabel,
+          values: values,
+        ),
       ),
     );
   }
@@ -563,13 +575,9 @@ class _LiquidLogConsoleMessage extends StatelessWidget {
       child: LdAutoSpace(
         children: [
           Center(child: LdMute(child: Icon(icon))),
+          Center(child: LdText.hs(title, textAlign: TextAlign.center)),
           Center(
-            child: LdText.hs(title, textAlign: TextAlign.center),
-          ),
-          Center(
-            child: LdMute(
-              child: LdText.p(body, textAlign: TextAlign.center),
-            ),
+            child: LdMute(child: LdText.p(body, textAlign: TextAlign.center)),
           ),
         ],
       ),
@@ -673,7 +681,7 @@ class _LiquidLogExportDialogState extends State<_LiquidLogExportDialog> {
                   textAlign: TextAlign.center,
                 ),
               ),
-              SizedBox(height: theme.paddingSize(size: LdSize.l)),
+              ldSpacerL,
               Center(
                 child: LdMute(
                   child: LdText.p(
@@ -682,7 +690,7 @@ class _LiquidLogExportDialogState extends State<_LiquidLogExportDialog> {
                   ),
                 ),
               ),
-              SizedBox(height: theme.paddingSize(size: LdSize.l)),
+              ldSpacerL,
               LdSwitch<LiquidLogExportFormat>(
                 key: const ValueKey('liquidLogConsoleExportFormat'),
                 label: locale.logConsoleExportFormatLabel,
@@ -821,11 +829,8 @@ class _LiquidLogConsoleDetailField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         LdMute(child: LdText.lxs(label)),
-        SizedBox(height: theme.paddingSize(size: LdSize.xs) / 2),
-        LdText.pxs(
-          value,
-          color: isError ? theme.errorColor : null,
-        ),
+        ldSpacerXS,
+        LdText.pxs(value, color: isError ? theme.errorColor : null),
       ],
     );
   }
@@ -859,8 +864,8 @@ class _LiquidLogConsoleEntry extends StatelessWidget {
       onPressed: onPressed,
       logEvents: false,
       title: Text(entry.message),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      subtitle: LdAutoSpace(
+        defaultSpacing: LdSize.xs,
         children: [
           Wrap(
             spacing: theme.paddingSize(size: LdSize.xs),
@@ -933,7 +938,8 @@ String _liquidLogExportFileName(
   final utc = timestamp.toUtc();
   String pad(int value) => value.toString().padLeft(2, '0');
 
-  final stamp = '${utc.year}${pad(utc.month)}${pad(utc.day)}-'
+  final stamp =
+      '${utc.year}${pad(utc.month)}${pad(utc.day)}-'
       '${pad(utc.hour)}${pad(utc.minute)}${pad(utc.second)}';
   return 'liquid_log_$stamp.${format.fileExtension}';
 }

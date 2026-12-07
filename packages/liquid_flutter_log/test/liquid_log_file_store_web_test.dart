@@ -26,7 +26,7 @@ void main() {
   });
 
   test('memory and controller logging still work on the web', () async {
-    final controller = LiquidLogController(captureErrors: false);
+    final controller = LiquidLogController();
     addTearDown(controller.dispose);
 
     controller.logger('web').info('still in memory');

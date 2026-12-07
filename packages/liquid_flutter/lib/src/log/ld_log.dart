@@ -42,6 +42,16 @@ abstract final class LdLog {
     return LdEventIdentityScope.maybeIdOf(context);
   }
 
+  /// The key of the nearest ancestor widget of type [T], if any.
+  ///
+  /// Generated public wrappers do not always forward their key to the private
+  /// widget that resolves Component Identity. Reading the public wrapper's key
+  /// from the ancestor tree keeps identity resolution working without using
+  /// tree paths, labels, or private keys.
+  static Key? ancestorWidgetKey<T extends Widget>(BuildContext context) {
+    return context.findAncestorWidgetOfExactType<T>()?.key;
+  }
+
   /// Resolves the string value for an interaction.
   ///
   /// Returns `null` when value capture is disabled. Sensitive values and values
@@ -161,9 +171,20 @@ abstract final class LdLog {
     }
 
     return {
-      for (final attribute in attributes.entries)
-        attribute.key: attribute.value is String ? _redact(redactor, attribute.value! as String) : attribute.value,
+      for (final attribute in attributes.entries) attribute.key: _redactAttribute(redactor, attribute.value),
     };
+  }
+
+  static Object? _redactAttribute(LiquidLogRedactor redactor, Object? value) {
+    if (value is String) {
+      return _redact(redactor, value);
+    }
+    if (value == null) {
+      return null;
+    }
+    final text = value.toString();
+    final redacted = _redact(redactor, text);
+    return redacted == text ? value : redacted;
   }
 
   static String _redact(LiquidLogRedactor redactor, String value) {

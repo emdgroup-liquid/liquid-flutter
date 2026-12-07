@@ -61,7 +61,13 @@ class LiquidExample extends StatefulWidget {
 
 class _LiquidExampleState extends State<LiquidExample> {
   /// One controller for the whole app, shared by the scope and the router.
-  final LiquidLogController _logController = LiquidLogController(captureErrors: true);
+  final LiquidLogController _logController = LiquidLogController();
+
+  /// Records route transitions into the shared log.
+  ///
+  /// Router observers are constructed before the widget scope exists, so the
+  /// controller is passed in explicitly.
+  late final LiquidLogNavigatorObserver _logObserver = LiquidLogNavigatorObserver(controller: _logController);
 
   @override
   void initState() {
@@ -81,7 +87,7 @@ class _LiquidExampleState extends State<LiquidExample> {
       controller: _logController,
       captureErrors: true,
       child: Provider<AppRouter>(
-        create: (context) => AppRouter(logController: _logController),
+        create: (context) => AppRouter(observers: [_logObserver]),
         child: Builder(
           builder: (BuildContext context) {
             return CallbackShortcuts(

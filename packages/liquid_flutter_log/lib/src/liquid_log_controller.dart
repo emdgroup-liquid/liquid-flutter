@@ -12,23 +12,21 @@ class LiquidLogController {
   ///
   /// [capacity], [minLevel], [sinks], and [redactor] configure the underlying
   /// [LiquidLog]. [config] controls automatic component instrumentation and
-  /// defaults to [LdLogConfig]. [captureErrors] records whether the owning
-  /// scope should install error handlers; calling [installErrorHandlers]
-  /// installs them regardless.
+  /// defaults to [LdLogConfig]. Error-handler installation is owned by
+  /// `LiquidLogScope`; call [installErrorHandlers] directly to install them.
   LiquidLogController({
     int capacity = 1000,
     LiquidLogLevel minLevel = LiquidLogLevel.debug,
     Iterable<LiquidLogSink> sinks = const [],
     LiquidLogRedactor? redactor,
     LdLogConfig? config,
-    this.captureErrors = false,
-  })  : log = LiquidLog(
-          capacity: capacity,
-          minLevel: minLevel,
-          sinks: sinks,
-          redactor: redactor,
-        ),
-        _config = ValueNotifier<LdLogConfig>(config ?? const LdLogConfig());
+  }) : log = LiquidLog(
+         capacity: capacity,
+         minLevel: minLevel,
+         sinks: sinks,
+         redactor: redactor,
+       ),
+       _config = ValueNotifier<LdLogConfig>(config ?? const LdLogConfig());
 
   /// The automatic interaction event source name.
   static const String interactionSource = 'liquid';
@@ -38,13 +36,6 @@ class LiquidLogController {
 
   /// The underlying log that stores and fans out entries.
   final LiquidLog log;
-
-  /// Whether the owning scope should install error handlers.
-  ///
-  /// This is only a recorded preference: handlers are installed by
-  /// [installErrorHandlers], which `LiquidLogScope` calls when its own
-  /// `captureErrors` flag is enabled.
-  final bool captureErrors;
 
   final ValueNotifier<LdLogConfig> _config;
   bool _disposed = false;
@@ -84,7 +75,9 @@ class LiquidLogController {
       return;
     }
 
-    log.logger(interactionSource).interaction(
+    log
+        .logger(interactionSource)
+        .interaction(
           LiquidLogInteraction(
             action: event.action,
             componentType: event.componentType,
@@ -167,7 +160,9 @@ class LiquidLogController {
   /// Records an uncaught error without ever throwing into the handler chain.
   void _recordUncaughtError(Object error, StackTrace? stackTrace) {
     try {
-      log.logger(errorSource).error(
+      log
+          .logger(errorSource)
+          .error(
             error.toString(),
             category: 'error',
             action: 'uncaught',

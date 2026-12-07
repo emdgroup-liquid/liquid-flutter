@@ -55,16 +55,52 @@ void main() {
       expect(entry!.value, 'token ####');
       expect(entry.attributes, {
         'code': 'abc ##',
-        'count': 42,
+        'count': '##',
         'enabled': true,
       });
       expect(log.entries.single.value, 'token ####');
       expect(sink.entries.single.attributes, {
         'code': 'abc ##',
-        'count': 42,
+        'count': '##',
         'enabled': true,
       });
     });
+
+    test('redacts the recorded message', () {
+      final log = LiquidLog(redactor: const _DigitRedactor());
+
+      final entry = log.logger('test').info('user 1234 signed in');
+
+      expect(entry!.message, 'user #### signed in');
+      expect(log.entries.single.message, 'user #### signed in');
+    });
+
+    test(
+      'keeps an unchanged non-string attribute typed and stringifies a changed one',
+      () {
+        final log = LiquidLog(redactor: const _DigitRedactor());
+
+        final entry = log
+            .logger('test')
+            .info(
+              'message',
+              attributes: {
+                'count': 42,
+                'enabled': true,
+                'ratio': 1.5,
+                'label': 'ok',
+              },
+            );
+
+        expect(entry!.attributes, {
+          'count': '##',
+          'enabled': true,
+          'ratio': '#.#',
+          'label': 'ok',
+        });
+        expect(entry.attributes['enabled'], isA<bool>());
+      },
+    );
 
     test('does not re-redact the sentinel', () {
       final log = LiquidLog(redactor: const _DigitRedactor());
@@ -99,6 +135,21 @@ void main() {
       expect(entry.attributes, {'pin': '####'});
     });
 
+    test('redacts interaction messages including the identity', () {
+      final log = LiquidLog(redactor: const _DigitRedactor());
+      final entry = log
+          .logger('ui')
+          .interaction(
+            LiquidLogInteraction(
+              action: 'pressed',
+              componentType: 'button',
+              componentId: 'user1234',
+            ),
+          );
+
+      expect(entry!.message, 'Button "user####" pressed');
+    });
+
     test('redacts interaction values exactly once', () {
       final log = LiquidLog(redactor: const _WrappingRedactor());
       final entry = log
@@ -113,7 +164,27 @@ void main() {
           );
 
       expect(entry!.value, '[v]');
-      expect(entry.message, 'Select "code" changed "[v]"');
+      expect(entry.message, '[Select "code" changed "v"]');
+    });
+
+    test('does not redact the sentinel again in messages or attributes', () {
+      final log = LiquidLog(redactor: const _DigitRedactor());
+
+      final plain = log
+          .logger('test')
+          .info(
+            LiquidLogEntry.redactedValue,
+            value: LiquidLogEntry.redactedValue,
+            attributes: {
+              'string': LiquidLogEntry.redactedValue,
+              'nonString': 1234,
+            },
+          );
+
+      expect(plain!.message, LiquidLogEntry.redactedValue);
+      expect(plain.value, LiquidLogEntry.redactedValue);
+      expect(plain.attributes['string'], LiquidLogEntry.redactedValue);
+      expect(plain.attributes['nonString'], '####');
     });
 
     test('supports changing the redactor at runtime', () {

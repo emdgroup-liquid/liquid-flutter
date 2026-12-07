@@ -8,6 +8,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/preview_wrapper.dart';
 import 'package:liquid_flutter/src/touchable/vague_color.dart';
+import 'package:liquid_log/liquid_log.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -301,7 +302,7 @@ class _LdButtonState extends State<_LdButtonWidget> {
   ///
   /// The generated public wrapper does not forward its key to the private
   /// stateful widget, so the key is read from the ancestor widget.
-  Key? get _loggingKey => context.findAncestorWidgetOfExactType<LdButton>()?.key;
+  Key? get _loggingKey => LdLog.ancestorWidgetKey<LdButton>(context);
 
   /// The button reads its size from an enclosing [LdInputGroup] when present so
   /// every member of the group renders uniformly.
@@ -392,7 +393,20 @@ class _LdButtonState extends State<_LdButtonWidget> {
     }
     try {
       await widget.onPressed();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      if (mounted) {
+        LdLog.interaction(
+          context,
+          action: 'failed',
+          componentType: 'button',
+          eventKey: widget.eventKey,
+          widgetKey: _loggingKey,
+          logEvents: widget.logEvents,
+          level: LiquidLogLevel.error,
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
       if (widget.autoLoading && mounted) {
         setState(() {
           _loading = false;

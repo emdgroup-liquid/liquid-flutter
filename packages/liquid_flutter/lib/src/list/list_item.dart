@@ -270,7 +270,7 @@ class _LdListItemWidgetState extends State<LdListItemWidget> with AutomaticKeepA
   /// widget, so fall back to the enclosing item's key. Private keys are
   /// ignored by [LdLog.resolveIdentity]; this never becomes a tree path.
   Key? get _identityKey {
-    return widget.key ?? context.findAncestorWidgetOfExactType<LdListItem>()?.key;
+    return widget.key ?? LdLog.ancestorWidgetKey<LdListItem>(context);
   }
 
   /// Emits the semantic activation event for this item.
