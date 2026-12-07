@@ -272,6 +272,40 @@ void main() {
     expect(actionEvents, hasLength(1));
     expect(actionEvents.single.componentId, 'appbar');
   });
+
+  testWidgets('the overflow menu never double-logs an app bar action', (tester) async {
+    final emitter = RecordingEmitter();
+    var presses = 0;
+
+    await tester.pumpWidget(
+      _app(
+        emitter: emitter,
+        actions: [
+          LdAppBarAction(
+            eventKey: 'settings',
+            overflowMode: LdAppBarActionOverflowMode.always,
+            onPressed: () => presses++,
+            child: const Text('Settings'),
+          ),
+        ],
+      ).withIdentityScope('appbar'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(LucideIcons.ellipsisVertical));
+    await tester.pumpAndSettle();
+    // Opening the menu activates the internal overflow button, which shares the
+    // enclosing identity scope. Only the action press below is under test.
+    emitter.events.clear();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+
+    expect(presses, 1);
+    expect(emitter.events, hasLength(1));
+    expect(emitter.events.single.componentType, 'appBarAction');
+    expect(emitter.events.single.componentId, 'settings');
+  });
 }
 
 extension on Widget {

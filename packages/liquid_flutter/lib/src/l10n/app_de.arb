@@ -307,5 +307,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "logConsoleTitle": "Log-Konsole",
+  "logConsoleEmptyTitle": "Noch keine Log-Einträge",
+  "logConsoleEmptyBody": "Interaktionen und Diagnosen erscheinen hier, sobald sie passieren.",
+  "logConsoleFilteredEmptyTitle": "Keine Einträge entsprechen dem aktuellen Filter",
+  "logConsoleFilteredEmptyBody": "Der aktive Filter blendet alle erfassten Einträge aus.",
+  "logConsoleClear": "Leeren",
+  "logConsoleClearConfirmTitle": "Alle Log-Einträge löschen?",
+  "logConsoleClearConfirmBody": "Dadurch werden alle erfassten Einträge aus dem Speicher entfernt. Das kann nicht rückgängig gemacht werden.",
+  "logConsoleLevelTrace": "Trace",
+  "logConsoleLevelDebug": "Debug",
+  "logConsoleLevelInfo": "Info",
+  "logConsoleLevelWarning": "Warnung",
+  "logConsoleLevelError": "Fehler",
+  "logConsoleLevelFatal": "Fatal"
 }

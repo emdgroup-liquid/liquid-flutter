@@ -54,6 +54,12 @@ class LdTabNavigation extends StatefulWidget {
 
   final String? debugName;
 
+  /// Whether selecting a tab emits a semantic `selected` navigation event.
+  ///
+  /// When `null`, the value of the nearest `LdLogConfig.logEvents` applies.
+  /// Pass `false` to opt this navigation surface out of logging.
+  final bool? logEvents;
+
   const LdTabNavigation({
     super.key,
     this.activeRoute,
@@ -74,6 +80,7 @@ class LdTabNavigation extends StatefulWidget {
     this.pageController,
     this.trailing,
     this.leading,
+    this.logEvents,
   }) : assert(
           activeRoute != null || pageController != null,
           'LdTabNavigation: either activeRoute or pageController must be provided.',
@@ -308,7 +315,17 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
   }
 
   void _selectTab(int index) {
-    widget.onTabPressed(widget.tabs[index].route);
+    final tab = widget.tabs[index];
+    final eventKey = tab.eventKey;
+    LdLog.interaction(
+      context,
+      action: 'selected',
+      componentType: 'tab',
+      eventKey: eventKey == null || eventKey.isEmpty ? tab.route : eventKey,
+      value: tab.route,
+      logEvents: widget.logEvents,
+    );
+    widget.onTabPressed(tab.route);
     _animateToPage(index);
     _updateIndicatorPosition();
   }

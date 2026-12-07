@@ -25,6 +25,9 @@ class LdListItemConfig {
     this.width,
     this.isOdd,
     this.selectionControl,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
   final bool? active;
@@ -73,6 +76,12 @@ class LdListItemConfig {
 
   final LdSelectionControl? selectionControl;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
+  final bool? captureValue;
+
   LdListItemConfig copyWith({
     bool? active,
     BorderRadius? borderRadius,
@@ -97,6 +106,9 @@ class LdListItemConfig {
     double? width,
     bool? isOdd,
     LdSelectionControl? selectionControl,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
   }) {
     return LdListItemConfig(
       active: active ?? this.active,
@@ -124,6 +136,9 @@ class LdListItemConfig {
       width: width ?? this.width,
       isOdd: isOdd ?? this.isOdd,
       selectionControl: selectionControl ?? this.selectionControl,
+      eventKey: eventKey ?? this.eventKey,
+      logEvents: logEvents ?? this.logEvents,
+      captureValue: captureValue ?? this.captureValue,
     );
   }
 
@@ -155,6 +170,9 @@ class LdListItemConfig {
       width: other.width ?? this.width,
       isOdd: other.isOdd ?? this.isOdd,
       selectionControl: other.selectionControl ?? this.selectionControl,
+      eventKey: other.eventKey ?? this.eventKey,
+      logEvents: other.logEvents ?? this.logEvents,
+      captureValue: other.captureValue ?? this.captureValue,
     );
   }
 }
@@ -213,7 +231,10 @@ class LdListItemConfigProvider extends StatelessWidget {
             width: config.width ?? parentConfig.width,
             isOdd: config.isOdd ?? parentConfig.isOdd,
             selectionControl:
-                config.selectionControl ?? parentConfig.selectionControl)
+                config.selectionControl ?? parentConfig.selectionControl,
+            eventKey: config.eventKey ?? parentConfig.eventKey,
+            logEvents: config.logEvents ?? parentConfig.logEvents,
+            captureValue: config.captureValue ?? parentConfig.captureValue)
         : config;
     return Provider<LdListItemConfig>.value(
       value: mergedConfig,
@@ -247,6 +268,9 @@ class LdListItem extends StatelessWidget {
     this.width,
     this.isOdd,
     this.selectionControl,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
     super.key,
   });
 
@@ -278,6 +302,9 @@ class LdListItem extends StatelessWidget {
       width: config.width,
       isOdd: config.isOdd,
       selectionControl: config.selectionControl,
+      eventKey: config.eventKey,
+      logEvents: config.logEvents,
+      captureValue: config.captureValue,
       key: key,
     );
   }
@@ -305,6 +332,9 @@ class LdListItem extends StatelessWidget {
     double? width,
     bool? isOdd,
     LdSelectionControl? selectionControl,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return LdListItem(
@@ -331,6 +361,9 @@ class LdListItem extends StatelessWidget {
       width: width,
       isOdd: isOdd,
       selectionControl: selectionControl,
+      eventKey: eventKey,
+      logEvents: logEvents,
+      captureValue: captureValue,
       key: key,
     );
   }
@@ -381,6 +414,12 @@ class LdListItem extends StatelessWidget {
 
   final bool? tradeTrailingForDragHandle;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
+  final bool? captureValue;
+
   @override
   Widget build(BuildContext context) {
     final config = Provider.of<LdListItemConfig?>(context, listen: true);
@@ -414,6 +453,9 @@ class LdListItem extends StatelessWidget {
       selectionControl: selectionControl ??
           config?.selectionControl ??
           LdSelectionControl.none,
+      eventKey: eventKey ?? config?.eventKey,
+      logEvents: logEvents ?? config?.logEvents,
+      captureValue: captureValue ?? config?.captureValue,
     );
   }
 }
