@@ -436,6 +436,7 @@ Widget wrapMonkeyActionBuild<T extends Identifiable<IdType>, IdType>({
   LdMonkeyEffectiveLayoutMode layoutMode = LdMonkeyEffectiveLayoutMode.master,
   LdMonkeySelection<T, IdType>? selection,
   List<LdMonkeyAction<T, IdType>> actions = const [],
+  bool includeLocation = true,
 }) {
   selection ??= LdMonkeySelection<T, IdType>(
     selection: shellState.currentSelection,
@@ -450,8 +451,12 @@ Widget wrapMonkeyActionBuild<T extends Identifiable<IdType>, IdType>({
         value: shellState.controllerDelegate,
         child: Provider<LdMonkeySelection<T, IdType>>.value(
           value: selection,
-          child: Provider<LdMonkeyActionLocation>.value(
-            value: location,
+          child: LdWrapConditional(
+            condition: includeLocation,
+            builder: (context, child) => Provider<LdMonkeyActionLocation>.value(
+              value: location,
+              child: child,
+            ),
             child: Provider<LdMonkeyEffectiveLayoutMode>.value(
               value: layoutMode,
               child: Provider<LdMonkeyActions<T, IdType>>.value(

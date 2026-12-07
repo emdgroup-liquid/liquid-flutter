@@ -80,10 +80,15 @@ LdMonkeyAction<T, IdType> deleteAction<T extends Identifiable<IdType>, IdType>({
         ctx.updateShowSelectionControls(false);
       },
       childBuilder: (context) {
+        final location = context.read<LdMonkeyActionLocation?>();
+        final selection = context.watch<LdMonkeySelection<T, IdType>>();
+        final targets = switch (location) {
+          null => selection.viewing.isNotEmpty ? selection.viewing : selection.selection,
+          LdMonkeyActionLocation.detailAppBar || LdMonkeyActionLocation.detailSecondary => selection.viewing,
+          _ => selection.selection,
+        };
         return Text(
-          LiquidLocalizations.of(context).deleteNItems(
-            LdMonkeySelection.adaptive<T, IdType>(context, listen: true).length,
-          ),
+          LiquidLocalizations.of(context).deleteNItems(targets.length),
         );
       },
       color: (context) => LdTheme.of(context).error,

@@ -44,6 +44,7 @@ Widget _harness({
   LdMonkeySelection<TestItem, int>? selection,
   List<LdMonkeyActionLocation>? locations,
   Widget? child,
+  bool includeLocation = true,
 }) {
   return LdThemeProvider(
     child: MaterialApp(
@@ -57,6 +58,7 @@ Widget _harness({
             location: LdMonkeyActionLocation.masterAppBar,
             selection: selection,
             actions: actions,
+            includeLocation: includeLocation,
             child: LdCommandScopeHost(
               controller: controller,
               child: LdMonkeyActionPaletteScope<TestItem, int>(
@@ -103,6 +105,54 @@ void main() {
         ),
       ),
     );
+  });
+
+  testWidgets('delete label uses palette selection without a location provider', (tester) async {
+    final controller = LdCommandPaletteController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _harness(
+        controller: controller,
+        actions: [deleteAction<TestItem, int>()],
+        repository: createTestListController(),
+        shellState: TestSortAndFilterState<TestItem, int>(),
+        selection: LdMonkeySelection<TestItem, int>(
+          selection: {1, 2},
+          viewing: {3},
+          showSelectionControls: false,
+        ),
+        includeLocation: false,
+      ),
+    );
+    await pumpPastSubmitMountDelay(tester);
+
+    final command = _items(controller).whereType<LdSubmitCommand<dynamic>>().single;
+    expect(command.titleText, 'Delete 1 item');
+  });
+
+  testWidgets('delete label falls back to selection without a location provider', (tester) async {
+    final controller = LdCommandPaletteController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _harness(
+        controller: controller,
+        actions: [deleteAction<TestItem, int>()],
+        repository: createTestListController(),
+        shellState: TestSortAndFilterState<TestItem, int>(),
+        selection: LdMonkeySelection<TestItem, int>(
+          selection: {1, 2},
+          viewing: {},
+          showSelectionControls: false,
+        ),
+        includeLocation: false,
+      ),
+    );
+    await pumpPastSubmitMountDelay(tester);
+
+    final command = _items(controller).whereType<LdSubmitCommand<dynamic>>().single;
+    expect(command.titleText, 'Delete 2 items');
   });
 
   testWidgets('visible palette actions appear and invisible ones are omitted', (tester) async {
