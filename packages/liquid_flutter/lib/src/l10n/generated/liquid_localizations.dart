@@ -965,6 +965,90 @@ abstract class LiquidLocalizations {
   /// In en, this message translates to:
   /// **'{count,plural, =1{second}other{seconds}}'**
   String durationUnitSeconds(int count);
+
+  /// No description provided for @logConsoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log console'**
+  String get logConsoleTitle;
+
+  /// No description provided for @logConsoleEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No log entries yet'**
+  String get logConsoleEmptyTitle;
+
+  /// No description provided for @logConsoleEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactions and diagnostics appear here as they happen.'**
+  String get logConsoleEmptyBody;
+
+  /// No description provided for @logConsoleFilteredEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries match the current filter'**
+  String get logConsoleFilteredEmptyTitle;
+
+  /// No description provided for @logConsoleFilteredEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The active filter hides all captured entries.'**
+  String get logConsoleFilteredEmptyBody;
+
+  /// No description provided for @logConsoleClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get logConsoleClear;
+
+  /// No description provided for @logConsoleClearConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all log entries?'**
+  String get logConsoleClearConfirmTitle;
+
+  /// No description provided for @logConsoleClearConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every captured entry from memory and cannot be undone.'**
+  String get logConsoleClearConfirmBody;
+
+  /// No description provided for @logConsoleLevelTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace'**
+  String get logConsoleLevelTrace;
+
+  /// No description provided for @logConsoleLevelDebug.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug'**
+  String get logConsoleLevelDebug;
+
+  /// No description provided for @logConsoleLevelInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get logConsoleLevelInfo;
+
+  /// No description provided for @logConsoleLevelWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get logConsoleLevelWarning;
+
+  /// No description provided for @logConsoleLevelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get logConsoleLevelError;
+
+  /// No description provided for @logConsoleLevelFatal.
+  ///
+  /// In en, this message translates to:
+  /// **'Fatal'**
+  String get logConsoleLevelFatal;
 }
 
 class _LiquidLocalizationsDelegate extends LocalizationsDelegate<LiquidLocalizations> {
