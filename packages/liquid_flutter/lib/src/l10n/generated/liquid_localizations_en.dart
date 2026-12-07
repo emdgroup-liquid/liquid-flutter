@@ -633,4 +633,46 @@ class LiquidLocalizationsEn extends LiquidLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get logConsoleTitle => 'Log console';
+
+  @override
+  String get logConsoleEmptyTitle => 'No log entries yet';
+
+  @override
+  String get logConsoleEmptyBody => 'Interactions and diagnostics appear here as they happen.';
+
+  @override
+  String get logConsoleFilteredEmptyTitle => 'No entries match the current filter';
+
+  @override
+  String get logConsoleFilteredEmptyBody => 'The active filter hides all captured entries.';
+
+  @override
+  String get logConsoleClear => 'Clear';
+
+  @override
+  String get logConsoleClearConfirmTitle => 'Clear all log entries?';
+
+  @override
+  String get logConsoleClearConfirmBody => 'This removes every captured entry from memory and cannot be undone.';
+
+  @override
+  String get logConsoleLevelTrace => 'Trace';
+
+  @override
+  String get logConsoleLevelDebug => 'Debug';
+
+  @override
+  String get logConsoleLevelInfo => 'Info';
+
+  @override
+  String get logConsoleLevelWarning => 'Warning';
+
+  @override
+  String get logConsoleLevelError => 'Error';
+
+  @override
+  String get logConsoleLevelFatal => 'Fatal';
 }
