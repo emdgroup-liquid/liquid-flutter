@@ -13,6 +13,23 @@ class LdToggle extends StatefulWidget {
   final bool disabled;
   final Function(bool)? onChanged;
   final LdColor? color;
+
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Toggles without identity are not logged.
+  final String? eventKey;
+
+  /// Whether this toggle emits interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the new value is captured.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting.
+  final bool? captureValue;
+
   const LdToggle(
       {this.label,
       required this.checked,
@@ -20,6 +37,9 @@ class LdToggle extends StatefulWidget {
       this.onChanged,
       this.color,
       this.disabled = false,
+      this.eventKey,
+      this.logEvents,
+      this.captureValue,
       super.key});
 
   @override
@@ -36,8 +56,21 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
 
   void _onTap() {
     if (widget.onChanged != null) {
+      final next = !widget.checked;
+      if (!widget.disabled) {
+        LdLog.interaction(
+          context,
+          action: 'changed',
+          componentType: 'toggle',
+          eventKey: widget.eventKey,
+          widgetKey: widget.key,
+          value: next.toString(),
+          logEvents: widget.logEvents,
+          captureValue: widget.captureValue,
+        );
+      }
       LdHaptics.vibrate(HapticsType.selection);
-      widget.onChanged!(!widget.checked);
+      widget.onChanged!(next);
     }
   }
 
