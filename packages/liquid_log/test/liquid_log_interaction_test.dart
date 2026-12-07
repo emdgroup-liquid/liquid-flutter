@@ -37,7 +37,11 @@ void main() {
     });
 
     test('omits the value segment when there is no value', () {
-      final interaction = LiquidLogInteraction(action: 'pressed', componentType: 'button', componentId: 'save');
+      final interaction = LiquidLogInteraction(
+        action: 'pressed',
+        componentType: 'button',
+        componentId: 'save',
+      );
 
       expect(interaction.resolvedMessage, 'Button "save" pressed');
     });
@@ -86,13 +90,20 @@ void main() {
       };
 
       for (final entry in expected.entries) {
-        final interaction = LiquidLogInteraction(action: 'pressed', componentType: entry.key, componentId: 'id');
+        final interaction = LiquidLogInteraction(
+          action: 'pressed',
+          componentType: entry.key,
+          componentId: 'id',
+        );
         expect(interaction.resolvedMessage, '${entry.value} "id" pressed');
       }
     });
 
     test('falls back to Component when the type is null', () {
-      final interaction = LiquidLogInteraction(action: 'pressed', componentId: 'id');
+      final interaction = LiquidLogInteraction(
+        action: 'pressed',
+        componentId: 'id',
+      );
 
       expect(interaction.resolvedMessage, 'Component "id" pressed');
     });
@@ -100,7 +111,10 @@ void main() {
 
   group('LiquidLogInteraction defaults', () {
     test('uses info and the interaction category', () {
-      final interaction = LiquidLogInteraction(action: 'pressed', componentId: 'id');
+      final interaction = LiquidLogInteraction(
+        action: 'pressed',
+        componentId: 'id',
+      );
 
       expect(interaction.level, LiquidLogLevel.info);
       expect(interaction.category, 'interaction');
@@ -110,7 +124,11 @@ void main() {
 
     test('copies attributes', () {
       final source = <String, Object?>{'a': 1};
-      final interaction = LiquidLogInteraction(action: 'pressed', componentId: 'id', attributes: source);
+      final interaction = LiquidLogInteraction(
+        action: 'pressed',
+        componentId: 'id',
+        attributes: source,
+      );
 
       source['b'] = 2;
 
@@ -168,14 +186,27 @@ void main() {
       final log = LiquidLog();
       final logger = log.logger('ui');
 
-      expect(logger.interaction(LiquidLogInteraction(action: 'pressed', componentId: null)), isNull);
-      expect(logger.interaction(LiquidLogInteraction(action: 'pressed', componentId: '')), isNull);
+      expect(
+        logger.interaction(
+          LiquidLogInteraction(action: 'pressed', componentId: null),
+        ),
+        isNull,
+      );
+      expect(
+        logger.interaction(
+          LiquidLogInteraction(action: 'pressed', componentId: ''),
+        ),
+        isNull,
+      );
       expect(log.entries, isEmpty);
     });
 
     test('applies the minimum level', () {
       final log = LiquidLog(minLevel: LiquidLogLevel.warning);
-      final interaction = LiquidLogInteraction(action: 'pressed', componentId: 'save');
+      final interaction = LiquidLogInteraction(
+        action: 'pressed',
+        componentId: 'save',
+      );
 
       expect(log.logger('ui').interaction(interaction), isNull);
       expect(log.entries, isEmpty);
