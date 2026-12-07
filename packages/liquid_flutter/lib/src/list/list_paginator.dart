@@ -61,6 +61,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
   /// True while [refreshList] is marking items [LdPaginatorItemState.pendingRefresh],
   /// fetching replacement pages in the background, and waiting to commit state.
   bool _isControlledRefresh = false;
+  bool _disposed = false;
 
   /// Cache exposed to [FetchPageParameters] during fetches.
   final LdListCache<T, IdType> listCache;
@@ -72,6 +73,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   /// Requests that mounted [LdList] widgets scroll [id] into view.
   void requestScrollToItem(IdType id) {
+    if (_disposed) return;
     pendingScrollToItemId = id;
     if (hasListeners) {
       notifyListeners();
@@ -383,9 +385,9 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
     _fetchInProgress = true;
     try {
-      while (_offsetQueue.isNotEmpty && context.mounted && !_isControlledRefresh) {
+      while (_offsetQueue.isNotEmpty && context.mounted && !_isControlledRefresh && !_disposed) {
         final changed = await _fetchItems(context: context);
-        if (changed) {
+        if (changed && !_disposed) {
           notifyListeners();
         }
       }
@@ -764,6 +766,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
     _pendingFetchReason = LdFetchReason.pagination;
     _setBusy(false);
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -1120,18 +1123,20 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
   }
 
   void _setBusy(bool isBusy) {
-    if (isBusy == _busy) return;
+    if (_disposed || isBusy == _busy) return;
     _busy = isBusy;
     notifyListeners();
   }
 
   void _setError(LdException? error) {
+    if (_disposed) return;
     _error = error;
     notifyListeners();
   }
 
   // Internal method to notify listeners that the items have been updated.
   Future<void> _updated(LdPaginatorItem<T>? item) async {
+    if (_disposed) return;
     _itemsStreamController.add(_items.values.toList());
 
     // Single item update
@@ -1148,6 +1153,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   @override
   void dispose() {
+    _disposed = true;
     _debounceTimer?.cancel();
     _itemsStreamController.close();
     _itemStreamController.close();

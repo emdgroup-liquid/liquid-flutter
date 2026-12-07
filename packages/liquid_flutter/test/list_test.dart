@@ -525,5 +525,29 @@ void main() {
       expect(paginator.getItemAt(2)?.value?.id, equals(4));
       expect(paginator.getItemAt(3)?.value?.id, equals(1));
     });
+
+    testWidgets('refresh completing after dispose does not notify', (tester) async {
+      final completer = Completer<LdListPage<_SampleItem>>();
+      final paginator = LdPaginator<_SampleItem, int>(
+        fetchListFunction: (_) => completer.future,
+      );
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (builderContext) {
+              context = builderContext;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      final refresh = paginator.refreshList(context: context);
+      paginator.dispose();
+      completer.completeError(StateError('late failure'));
+
+      await refresh;
+    });
   });
 }
