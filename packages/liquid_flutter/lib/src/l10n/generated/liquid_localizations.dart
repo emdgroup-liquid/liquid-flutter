@@ -1049,6 +1049,144 @@ abstract class LiquidLocalizations {
   /// In en, this message translates to:
   /// **'Fatal'**
   String get logConsoleLevelFatal;
+
+  /// No description provided for @logConsoleSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages, sources, routes, and components'**
+  String get logConsoleSearchHint;
+
+  /// No description provided for @logConsoleLevelFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get logConsoleLevelFilterLabel;
+
+  /// No description provided for @logConsoleAllLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'All levels'**
+  String get logConsoleAllLevels;
+
+  /// No description provided for @logConsoleSourceFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get logConsoleSourceFilterLabel;
+
+  /// No description provided for @logConsoleAllSources.
+  ///
+  /// In en, this message translates to:
+  /// **'All sources'**
+  String get logConsoleAllSources;
+
+  /// No description provided for @logConsoleRouteFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get logConsoleRouteFilterLabel;
+
+  /// No description provided for @logConsoleAllRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'All routes'**
+  String get logConsoleAllRoutes;
+
+  /// No description provided for @logConsoleComponentFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Component'**
+  String get logConsoleComponentFilterLabel;
+
+  /// No description provided for @logConsoleAllComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'All components'**
+  String get logConsoleAllComponents;
+
+  /// No description provided for @logConsoleDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entry'**
+  String get logConsoleDetailsTitle;
+
+  /// No description provided for @logConsoleDetailMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get logConsoleDetailMessage;
+
+  /// No description provided for @logConsoleDetailTimestamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Timestamp'**
+  String get logConsoleDetailTimestamp;
+
+  /// No description provided for @logConsoleDetailLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get logConsoleDetailLevel;
+
+  /// No description provided for @logConsoleDetailSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get logConsoleDetailSource;
+
+  /// No description provided for @logConsoleDetailCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get logConsoleDetailCategory;
+
+  /// No description provided for @logConsoleDetailAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get logConsoleDetailAction;
+
+  /// No description provided for @logConsoleDetailComponentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Component type'**
+  String get logConsoleDetailComponentType;
+
+  /// No description provided for @logConsoleDetailComponentId.
+  ///
+  /// In en, this message translates to:
+  /// **'Component identity'**
+  String get logConsoleDetailComponentId;
+
+  /// No description provided for @logConsoleDetailRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get logConsoleDetailRoute;
+
+  /// No description provided for @logConsoleDetailValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get logConsoleDetailValue;
+
+  /// No description provided for @logConsoleDetailAttributes.
+  ///
+  /// In en, this message translates to:
+  /// **'Attributes'**
+  String get logConsoleDetailAttributes;
+
+  /// No description provided for @logConsoleDetailError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get logConsoleDetailError;
+
+  /// No description provided for @logConsoleDetailStackTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack trace'**
+  String get logConsoleDetailStackTrace;
 }
 
 class _LiquidLocalizationsDelegate extends LocalizationsDelegate<LiquidLocalizations> {
