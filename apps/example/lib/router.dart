@@ -53,6 +53,7 @@ import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
 import 'package:liquid/demos/typography_documentation.dart';
 import 'package:liquid/home.dart';
+import 'package:liquid/log/log_demo.dart';
 import 'package:liquid/patterns/monkey.dart';
 import 'package:liquid/patterns/monkey_actions.dart';
 import 'package:liquid/patterns/monkey_pattern.dart';
@@ -61,6 +62,7 @@ import 'package:liquid/patterns/monkey_repository.dart';
 import 'package:liquid/patterns/monkey_backend.dart';
 import 'package:liquid/patterns/monkey_sorting_filtering.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_log/liquid_flutter_log.dart';
 
 import 'components/bento_gallery.dart';
 import 'experiments/metaball_experiment.dart';
@@ -87,12 +89,19 @@ final projectRouteConfig = LdMonkeyRouteConfig.identifiableInt<Project>(itemName
 final fileRouteConfig = LdMonkeyRouteConfig.identifiableString<File>(itemName: "file");
 
 class AppRouter {
-  AppRouter();
+  AppRouter({this.logController});
+
+  /// The app-root controller whose log receives route transitions.
+  ///
+  /// Router observers are constructed before the widget scope exists, so the
+  /// controller is passed in explicitly and shared with `LiquidLogScope`.
+  final LiquidLogController? logController;
 
   late final router = GoRouter(
     debugLogDiagnostics: true,
     initialLocation: "/",
     redirect: ldLocationLockRedirect,
+    observers: [if (logController != null) LiquidLogNavigatorObserver(controller: logController)],
     routes: [
       GoRoute(
         path: "/nav-test",
@@ -113,6 +122,11 @@ class AppRouter {
           GoRoute(
             path: "/chemical",
             pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const ChemicalScreen()),
+          ),
+
+          GoRoute(
+            path: "/log",
+            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LogDemo()),
           ),
 
           ...buildMonkeyRoutes<Task, int>(
