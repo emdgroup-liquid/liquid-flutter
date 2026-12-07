@@ -18,6 +18,12 @@ class LdNavigationTab {
   final String route;
   final LdNavigationTabBadge? badge;
 
+  /// An explicit logging identity for this destination.
+  ///
+  /// When omitted, [route] is used as the stable identity for interaction
+  /// events emitted by [LdTabNavigation] and [LdNavigationRail].
+  final String? eventKey;
+
   final bool Function(BuildContext context)? isActive;
 
   const LdNavigationTab({
@@ -26,6 +32,7 @@ class LdNavigationTab {
     required this.route,
     this.isActive,
     this.badge,
+    this.eventKey,
   });
 
   /// Whether this destination should be highlighted for [activeRoute].

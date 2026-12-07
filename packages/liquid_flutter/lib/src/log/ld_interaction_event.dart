@@ -16,6 +16,8 @@ class LdInteractionEvent {
     this.value,
     Map<String, Object?> attributes = const {},
     this.level = LiquidLogLevel.info,
+    this.error,
+    this.stackTrace,
   }) : attributes = Map.unmodifiable(attributes);
 
   /// The action that occurred, such as `pressed`, `changed`, or `selected`.
@@ -41,4 +43,13 @@ class LdInteractionEvent {
 
   /// The severity used when the event becomes a log entry.
   final LiquidLogLevel level;
+
+  /// The failure that produced this event, if any.
+  ///
+  /// Retained for in-process use only; consumers should not serialize the
+  /// object itself. Interaction events without a failure leave this `null`.
+  final Object? error;
+
+  /// The stack trace belonging to [error], when the source provides one.
+  final StackTrace? stackTrace;
 }
