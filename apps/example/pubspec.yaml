@@ -17,7 +17,6 @@ dependencies:
     path: ../../packages/liquid_flutter
   liquid_flutter_emd_theme:
     path: ../../packages/liquid_flutter_emd_theme
-  flutter_markdown: ^0.7.7
   flutter_animate: ^4.1.1
   flutter_highlight: ^0.7.0
   flutter_portal: ^1.1.3
