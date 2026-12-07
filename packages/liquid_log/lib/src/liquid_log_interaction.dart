@@ -82,6 +82,10 @@ const Map<String, String> _humanizedComponentTypes = {
   'monkey': 'Master-detail',
   'submit': 'Submit',
   'input': 'Input',
+  'checkbox': 'Checkbox',
+  'radio': 'Radio',
+  'switch': 'Switch',
+  'toggle': 'Toggle',
 };
 
 String _humanizedComponentType(String? componentType) {
