@@ -185,6 +185,25 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   /// Actions shown in the picker's app bar.
   final List<LdMonkeyAction<T, IdType>> actions;
 
+  /// An explicit Component Identity for interaction events.
+  ///
+  /// Falls back to a public `ValueKey<String>`, then the nearest
+  /// [LdEventIdentityScope]. Item ids are never used as the identity. Without a
+  /// stable identity no event is emitted.
+  final String? eventKey;
+
+  /// Whether committed selection changes emit interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the selected ids are captured in interaction events.
+  ///
+  /// The value is the selected ids joined with `,`. `null` inherits the global
+  /// `LdLogConfig.captureValues` setting. When capture is disabled the event
+  /// carries no value.
+  final bool? captureValue;
+
   const LdChoose({
     this.repository,
     this.items,
@@ -209,6 +228,9 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
     this.filterChipConfigs,
     this.searchText,
     this.actions = const [],
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
     super.key,
   })  : assert(items != null || repository != null, 'Either items or repository must be provided'),
         assert(items == null || repository == null, 'Cannot provide both items and repository');
@@ -233,6 +255,9 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
     LdSize size = LdSize.m,
     int? truncateDisplay,
     LdSearchTextExtractor<T>? searchText,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return LdChoose<T, IdType>(
@@ -252,6 +277,9 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
       truncateDisplay: truncateDisplay,
       triggerBuilder: triggerBuilder,
       searchText: searchText,
+      eventKey: eventKey,
+      logEvents: logEvents,
+      captureValue: captureValue,
       key: key,
     );
   }
@@ -283,6 +311,9 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
     int? truncateDisplay,
     LdChooseTriggerBuilder<LdSelectItem<T>, T>? triggerBuilder,
     LdSearchTextExtractor<LdSelectItem<T>>? searchText,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return fromList<LdSelectItem<T>, T>(
@@ -309,6 +340,9 @@ class LdChoose<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
       truncateDisplay: truncateDisplay,
       triggerBuilder: triggerBuilder,
       searchText: searchText ?? _selectItemSearchText(items),
+      eventKey: eventKey,
+      logEvents: logEvents,
+      captureValue: captureValue,
       key: key,
     );
   }
@@ -444,6 +478,27 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
     );
   }
 
+  /// Emits the semantic selection change and forwards it to [LdChoose.onChanged].
+  ///
+  /// Identity comes from the [LdChoose] widget itself, never from selected item
+  /// ids, and the value is the selected ids joined with `,`. The raw ids are
+  /// only converted to their string form; no generic payload is retained.
+  void _commitSelection(Set<IdType> selection) {
+    if (!widget.disabled) {
+      LdLog.interaction(
+        context,
+        action: 'changed',
+        componentType: 'choose',
+        eventKey: widget.eventKey,
+        widgetKey: widget.key,
+        value: selection.map((id) => id.toString()).join(','),
+        logEvents: widget.logEvents,
+        captureValue: widget.captureValue,
+      );
+    }
+    widget.onChanged(selection);
+  }
+
   Future<void> _onTap(BuildContext context) async {
     final initialSelection = widget.value ?? <IdType>{};
     await ldChoosePrefetchPickerData<T, IdType>(
@@ -483,7 +538,7 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
           ));
 
     if (result != null) {
-      widget.onChanged(result);
+      _commitSelection(result);
     }
     setState(() {});
   }
@@ -522,7 +577,7 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
           ? null
           : (id) {
               final next = widget.value!.where((v) => v != id).toSet();
-              widget.onChanged(next);
+              _commitSelection(next);
             },
     );
 
