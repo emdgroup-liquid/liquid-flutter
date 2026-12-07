@@ -27,7 +27,7 @@ class _TaskPaletteHostState extends State<TaskPaletteHost> {
 
   @override
   Widget build(BuildContext context) {
-    return Provider<LdCommandPaletteController>.value(
+    return ListenableProvider<LdCommandPaletteController>.value(
       value: _controller,
       child: LdCommandScopeHost(
         controller: _controller,
