@@ -5,6 +5,7 @@ class LdSubmitState<T> {
     required LdSubmitStateType type,
     LdException? error,
     T? result,
+    this.cancelled = false,
   })  : _type = type,
         _error = error,
         _result = result;
@@ -23,11 +24,18 @@ class LdSubmitState<T> {
   /// [LdSubmitStateType.success].
   T? get result => _result;
 
+  /// Whether this idle state is the result of cancelling an in-flight action
+  /// rather than completing it or resetting the controller.
+  ///
+  /// Always `false` for states that are not [LdSubmitStateType.idle].
+  final bool cancelled;
+
   @override
   String toString() {
     return "LdSubmitState( \n"
         "type: $_type, \n"
         "error: $_error, \n"
+        "cancelled: $cancelled, \n"
         "result: $_result)";
   }
 
@@ -35,11 +43,13 @@ class LdSubmitState<T> {
     LdSubmitStateType? type,
     LdException? error,
     T? result,
+    bool? cancelled,
   }) {
     return LdSubmitState<T>(
       type: type ?? _type,
       error: error ?? _error,
       result: result ?? _result,
+      cancelled: cancelled ?? this.cancelled,
     );
   }
 }

@@ -133,6 +133,35 @@ void main() {
     expect(entry.message, 'Select "sort" changed "ascending"');
   });
 
+  testWidgets('LiquidLogController.recordInteraction forwards failure context',
+      (tester) async {
+    final controller = LiquidLogController();
+    addTearDown(controller.dispose);
+
+    final error = StateError('boom');
+    final stackTrace = StackTrace.current;
+
+    controller.recordInteraction(
+      LdInteractionEvent(
+        action: 'failed',
+        componentType: 'submit',
+        componentId: 'save',
+        level: LiquidLogLevel.error,
+        error: error,
+        stackTrace: stackTrace,
+      ),
+    );
+
+    final entry = controller.entries.single;
+    expect(entry.level, LiquidLogLevel.error);
+    expect(entry.action, 'failed');
+    expect(entry.componentType, 'submit');
+    expect(entry.componentId, 'save');
+    expect(entry.message, 'Submit "save" failed');
+    expect(entry.error, same(error));
+    expect(entry.stackTrace, same(stackTrace));
+  });
+
   testWidgets('custom widgets can record interactions through the scope',
       (tester) async {
     final controller = LiquidLogController();
