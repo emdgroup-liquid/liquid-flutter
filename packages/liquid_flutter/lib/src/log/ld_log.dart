@@ -83,7 +83,9 @@ abstract final class LdLog {
   /// installed. It also returns without emitting when logging is disabled or
   /// when the event has no stable identity. Configuration and redaction are
   /// resolved before the event is constructed. [route] defaults to the
-  /// enclosing modal route name. [error] and [stackTrace] carry failure context
+  /// enclosing modal route name. [category] defaults to `interaction`; use
+  /// `navigation` for semantic navigation events such as modal or master-detail
+  /// transitions. [error] and [stackTrace] carry failure context
   /// for events that represent an outcome, such as a failed submit action.
   static void interaction(
     BuildContext context, {
@@ -98,6 +100,7 @@ abstract final class LdLog {
     bool sensitive = false,
     LiquidLogLevel? level,
     String? route,
+    String? category,
     Object? error,
     StackTrace? stackTrace,
   }) {
@@ -126,6 +129,7 @@ abstract final class LdLog {
         action: action,
         componentType: componentType,
         componentId: identity,
+        category: category ?? 'interaction',
         route: route ?? ModalRoute.of(context)?.settings.name,
         value: resolveValue(
           context,
