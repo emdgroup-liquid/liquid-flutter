@@ -221,10 +221,17 @@ class LiquidLogger {
 
   /// Records [interaction] with a generated stable English message.
   ///
+  /// [error] and [stackTrace] attach failure context to outcome interactions
+  /// such as a failed submit action.
+  ///
   /// Returns `null` when the interaction has no [LiquidLogInteraction.componentId]
   /// (empty identities count as absent), when its level is below the log's
   /// minimum level, or when the log is closed.
-  LiquidLogEntry? interaction(LiquidLogInteraction interaction) {
+  LiquidLogEntry? interaction(
+    LiquidLogInteraction interaction, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
     final componentId = interaction.componentId;
     if (componentId == null || componentId.isEmpty) {
       return null;
@@ -248,6 +255,8 @@ class LiquidLogger {
         route: effective.route,
         value: effective.value,
         attributes: effective.attributes,
+        error: error,
+        stackTrace: stackTrace,
       ),
     );
   }

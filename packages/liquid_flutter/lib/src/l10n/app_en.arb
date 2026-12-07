@@ -348,5 +348,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "logConsoleTitle": "Log console",
+  "logConsoleEmptyTitle": "No log entries yet",
+  "logConsoleEmptyBody": "Interactions and diagnostics appear here as they happen.",
+  "logConsoleFilteredEmptyTitle": "No entries match the current filter",
+  "logConsoleFilteredEmptyBody": "The active filter hides all captured entries.",
+  "logConsoleClear": "Clear",
+  "logConsoleClearConfirmTitle": "Clear all log entries?",
+  "logConsoleClearConfirmBody": "This removes every captured entry from memory and cannot be undone.",
+  "logConsoleLevelTrace": "Trace",
+  "logConsoleLevelDebug": "Debug",
+  "logConsoleLevelInfo": "Info",
+  "logConsoleLevelWarning": "Warning",
+  "logConsoleLevelError": "Error",
+  "logConsoleLevelFatal": "Fatal"
 }

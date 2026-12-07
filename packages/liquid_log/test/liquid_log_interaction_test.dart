@@ -14,6 +14,28 @@ void main() {
       expect(interaction.resolvedMessage, 'Select "sort" changed "ascending"');
     });
 
+    test('humanizes choose changes', () {
+      final interaction = LiquidLogInteraction(
+        action: 'changed',
+        componentType: 'choose',
+        componentId: 'pies',
+        value: 'a,b',
+      );
+
+      expect(interaction.resolvedMessage, 'Choose "pies" changed "a,b"');
+    });
+
+    test('humanizes toggle changes', () {
+      final interaction = LiquidLogInteraction(
+        action: 'changed',
+        componentType: 'checkbox',
+        componentId: 'terms',
+        value: 'true',
+      );
+
+      expect(interaction.resolvedMessage, 'Checkbox "terms" changed "true"');
+    });
+
     test('omits the value segment when there is no value', () {
       final interaction = LiquidLogInteraction(
         action: 'pressed',
@@ -50,6 +72,7 @@ void main() {
       const expected = <String, String>{
         'button': 'Button',
         'select': 'Select',
+        'choose': 'Choose',
         'appBarAction': 'App bar action',
         'navigationRail': 'Navigation rail',
         'listItem': 'List item',
@@ -59,6 +82,10 @@ void main() {
         'monkey': 'Master-detail',
         'submit': 'Submit',
         'input': 'Input',
+        'checkbox': 'Checkbox',
+        'radio': 'Radio',
+        'switch': 'Switch',
+        'toggle': 'Toggle',
         'unknownThing': 'Component',
       };
 

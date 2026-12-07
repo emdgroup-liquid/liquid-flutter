@@ -72,6 +72,7 @@ class LiquidLogInteraction {
 const Map<String, String> _humanizedComponentTypes = {
   'button': 'Button',
   'select': 'Select',
+  'choose': 'Choose',
   'appBarAction': 'App bar action',
   'navigationRail': 'Navigation rail',
   'listItem': 'List item',
@@ -81,6 +82,10 @@ const Map<String, String> _humanizedComponentTypes = {
   'monkey': 'Master-detail',
   'submit': 'Submit',
   'input': 'Input',
+  'checkbox': 'Checkbox',
+  'radio': 'Radio',
+  'switch': 'Switch',
+  'toggle': 'Toggle',
 };
 
 String _humanizedComponentType(String? componentType) {
