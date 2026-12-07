@@ -744,4 +744,28 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
 
   @override
   String get logConsoleDetailStackTrace => 'Stacktrace';
+
+  @override
+  String get logConsoleExport => 'Exportieren';
+
+  @override
+  String get logConsoleExportTitle => 'Log-Einträge exportieren';
+
+  @override
+  String get logConsoleExportWarning => 'Log-Einträge können vertrauliche Informationen enthalten. Prüfe den Export, bevor du ihn teilst.';
+
+  @override
+  String get logConsoleExportScope => 'Nur Einträge, die den aktuellen Filtern entsprechen, werden exportiert.';
+
+  @override
+  String get logConsoleExportFormatLabel => 'Format';
+
+  @override
+  String get logConsoleExportFormatJson => 'JSON';
+
+  @override
+  String get logConsoleExportFormatText => 'Klartext';
+
+  @override
+  String get logConsoleExportConfirm => 'Exportieren';
 }

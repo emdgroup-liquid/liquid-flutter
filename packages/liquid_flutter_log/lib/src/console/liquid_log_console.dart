@@ -5,6 +5,10 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_log/liquid_log.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../export/liquid_log_export.dart';
+import '../export/liquid_log_exporter_stub.dart'
+    if (dart.library.io) '../export/liquid_log_exporter_io.dart'
+    if (dart.library.js_interop) '../export/liquid_log_exporter_web.dart';
 import '../liquid_log_controller.dart';
 import '../liquid_log_scope.dart';
 
@@ -27,10 +31,15 @@ class LiquidLogConsole extends StatefulWidget {
   /// are captured and shown in every build mode. [initialLevelFilter] hides
   /// entries below the given level; the level filter in the console chrome can
   /// change or clear it at runtime.
+  ///
+  /// [exporter] delivers the entries that currently match the filters and
+  /// search, either as JSON or plain text. When `null`, a platform exporter
+  /// shares a file on native platforms and downloads one on the web.
   const LiquidLogConsole({
     super.key,
     this.controller,
     this.showStackTraces = true,
+    this.exporter,
     this.initialLevelFilter,
   });
 
@@ -40,6 +49,13 @@ class LiquidLogConsole extends StatefulWidget {
 
   /// Whether stack traces are shown in entry rows and detail views.
   final bool showStackTraces;
+
+  /// The exporter used when the user confirms an export.
+  ///
+  /// Defaults to a platform exporter that shares a file on native platforms
+  /// and downloads one on the web. Supply a different exporter to route
+  /// exports elsewhere or to fake delivery in tests.
+  final LiquidLogExporter? exporter;
 
   /// Hides entries below this level when non-null.
   final LiquidLogLevel? initialLevelFilter;
@@ -56,6 +72,8 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  late LiquidLogExporter _exporter;
+
   LiquidLogLevel? _levelFilter;
   String? _sourceFilter;
   String? _routeFilter;
@@ -64,6 +82,7 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
   @override
   void initState() {
     super.initState();
+    _exporter = widget.exporter ?? createLiquidLogExporter();
     _levelFilter = widget.initialLevelFilter;
     _searchController.addListener(_onSearchChanged);
   }
@@ -79,6 +98,9 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialLevelFilter != widget.initialLevelFilter) {
       _levelFilter = widget.initialLevelFilter;
+    }
+    if (!identical(oldWidget.exporter, widget.exporter)) {
+      _exporter = widget.exporter ?? createLiquidLogExporter();
     }
     if (!identical(oldWidget.controller, widget.controller)) {
       _bindController(widget.controller ?? LiquidLogScope.of(context));
@@ -216,6 +238,38 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
     });
   }
 
+  Future<void> _confirmExport(List<LiquidLogEntry> entries) async {
+    final format = await LdModalRoute<LiquidLogExportFormat>(
+      context: context,
+      dialogSize: LdSize.s,
+      pageBuilder: (context) => const _LiquidLogExportDialog(),
+    ).show(context);
+    if (!mounted || format == null) {
+      return;
+    }
+
+    final request = LiquidLogExportRequest(
+      entries: List.unmodifiable(entries),
+      format: format,
+      suggestedFileName: _liquidLogExportFileName(format, DateTime.now()),
+    );
+    try {
+      await _exporter.export(request);
+    } on Object catch (error, stackTrace) {
+      if (!mounted) {
+        return;
+      }
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'liquid_flutter_log',
+          context: ErrorDescription('while exporting log entries'),
+        ),
+      );
+    }
+  }
+
   Future<void> _openDetails(LiquidLogEntry entry) async {
     await LdModalRoute<void>(
       context: context,
@@ -308,6 +362,14 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
       body: LdAppBar.top(
         title: Text(locale.logConsoleTitle),
         actions: [
+          LdAppBarAction(
+            key: const ValueKey('liquidLogConsoleExport'),
+            leading: const Icon(LucideIcons.share),
+            tooltip: locale.logConsoleExport,
+            logEvents: false,
+            onPressed: () => _confirmExport(entries),
+            child: Text(locale.logConsoleExport),
+          ),
           LdAppBarAction(
             key: const ValueKey('liquidLogConsoleClear'),
             leading: const Icon(LucideIcons.trash2),
@@ -522,10 +584,13 @@ class _LiquidLogConsoleMessage extends StatelessWidget {
 /// modal is open and can be dismissed without stopping logging.
 ///
 /// [showStackTraces] and [initialLevelFilter] behave as on [LiquidLogConsole].
+/// [exporter] overrides the platform export delivery, which is useful in
+/// tests.
 Future<void> showLiquidLogConsole(
   BuildContext context, {
   LiquidLogController? controller,
   bool showStackTraces = true,
+  LiquidLogExporter? exporter,
   LiquidLogLevel? initialLevelFilter,
 }) async {
   final resolved = controller ?? LiquidLogScope.of(context);
@@ -537,9 +602,112 @@ Future<void> showLiquidLogConsole(
       key: const ValueKey('liquidLogConsoleModal'),
       controller: resolved,
       showStackTraces: showStackTraces,
+      exporter: exporter,
       initialLevelFilter: initialLevelFilter,
     ),
   ).show(context);
+}
+
+class _LiquidLogExportDialog extends StatefulWidget {
+  const _LiquidLogExportDialog();
+
+  @override
+  State<_LiquidLogExportDialog> createState() => _LiquidLogExportDialogState();
+}
+
+class _LiquidLogExportDialogState extends State<_LiquidLogExportDialog> {
+  LiquidLogExportFormat _format = LiquidLogExportFormat.json;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final locale = LiquidLocalizations.of(context);
+
+    return LdScaffold(
+      key: const ValueKey('liquidLogConsoleExportDialog'),
+      body: LdAppBar(
+        title: Text(locale.logConsoleExportTitle),
+        backgroundMode: LdAppBarBackgroundMode.whenScrolled,
+        borderMode: LdAppBarBorderMode.whenScrolled,
+        shadowMode: LdAppBarShadowMode.whenScrolled,
+        child: LdAppBar(
+          attachedMode: LdAppBarAttachedMode.attached,
+          positionMode: LdAppBarPositionMode.bottom,
+          actions: [
+            LdFlexibleChild(
+              child: LdButton.vague(
+                size: LdSize.l,
+                width: double.infinity,
+                color: theme.error,
+                logEvents: false,
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(locale.cancel),
+              ),
+            ),
+            LdFlexibleChild(
+              child: LdButton.vague(
+                key: const ValueKey('liquidLogConsoleExportConfirm'),
+                size: LdSize.l,
+                width: double.infinity,
+                autoFocus: true,
+                color: theme.primary,
+                logEvents: false,
+                onPressed: () => Navigator.of(context).pop(_format),
+                child: Text(locale.logConsoleExportConfirm),
+              ),
+            ),
+          ],
+          child: LdScaffoldBody(
+            minimumPadding: theme.pad(size: LdSize.l),
+            shrinkWrap: true,
+            children: [
+              Center(
+                child: LdIndicator(
+                  type: LdIndicatorType.warning,
+                  customSize: 24,
+                ).padVertical(size: LdSize.l),
+              ),
+              Center(
+                child: LdText.p(
+                  locale.logConsoleExportWarning,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              SizedBox(height: theme.paddingSize(size: LdSize.l)),
+              Center(
+                child: LdMute(
+                  child: LdText.p(
+                    locale.logConsoleExportScope,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              SizedBox(height: theme.paddingSize(size: LdSize.l)),
+              LdSwitch<LiquidLogExportFormat>(
+                key: const ValueKey('liquidLogConsoleExportFormat'),
+                label: locale.logConsoleExportFormatLabel,
+                size: LdSize.s,
+                logEvents: false,
+                captureValue: false,
+                value: _format,
+                onChanged: (format) => setState(() => _format = format),
+                children: {
+                  LiquidLogExportFormat.json: Text(
+                    locale.logConsoleExportFormatJson,
+                    key: const ValueKey('liquidLogConsoleExportFormatJson'),
+                  ),
+                  LiquidLogExportFormat.text: Text(
+                    locale.logConsoleExportFormatText,
+                    key: const ValueKey('liquidLogConsoleExportFormatText'),
+                  ),
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _LiquidLogConsoleDetails extends StatelessWidget {
@@ -756,4 +924,16 @@ String _formatTimestamp(DateTime timestamp) {
   return '${pad(local.year, 4)}-${pad(local.month, 2)}-${pad(local.day, 2)} '
       '${pad(local.hour, 2)}:${pad(local.minute, 2)}:${pad(local.second, 2)}.'
       '${pad(local.millisecond, 3)}';
+}
+
+String _liquidLogExportFileName(
+  LiquidLogExportFormat format,
+  DateTime timestamp,
+) {
+  final utc = timestamp.toUtc();
+  String pad(int value) => value.toString().padLeft(2, '0');
+
+  final stamp = '${utc.year}${pad(utc.month)}${pad(utc.day)}-'
+      '${pad(utc.hour)}${pad(utc.minute)}${pad(utc.second)}';
+  return 'liquid_log_$stamp.${format.fileExtension}';
 }

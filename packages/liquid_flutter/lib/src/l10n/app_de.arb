@@ -344,5 +344,13 @@
   "logConsoleDetailValue": "Wert",
   "logConsoleDetailAttributes": "Attribute",
   "logConsoleDetailError": "Fehler",
-  "logConsoleDetailStackTrace": "Stacktrace"
+  "logConsoleDetailStackTrace": "Stacktrace",
+  "logConsoleExport": "Exportieren",
+  "logConsoleExportTitle": "Log-Einträge exportieren",
+  "logConsoleExportWarning": "Log-Einträge können vertrauliche Informationen enthalten. Prüfe den Export, bevor du ihn teilst.",
+  "logConsoleExportScope": "Nur Einträge, die den aktuellen Filtern entsprechen, werden exportiert.",
+  "logConsoleExportFormatLabel": "Format",
+  "logConsoleExportFormatJson": "JSON",
+  "logConsoleExportFormatText": "Klartext",
+  "logConsoleExportConfirm": "Exportieren"
 }

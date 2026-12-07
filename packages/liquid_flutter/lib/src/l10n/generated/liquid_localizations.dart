@@ -1187,6 +1187,54 @@ abstract class LiquidLocalizations {
   /// In en, this message translates to:
   /// **'Stack trace'**
   String get logConsoleDetailStackTrace;
+
+  /// No description provided for @logConsoleExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get logConsoleExport;
+
+  /// No description provided for @logConsoleExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export log entries'**
+  String get logConsoleExportTitle;
+
+  /// No description provided for @logConsoleExportWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entries may contain sensitive information. Review the export before sharing it.'**
+  String get logConsoleExportWarning;
+
+  /// No description provided for @logConsoleExportScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Only entries matching the current filters are exported.'**
+  String get logConsoleExportScope;
+
+  /// No description provided for @logConsoleExportFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get logConsoleExportFormatLabel;
+
+  /// No description provided for @logConsoleExportFormatJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON'**
+  String get logConsoleExportFormatJson;
+
+  /// No description provided for @logConsoleExportFormatText.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get logConsoleExportFormatText;
+
+  /// No description provided for @logConsoleExportConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get logConsoleExportConfirm;
 }
 
 class _LiquidLocalizationsDelegate extends LocalizationsDelegate<LiquidLocalizations> {

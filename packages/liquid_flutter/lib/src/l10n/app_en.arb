@@ -385,5 +385,13 @@
   "logConsoleDetailValue": "Value",
   "logConsoleDetailAttributes": "Attributes",
   "logConsoleDetailError": "Error",
-  "logConsoleDetailStackTrace": "Stack trace"
+  "logConsoleDetailStackTrace": "Stack trace",
+  "logConsoleExport": "Export",
+  "logConsoleExportTitle": "Export log entries",
+  "logConsoleExportWarning": "Log entries may contain sensitive information. Review the export before sharing it.",
+  "logConsoleExportScope": "Only entries matching the current filters are exported.",
+  "logConsoleExportFormatLabel": "Format",
+  "logConsoleExportFormatJson": "JSON",
+  "logConsoleExportFormatText": "Plain text",
+  "logConsoleExportConfirm": "Export"
 }
