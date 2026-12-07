@@ -62,7 +62,6 @@ import 'package:liquid/patterns/monkey_repository.dart';
 import 'package:liquid/patterns/monkey_backend.dart';
 import 'package:liquid/patterns/monkey_sorting_filtering.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter_log/liquid_flutter_log.dart';
 
 import 'components/bento_gallery.dart';
 import 'experiments/metaball_experiment.dart';
@@ -89,19 +88,20 @@ final projectRouteConfig = LdMonkeyRouteConfig.identifiableInt<Project>(itemName
 final fileRouteConfig = LdMonkeyRouteConfig.identifiableString<File>(itemName: "file");
 
 class AppRouter {
-  AppRouter({this.logController});
+  AppRouter({this.observers = const []});
 
-  /// The app-root controller whose log receives route transitions.
+  /// Navigator observers installed on the app router.
   ///
-  /// Router observers are constructed before the widget scope exists, so the
-  /// controller is passed in explicitly and shared with `LiquidLogScope`.
-  final LiquidLogController? logController;
+  /// Route configuration rather than a service: the app root builds the
+  /// logging controller and its `LiquidLogNavigatorObserver`, then passes the
+  /// observer list in here.
+  final List<NavigatorObserver> observers;
 
   late final router = GoRouter(
     debugLogDiagnostics: true,
     initialLocation: "/",
     redirect: ldLocationLockRedirect,
-    observers: [if (logController != null) LiquidLogNavigatorObserver(controller: logController)],
+    observers: observers,
     routes: [
       GoRoute(
         path: "/nav-test",

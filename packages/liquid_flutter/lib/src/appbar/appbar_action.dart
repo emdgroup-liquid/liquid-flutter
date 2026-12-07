@@ -160,27 +160,12 @@ class LdAppBarAction extends StatelessWidget {
 
   /// Emits the app-bar action event, then runs the action.
   ///
-  /// The overflow layout wraps this in a void callback because `LdListItem`
-  /// does not await its handler. The inner list item opts out of logging
-  /// (`logEvents: false`) so this remains the single emission point; the bar
-  /// layout does the same for its [LdButton].
-  void _handlePressed(BuildContext context, String? identity) {
-    if (disabled) {
-      return;
-    }
-    LdLog.interaction(
-      context,
-      action: 'pressed',
-      componentType: 'appBarAction',
-      eventKey: identity,
-      logEvents: logEvents,
-    );
-    onPressed();
-  }
-
-  /// Emits the app-bar action event and returns the action's result so the
-  /// inner button retains its loading and error handling.
-  FutureOr<void> _handlePressedAsync(BuildContext context, String? identity) {
+  /// The returned future is discarded by the overflow layout's void callback
+  /// but awaited by the bar layout's [LdButton], which retains its loading and
+  /// error handling. The inner list item and button opt out of logging
+  /// (`logEvents: false`) so this remains the single emission point with one
+  /// identity shared by both layouts.
+  FutureOr<void> _handlePressed(BuildContext context, String? identity) {
     if (disabled) {
       return Future<void>.value();
     }
@@ -208,7 +193,7 @@ class LdAppBarAction extends StatelessWidget {
   Widget _buildButton(BuildContext context, String? identity, {required bool compact}) {
     return LdButton(
       active: active,
-      onPressed: () => _handlePressedAsync(context, identity),
+      onPressed: () => _handlePressed(context, identity),
       mode: buttonMode,
       disabled: disabled,
       loading: loading,

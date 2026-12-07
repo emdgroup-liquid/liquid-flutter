@@ -83,7 +83,7 @@ class _LdCheckboxState extends State<_LdCheckboxWidget> {
   ///
   /// The generated public wrapper does not forward its key to the private
   /// widget, so the key is read from the ancestor widget.
-  Key? get _loggingKey => context.findAncestorWidgetOfExactType<LdCheckbox>()?.key;
+  Key? get _loggingKey => LdLog.ancestorWidgetKey<LdCheckbox>(context);
 
   @override
   Widget build(BuildContext context) {

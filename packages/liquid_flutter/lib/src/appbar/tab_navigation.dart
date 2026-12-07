@@ -316,13 +316,14 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
 
   void _selectTab(int index) {
     final tab = widget.tabs[index];
-    final eventKey = tab.eventKey;
     LdLog.interaction(
       context,
       action: 'selected',
       componentType: 'tab',
-      eventKey: eventKey == null || eventKey.isEmpty ? tab.route : eventKey,
+      eventKey: tab.resolvedEventKey,
       value: tab.route,
+      route: tab.route,
+      category: 'navigation',
       logEvents: widget.logEvents,
     );
     widget.onTabPressed(tab.route);

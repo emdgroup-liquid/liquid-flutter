@@ -140,7 +140,7 @@ void main() {
     final controller = LiquidLogController();
     addTearDown(controller.dispose);
     void previousFlutterHandler(FlutterErrorDetails _) {}
-    bool previousPlatformHandler(Object _, StackTrace __) => true;
+    bool previousPlatformHandler(Object _, StackTrace _) => true;
     FlutterError.onError = previousFlutterHandler;
     PlatformDispatcher.instance.onError = previousPlatformHandler;
 
@@ -160,7 +160,7 @@ void main() {
   test('disposal restores both previous handlers', () async {
     final controller = LiquidLogController();
     void previousFlutterHandler(FlutterErrorDetails _) {}
-    bool previousPlatformHandler(Object _, StackTrace __) => false;
+    bool previousPlatformHandler(Object _, StackTrace _) => false;
     FlutterError.onError = previousFlutterHandler;
     PlatformDispatcher.instance.onError = previousPlatformHandler;
 
@@ -178,7 +178,7 @@ void main() {
     controller.installErrorHandlers();
 
     void laterHandler(FlutterErrorDetails _) {}
-    bool laterPlatformHandler(Object _, StackTrace __) => true;
+    bool laterPlatformHandler(Object _, StackTrace _) => true;
     FlutterError.onError = laterHandler;
     PlatformDispatcher.instance.onError = laterPlatformHandler;
 

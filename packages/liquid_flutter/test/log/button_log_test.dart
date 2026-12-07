@@ -322,6 +322,47 @@ void main() {
     expect(emitter.events.single.componentId, 'event');
   });
 
+  testWidgets('a throwing action emits a failed event with failure context', (tester) async {
+    final emitter = RecordingEmitter();
+    final failure = StateError('save failed');
+
+    await tester.pumpWidget(
+      _app(
+        emitter: emitter,
+        child: LdButton(
+          onPressed: () async => throw failure,
+          eventKey: 'save',
+          child: const Text('Save'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Object? thrown;
+    await runZonedGuarded(() async {
+      await tester.tap(find.byType(LdButton));
+    }, (error, stackTrace) {
+      thrown = error;
+    });
+    await tester.pumpAndSettle();
+
+    expect(thrown, same(failure));
+    expect(emitter.events, hasLength(2));
+
+    final pressed = emitter.events[0];
+    final failed = emitter.events[1];
+    expect(pressed.action, 'pressed');
+    expect(pressed.componentType, 'button');
+    expect(pressed.componentId, 'save');
+
+    expect(failed.action, 'failed');
+    expect(failed.componentType, 'button');
+    expect(failed.componentId, 'save');
+    expect(failed.level, LiquidLogLevel.error);
+    expect(failed.error, same(failure));
+    expect(failed.stackTrace, isNotNull);
+  });
+
   testWidgets('tapping without an event scope does not throw', (tester) async {
     var presses = 0;
 

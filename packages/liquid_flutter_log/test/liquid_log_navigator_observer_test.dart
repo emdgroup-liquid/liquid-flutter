@@ -494,12 +494,15 @@ void main() {
     expect(selection.source, 'liquid');
     expect(selection.componentType, 'tab');
     expect(selection.action, 'selected');
+    expect(selection.category, 'navigation');
     expect(selection.value, '/details');
+    expect(selection.route, '/details');
 
     expect(transition.source, LiquidLogNavigatorObserver.navigationSource);
     expect(transition.componentType, 'route');
     expect(transition.action, 'pushed');
-    expect(transition.route, selection.value);
+    expect(transition.category, 'navigation');
+    expect(transition.route, selection.route);
     expect(transition.timestamp.isBefore(selection.timestamp), isFalse);
   });
 }

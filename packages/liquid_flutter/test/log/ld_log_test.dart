@@ -513,6 +513,40 @@ void main() {
       expect(event.attributes, {'token': 'my-***', 'count': 2});
     });
 
+    testWidgets('redacts non-string attributes only when the text changes', (tester) async {
+      final emitter = RecordingEmitter();
+
+      await tester.pumpWidget(
+        _app(
+          emitter: emitter,
+          config: const LdLogConfig(redactor: MarkerRedactor('>>')),
+          child: _Probe(
+            onTap: (context) => LdLog.interaction(
+              context,
+              action: 'pressed',
+              componentType: 'button',
+              eventKey: 'save',
+              attributes: {
+                'count': 2,
+                'flag': true,
+                'note': 'ok',
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('probe'));
+      await tester.pump();
+
+      final event = emitter.events.single;
+      expect(event.attributes, {
+        'count': '>>2',
+        'flag': '>>true',
+        'note': '>>ok',
+      });
+    });
+
     testWidgets('per-component captureValue false removes the value', (tester) async {
       final emitter = RecordingEmitter();
 

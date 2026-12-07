@@ -71,6 +71,31 @@ void main() {
     expect(find.text('Live entry'), findsOneWidget);
   });
 
+  testWidgets('rebinds when the enclosing scope swaps controllers', (tester) async {
+    final first = LiquidLogController();
+    addTearDown(first.dispose);
+    final second = LiquidLogController();
+    addTearDown(second.dispose);
+
+    await tester.pumpWidget(
+      _app(controller: first, child: const LiquidLogConsole()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      _app(controller: second, child: const LiquidLogConsole()),
+    );
+    await tester.pumpAndSettle();
+
+    second.logger('app').info('Second controller entry');
+    await tester.pumpAndSettle();
+    expect(find.text('Second controller entry'), findsOneWidget);
+
+    first.logger('app').info('First controller entry');
+    await tester.pumpAndSettle();
+    expect(find.text('First controller entry'), findsNothing);
+  });
+
   testWidgets('an empty console shows a localized empty state', (tester) async {
     final controller = LiquidLogController();
     addTearDown(controller.dispose);

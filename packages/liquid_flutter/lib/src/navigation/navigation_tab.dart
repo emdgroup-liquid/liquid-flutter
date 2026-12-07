@@ -35,6 +35,13 @@ class LdNavigationTab {
     this.eventKey,
   });
 
+  /// The stable identity used for interaction events emitted for this
+  /// destination: [eventKey] when it is non-empty, otherwise [route].
+  String get resolvedEventKey {
+    final key = eventKey;
+    return key == null || key.isEmpty ? route : key;
+  }
+
   /// Whether this destination should be highlighted for [activeRoute].
   ///
   /// Uses [isActive] when provided. Otherwise matches [route] exactly, or as a

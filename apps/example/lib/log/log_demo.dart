@@ -29,6 +29,7 @@ class _LogDemoState extends State<LogDemo> {
   @override
   Widget build(BuildContext context) {
     final controller = LiquidLogScope.of(context);
+    final theme = LdTheme.of(context);
 
     return LdScaffold(
       body: LdAppBar(
@@ -56,8 +57,8 @@ class _LogDemoState extends State<LogDemo> {
             ),
             LdSectionHeader('Automatic interactions'),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: theme.paddingSize(size: LdSize.s),
+              runSpacing: theme.paddingSize(size: LdSize.s),
               children: [
                 LdButton(
                   key: const ValueKey('logDemoButton'),
@@ -96,8 +97,8 @@ class _LogDemoState extends State<LogDemo> {
             if (_lastInput.isNotEmpty) LdMute(child: LdText.p('Last committed input: $_lastInput')),
             LdSectionHeader('Custom logging and errors'),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: theme.paddingSize(size: LdSize.s),
+              runSpacing: theme.paddingSize(size: LdSize.s),
               children: [
                 LdButton(
                   key: const ValueKey('logDemoCustom'),
@@ -163,6 +164,9 @@ class _LogDemoState extends State<LogDemo> {
                 child: const Text('Open the console in a modal'),
               ),
             ),
+            // Deliberate fixed height: the demo embeds a live scrolling console
+            // beside other page content, so it needs a bounded viewport instead
+            // of growing with each entry.
             SizedBox(height: 480, child: LiquidLogConsole(key: const ValueKey('logDemoEmbeddedConsole'))),
           ],
         ),

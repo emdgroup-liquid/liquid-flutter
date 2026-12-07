@@ -43,6 +43,30 @@ final _tabs = [
 ];
 
 void main() {
+  test('resolvedEventKey prefers a non-empty event key and falls back to route', () {
+    const fallback = LdNavigationTab(
+      label: 'Home',
+      icon: SizedBox.shrink(),
+      route: '/home',
+    );
+    const explicit = LdNavigationTab(
+      label: 'Home',
+      icon: SizedBox.shrink(),
+      route: '/home',
+      eventKey: 'nav.home',
+    );
+    const blank = LdNavigationTab(
+      label: 'Home',
+      icon: SizedBox.shrink(),
+      route: '/home',
+      eventKey: '',
+    );
+
+    expect(fallback.resolvedEventKey, '/home');
+    expect(explicit.resolvedEventKey, 'nav.home');
+    expect(blank.resolvedEventKey, '/home');
+  });
+
   testWidgets('tab selection emits one selected navigation event', (tester) async {
     ldDisableAnimations = true;
     final emitter = RecordingEmitter();
@@ -71,7 +95,8 @@ void main() {
     expect(event.componentType, 'tab');
     expect(event.componentId, '/search');
     expect(event.value, '/search');
-    expect(event.category, 'interaction');
+    expect(event.route, '/search');
+    expect(event.category, 'navigation');
     expect(event.level, LiquidLogLevel.info);
   });
 
@@ -113,6 +138,8 @@ void main() {
     final event = emitter.events.single;
     expect(event.componentId, 'nav.search');
     expect(event.value, '/search');
+    expect(event.route, '/search');
+    expect(event.category, 'navigation');
   });
 
   testWidgets('an empty tab event key falls back to the route', (tester) async {
@@ -243,6 +270,8 @@ void main() {
     expect(event.componentType, 'navigationRail');
     expect(event.componentId, '/search');
     expect(event.value, '/search');
+    expect(event.route, '/search');
+    expect(event.category, 'navigation');
     expect(event.level, LiquidLogLevel.info);
   });
 
@@ -285,6 +314,8 @@ void main() {
     final event = emitter.events.single;
     expect(event.componentId, 'rail.search');
     expect(event.value, '/search');
+    expect(event.route, '/search');
+    expect(event.category, 'navigation');
   });
 
   testWidgets('logEvents false opts the navigation rail out', (tester) async {

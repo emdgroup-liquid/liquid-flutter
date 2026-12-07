@@ -274,13 +274,11 @@ class LiquidLogger {
       value: value == null ? null : _log._redact(redactor, value),
       attributes: {
         for (final attribute in interaction.attributes.entries)
-          attribute.key: attribute.value is String
-              ? _log._redact(redactor, attribute.value! as String)
-              : attribute.value,
+          attribute.key: _log._redactAttributeValue(redactor, attribute.value),
       },
       level: interaction.level,
       category: interaction.category,
-      message: interaction.message,
+      message: _log._redact(redactor, interaction.resolvedMessage),
     );
   }
 }
@@ -295,8 +293,8 @@ class LiquidLog {
   ///
   /// [capacity] bounds the in-memory history; values below `1` are treated as
   /// `1`. Entries below [minLevel] are dropped. [sinks] receive every accepted
-  /// entry, and [redactor] rewrites `value` and string-valued attributes before
-  /// entries are stored or emitted.
+  /// entry, and [redactor] rewrites the message, `value`, and attribute values
+  /// before entries are stored or emitted.
   LiquidLog({
     int capacity = 1000,
     this.minLevel = LiquidLogLevel.debug,
@@ -316,7 +314,12 @@ class LiquidLog {
   /// The minimum level accepted by [record].
   LiquidLogLevel minLevel;
 
-  /// The redactor applied to `value` and string-valued attributes, if any.
+  /// The redactor applied to messages, `value`, and attributes, if any.
+  ///
+  /// String values are redacted directly. Other attribute values are stringified
+  /// and redacted; the original typed value is kept when redaction does not
+  /// change its text, otherwise the redacted string is stored. The
+  /// [LiquidLogEntry.redactedValue] sentinel is never redacted again.
   LiquidLogRedactor? redactor;
 
   bool _closed = false;
@@ -432,7 +435,7 @@ class LiquidLog {
       timestamp: entry.timestamp,
       level: entry.level,
       source: entry.source,
-      message: entry.message,
+      message: _redact(redactor, entry.message),
       category: entry.category,
       action: entry.action,
       componentType: entry.componentType,
@@ -441,13 +444,23 @@ class LiquidLog {
       value: value == null ? null : _redact(redactor, value),
       attributes: {
         for (final attribute in entry.attributes.entries)
-          attribute.key: attribute.value is String
-              ? _redact(redactor, attribute.value! as String)
-              : attribute.value,
+          attribute.key: _redactAttributeValue(redactor, attribute.value),
       },
       error: entry.error,
       stackTrace: entry.stackTrace,
     );
+  }
+
+  Object? _redactAttributeValue(LiquidLogRedactor redactor, Object? value) {
+    if (value is String) {
+      return _redact(redactor, value);
+    }
+    if (value == null) {
+      return null;
+    }
+    final text = value.toString();
+    final redacted = _redact(redactor, text);
+    return redacted == text ? value : redacted;
   }
 
   String _redact(LiquidLogRedactor redactor, String value) {

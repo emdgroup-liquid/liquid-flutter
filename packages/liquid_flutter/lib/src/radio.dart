@@ -53,7 +53,7 @@ class _LdRadioWidget extends StatelessWidget {
   });
 
   /// The public [LdRadio] key, used as a fallback Component Identity.
-  Key? _loggingKey(BuildContext context) => context.findAncestorWidgetOfExactType<LdRadio>()?.key;
+  Key? _loggingKey(BuildContext context) => LdLog.ancestorWidgetKey<LdRadio>(context);
 
   void _onTap(BuildContext context) {
     if (onChanged != null) {

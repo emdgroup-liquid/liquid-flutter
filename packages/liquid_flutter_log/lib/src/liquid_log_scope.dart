@@ -88,6 +88,27 @@ class LiquidLogScope extends StatefulWidget {
         ?.controller;
   }
 
+  /// The controller of the nearest [LiquidLogScope], registering this context
+  /// as a dependent.
+  ///
+  /// Unlike [of] and [maybeOf], this lookup rebuilds (and re-runs
+  /// `didChangeDependencies` in) the calling widget when the scope swaps its
+  /// controller. Use it for long-lived consumers such as the Log Console that
+  /// must keep following the active controller.
+  static LiquidLogController dependOn(BuildContext context) {
+    final controller = context
+        .dependOnInheritedWidgetOfExactType<_LiquidLogControllerScope>()
+        ?.controller;
+    if (controller == null) {
+      throw FlutterError(
+        'LiquidLogScope.dependOn() called with a context that does not contain '
+        'a LiquidLogScope.\n'
+        'Install a LiquidLogScope above the widgets that log.',
+      );
+    }
+    return controller;
+  }
+
   @override
   State<LiquidLogScope> createState() => _LiquidLogScopeState();
 }
@@ -110,7 +131,6 @@ class _LiquidLogScopeState extends State<LiquidLogScope> {
       sinks: widget.sinks,
       redactor: widget.redactor,
       config: widget.config,
-      captureErrors: widget.captureErrors,
     );
   }
 
