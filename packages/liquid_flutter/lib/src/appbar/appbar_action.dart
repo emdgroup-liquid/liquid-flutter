@@ -127,6 +127,9 @@ class LdAppBarAction extends StatelessWidget {
         title: child,
         onPressed: () => _handlePressed(context, identity),
         subtitle: loadingText != null && loading ? Text(loadingText!) : null,
+        // This action owns its event in both layouts; the list item must not
+        // emit a second one for the same press.
+        logEvents: false,
       );
     }
 
@@ -158,9 +161,9 @@ class LdAppBarAction extends StatelessWidget {
   /// Emits the app-bar action event, then runs the action.
   ///
   /// The overflow layout wraps this in a void callback because `LdListItem`
-  /// does not await its handler (and is not instrumented yet). When list items
-  /// become instrumented, pass `logEvents: false` to the inner list item so
-  /// this remains the single emission point.
+  /// does not await its handler. The inner list item opts out of logging
+  /// (`logEvents: false`) so this remains the single emission point; the bar
+  /// layout does the same for its [LdButton].
   void _handlePressed(BuildContext context, String? identity) {
     if (disabled) {
       return;
