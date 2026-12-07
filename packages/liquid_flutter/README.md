@@ -87,8 +87,8 @@ the contribution tree mirrors the widget tree.
 
 Scopes are composed root-to-leaf and deduplicated by command id; deeper
 commands win. Sibling scopes keep tree order. The active scopes appear as
-cards stacked above the search field. Tap the stack to fan it out; dismissing
-a card removes that scope and all deeper scopes. Backspace on an empty query
+cards stacked above the search field. Tap the stack to fan it out vertically;
+dismissing a card removes that scope and all deeper scopes. Backspace on an empty query
 climbs one scope at a time.
 
 ```dart

@@ -237,6 +237,12 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
 
+    final rootTop = tester.getRect(find.byKey(LdCommandPalette.scopeCardKey('root'))).top;
+    final childTop = tester.getRect(find.byKey(LdCommandPalette.scopeCardKey('child'))).top;
+    final grandchildTop = tester.getRect(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))).top;
+    expect(rootTop, lessThan(childTop));
+    expect(childTop, lessThan(grandchildTop));
+
     // Dismissing a scope fades it out and removes everything nested below it.
     await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('child')));
     await tester.pump();

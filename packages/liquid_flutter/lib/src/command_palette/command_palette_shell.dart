@@ -675,6 +675,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       child: _ScopeStack(
         scopes: controller.activeScopes,
         onDismiss: controller.dismissScope,
+        maxExpandedHeight: math.max(0, topLeft.dy - 16),
       ),
     );
   }
@@ -987,15 +988,19 @@ class _ScopeStackEntry {
 ///
 /// Collapsed, it behaves like the notification stack: the current scope is in
 /// front and the broader scopes peek out behind it. Tapping the deck fans the
-/// cards out so each scope can be dismissed independently.
+/// cards out vertically so each scope can be dismissed independently.
 class _ScopeStack extends StatefulWidget {
   const _ScopeStack({
     required this.scopes,
     required this.onDismiss,
+    required this.maxExpandedHeight,
   });
 
   final List<LdCommandScope> scopes;
   final ValueChanged<String> onDismiss;
+
+  /// Height available above the palette for the expanded stack.
+  final double maxExpandedHeight;
 
   @override
   State<_ScopeStack> createState() => _ScopeStackState();
@@ -1004,7 +1009,6 @@ class _ScopeStack extends StatefulWidget {
 class _ScopeStackState extends State<_ScopeStack> {
   static const _duration = Duration(milliseconds: 220);
   static const _maxCollapsedDepth = 4;
-  static const _maxExpandedHeight = 88.0;
 
   List<_ScopeStackEntry> _entries = [];
   bool _expanded = false;
@@ -1185,14 +1189,16 @@ class _ScopeStackState extends State<_ScopeStack> {
         behavior: HitTestBehavior.translucent,
         onTap: _toggle,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: _maxExpandedHeight),
+          constraints: BoxConstraints(maxHeight: widget.maxExpandedHeight),
           child: SingleChildScrollView(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            // Keep the deepest, currently active scope next to the palette
+            // and let broader scopes scroll upwards.
+            reverse: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final entry in _entries)
+                for (final entry in _entries) ...[
                   _ScopeStackCard(
                     key: ValueKey('expanded-${entry.scope.id}'),
                     scope: entry.scope,
@@ -1203,6 +1209,8 @@ class _ScopeStackState extends State<_ScopeStack> {
                     onRemoved: () => _removeEntry(entry.scope.id),
                     onDismiss: () => widget.onDismiss(entry.scope.id),
                   ),
+                  if (entry != _entries.last) const SizedBox(height: 8),
+                ],
               ],
             ),
           ),
