@@ -1,6 +1,7 @@
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'command_palette_demo_data.dart';
 
@@ -56,6 +57,9 @@ const _presentationOptions = [
 
 class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
   final _controller = LdCommandPaletteController();
+  LdCommandPaletteController? _inheritedController;
+  LdCommandPaletteController? _observedController;
+  bool _wasPaletteOpen = false;
 
   /// 0 = workspace, 1 = all files, 2 = one file, 3 = one comment.
   int _scopeDepth = 3;
@@ -64,10 +68,58 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
   bool _lastWasDismissed = false;
   bool _paletteOpen = false;
 
+  LdCommandPaletteController get _activeController => _inheritedController ?? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _observedController = _controller;
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncInheritedController(context.read<LdCommandPaletteController?>());
+  }
+
   @override
   void dispose() {
+    _observedController?.removeListener(_handleControllerChanged);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _syncInheritedController(LdCommandPaletteController? controller) {
+    _inheritedController = controller;
+    final active = _activeController;
+    if (identical(active, _observedController)) return;
+
+    _observedController?.removeListener(_handleControllerChanged);
+    _observedController = active;
+    _observedController?.addListener(_handleControllerChanged);
+  }
+
+  void _handleControllerChanged() {
+    final controller = _observedController;
+    if (!mounted || controller == null) return;
+
+    if (controller.isOpen) {
+      _wasPaletteOpen = true;
+      if (!_paletteOpen) {
+        setState(() => _paletteOpen = true);
+      }
+      return;
+    }
+
+    if (!_wasPaletteOpen) return;
+    _wasPaletteOpen = false;
+    final selection = controller.selection;
+    setState(() {
+      _paletteOpen = false;
+      _lastSelection = selection;
+      _lastWasDismissed = selection == null;
+    });
   }
 
   Future<void> _open(LdCommandPalettePresentation presentation) async {
@@ -80,7 +132,7 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
 
     LdCommandSelection? result;
     try {
-      result = await LdCommandPalette.show(context, _controller, presentation);
+      result = await LdCommandPalette.show(context, _activeController, presentation);
     } finally {
       if (mounted) {
         setState(() => _paletteOpen = false);
@@ -115,43 +167,45 @@ class _CommandPaletteDemoPageState extends State<CommandPaletteDemoPage> {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final scopes = buildCommandPaletteDemoScopes(dangerColor: theme.error);
+    final controller = _activeController;
+    final usesInheritedController = _inheritedController != null;
 
-    return LdCommandScopeHost(
-      controller: _controller,
-      child: _withScopes(
-        scopes,
-        LdCommandPalette(
-          controller: _controller,
-          presentation: _presentation,
-          enabled: !_paletteOpen,
-          onResult: _handleShortcutResult,
-          child: LdScaffold(
-            body: LdAppBar.top(
-              title: const Text('Command palette'),
-              actions: [
-                LdAppBarAction(
-                  tooltip: 'Open the command palette (⌘K)',
-                  leading: const Icon(LucideIcons.command),
-                  onPressed: () => _open(_presentation),
-                  child: const Text('Open'),
-                ),
-              ],
-              child: LdScaffoldBody(
-                addContainer: true,
-                children: [
-                  _buildIntro(theme),
-                  _buildPresentationCard(theme),
-                  _buildScopeCard(theme),
-                  _buildBehaviorCard(theme),
-                  _buildResultCard(theme),
-                  const SizedBox(height: 48),
-                ],
+    final content = _withScopes(
+      scopes,
+      LdCommandPalette(
+        controller: controller,
+        presentation: _presentation,
+        enabled: !usesInheritedController && !_paletteOpen,
+        onResult: _handleShortcutResult,
+        child: LdScaffold(
+          body: LdAppBar.top(
+            title: const Text('Command palette'),
+            actions: [
+              LdAppBarAction(
+                tooltip: 'Open the command palette (⌘K)',
+                leading: const Icon(LucideIcons.command),
+                onPressed: () => _open(_presentation),
+                child: const Text('Open'),
               ),
+            ],
+            child: LdScaffoldBody(
+              addContainer: true,
+              children: [
+                _buildIntro(theme),
+                _buildPresentationCard(theme),
+                _buildScopeCard(theme),
+                _buildBehaviorCard(theme),
+                _buildResultCard(theme),
+                const SizedBox(height: 48),
+              ],
             ),
           ),
         ),
       ),
     );
+
+    if (usesInheritedController) return content;
+    return LdCommandScopeHost(controller: controller, child: content);
   }
 
   Widget _buildIntro(LdTheme theme) {

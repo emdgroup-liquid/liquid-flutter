@@ -112,11 +112,81 @@ const components = [
   _Component("Tag", "/components/tag", LucideIcons.tag, ComponentCategory.dataDisplay),
 ];
 
+/// Identifies a route chosen from the main navigation command palette.
+///
+/// The wrapper keeps app-level navigation distinguishable from command
+/// selections produced by page-specific scopes.
+class MainNavigationDestination {
+  const MainNavigationDestination(this.route);
+
+  final String route;
+}
+
+IconData _categoryIcon(ComponentCategory category) => switch (category) {
+  ComponentCategory.layout => LucideIcons.layoutDashboard,
+  ComponentCategory.formElements => LucideIcons.textCursorInput,
+  ComponentCategory.feedback => LucideIcons.bell,
+  ComponentCategory.interaction => LucideIcons.pointer,
+  ComponentCategory.dataDisplay => LucideIcons.grid3x3,
+};
+
+String _categoryTitle(ComponentCategory category) {
+  switch (category) {
+    case ComponentCategory.layout:
+      return "Layout";
+    case ComponentCategory.formElements:
+      return "Form Elements";
+    case ComponentCategory.feedback:
+      return "Feedback & Indicators";
+    case ComponentCategory.interaction:
+      return "Navigation & Interaction";
+    case ComponentCategory.dataDisplay:
+      return "Data Display";
+  }
+}
+
+/// Commands that navigate to the example app's top-level destinations.
+LdCommandScope buildMainNavigationPaletteScope() {
+  LdCommandItem destination(String id, String title, IconData icon) {
+    return LdCommand(
+      id: id,
+      title: Text(title),
+      leading: Icon(icon),
+      invoke: (invocation) {
+        invocation.close(MainNavigationDestination(id));
+        return LdCommandDisposition.dismiss;
+      },
+    );
+  }
+
+  return LdCommandScope(
+    id: 'main-navigation',
+    title: 'Go to',
+    searchHint: 'destinations',
+    leading: const Icon(LucideIcons.compass),
+    groups: [
+      LdCommandGroup(
+        id: 'home',
+        title: 'Home',
+        icon: LucideIcons.house,
+        items: [destination('/', 'Home', LucideIcons.house)],
+      ),
+      for (final category in ComponentCategory.values)
+        LdCommandGroup(
+          id: category.name,
+          title: _categoryTitle(category),
+          icon: _categoryIcon(category),
+          items: [
+            for (final component in components.where((c) => c.category == category))
+              destination(component.route, component.title, component.icon),
+          ],
+        ),
+    ],
+  );
+}
+
 class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
   AppRouter? appRouter;
-
-  final LdCommandPaletteController _paletteController = LdCommandPaletteController();
-  Object? _paletteScopeToken;
 
   final ScrollController _scrollController = ScrollController();
 
@@ -130,7 +200,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
     appRouter = context.read<AppRouter>();
 
     appRouter?.router.routeInformationProvider.addListener(_routeChange);
-    _paletteScopeToken = _paletteController.registerScope(_paletteScope, depth: 1);
 
     super.initState();
   }
@@ -139,11 +208,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
   void dispose() {
     appRouter?.router.routeInformationProvider.removeListener(_routeChange);
     _scrollController.dispose();
-    final token = _paletteScopeToken;
-    if (token != null) {
-      _paletteController.unregisterScope(token);
-    }
-    _paletteController.dispose();
 
     super.dispose();
   }
@@ -165,47 +229,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
     setState(() {});
   }
 
-  IconData _categoryIcon(ComponentCategory category) => switch (category) {
-    ComponentCategory.layout => LucideIcons.layoutDashboard,
-    ComponentCategory.formElements => LucideIcons.textCursorInput,
-    ComponentCategory.feedback => LucideIcons.bell,
-    ComponentCategory.interaction => LucideIcons.pointer,
-    ComponentCategory.dataDisplay => LucideIcons.grid3x3,
-  };
-
-  LdCommandScope get _paletteScope {
-    return LdCommandScope(
-      id: 'drawer',
-      title: 'Go to',
-      searchHint: 'destinations',
-      leading: const Icon(LucideIcons.compass),
-      groups: [
-        LdCommandGroup(
-          id: 'home',
-          title: 'Home',
-          icon: LucideIcons.house,
-          items: [const LdCommand(id: '/', title: Text('Home'), leading: Icon(LucideIcons.house))],
-        ),
-        for (final category in ComponentCategory.values)
-          LdCommandGroup(
-            id: category.name,
-            title: _categoryTitle(category),
-            icon: _categoryIcon(category),
-            items: [
-              for (final component in components.where((c) => c.category == category))
-                LdCommand(id: component.route, title: Text(component.title), leading: Icon(component.icon)),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Future<void> _openPalette() async {
-    final selection = await LdCommandPalette.show(context, _paletteController);
-    if (selection == null || !mounted) return;
-    _showPage(context, selection.command.id);
-  }
-
   Widget _renderComponent(BuildContext context, _Component component) {
     final isActive = GoRouterState.of(context).uri.path.startsWith(component.route);
 
@@ -217,21 +240,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
       },
       child: Text(component.title),
     );
-  }
-
-  String _categoryTitle(ComponentCategory category) {
-    switch (category) {
-      case ComponentCategory.layout:
-        return "Layout";
-      case ComponentCategory.formElements:
-        return "Form Elements";
-      case ComponentCategory.feedback:
-        return "Feedback & Indicators";
-      case ComponentCategory.interaction:
-        return "Navigation & Interaction";
-      case ComponentCategory.dataDisplay:
-        return "Data Display";
-    }
   }
 
   @override
@@ -359,8 +367,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                     ),
                   ],
                 ),
-
-                LdButton(leading: const Icon(LucideIcons.search), onPressed: _openPalette, child: const Text("Search")),
 
                 for (var category in ComponentCategory.values) ...[
                   LdSectionHeader(_categoryTitle(category)),

@@ -50,7 +50,6 @@ import 'package:liquid/demos/projects/pages.dart';
 import 'package:liquid/demos/projects/repo.dart';
 import 'package:liquid/demos/radius_documentation.dart';
 import 'package:liquid/demos/task_demo/repository.dart';
-import 'package:liquid/demos/task_demo/task_palette.dart';
 import 'package:liquid/demos/task_demo/task.dart';
 import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
@@ -130,9 +129,6 @@ class AppRouter {
             createPage: const TaskCreatePage(),
             masterPage: TaskMasterPage(),
             modelBuilder: (context, state) => taskModel(context),
-            shellBuilder: (context, state, child) => TaskPaletteHost(
-              child: LdMonkeyShell<Task, int>(masterPage: const TaskMasterPage(), child: child),
-            ),
           ),
 
           ...buildMonkeyRoutes<MovieDemo, int>(
