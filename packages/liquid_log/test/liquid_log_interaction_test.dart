@@ -14,6 +14,17 @@ void main() {
       expect(interaction.resolvedMessage, 'Select "sort" changed "ascending"');
     });
 
+    test('humanizes choose changes', () {
+      final interaction = LiquidLogInteraction(
+        action: 'changed',
+        componentType: 'choose',
+        componentId: 'pies',
+        value: 'a,b',
+      );
+
+      expect(interaction.resolvedMessage, 'Choose "pies" changed "a,b"');
+    });
+
     test('omits the value segment when there is no value', () {
       final interaction = LiquidLogInteraction(
         action: 'pressed',
@@ -50,6 +61,7 @@ void main() {
       const expected = <String, String>{
         'button': 'Button',
         'select': 'Select',
+        'choose': 'Choose',
         'appBarAction': 'App bar action',
         'navigationRail': 'Navigation rail',
         'listItem': 'List item',
