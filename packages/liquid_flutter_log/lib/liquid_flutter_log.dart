@@ -8,5 +8,6 @@ library;
 export 'package:liquid_log/liquid_log.dart';
 
 export 'src/liquid_log_controller.dart';
+export 'src/liquid_log_navigator_observer.dart';
 export 'src/liquid_log_scope.dart';
 export 'src/liquid_log_state_mixin.dart';
