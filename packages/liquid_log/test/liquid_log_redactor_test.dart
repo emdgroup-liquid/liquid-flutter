@@ -8,6 +8,13 @@ class _DigitRedactor extends LiquidLogRedactor {
   String redact(String value) => value.replaceAll(RegExp(r'\d'), '#');
 }
 
+class _WrappingRedactor extends LiquidLogRedactor {
+  const _WrappingRedactor();
+
+  @override
+  String redact(String value) => '[$value]';
+}
+
 void main() {
   group('redactor primitives', () {
     test('passthrough returns values unchanged', () {
@@ -90,6 +97,23 @@ void main() {
       expect(entry!.value, '####');
       expect(entry.message, 'Select "code" changed "####"');
       expect(entry.attributes, {'pin': '####'});
+    });
+
+    test('redacts interaction values exactly once', () {
+      final log = LiquidLog(redactor: const _WrappingRedactor());
+      final entry = log
+          .logger('ui')
+          .interaction(
+            LiquidLogInteraction(
+              action: 'changed',
+              componentType: 'select',
+              componentId: 'code',
+              value: 'v',
+            ),
+          );
+
+      expect(entry!.value, '[v]');
+      expect(entry.message, 'Select "code" changed "[v]"');
     });
 
     test('supports changing the redactor at runtime', () {

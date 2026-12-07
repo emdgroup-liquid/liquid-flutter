@@ -235,7 +235,7 @@ class LiquidLogger {
         ? interaction
         : _redactedInteraction(interaction, redactor);
 
-    return _log.record(
+    return _log._acceptEntry(
       LiquidLogEntry(
         timestamp: DateTime.now(),
         level: effective.level,
@@ -331,11 +331,22 @@ class LiquidLog {
   /// oldest when [capacity] is exceeded), emitted on [stream], and added to
   /// every sink. Sink failures are isolated.
   LiquidLogEntry? record(LiquidLogEntry entry) {
-    if (_closed || entry.level < minLevel) {
+    if (!_accepts(entry.level)) {
       return null;
     }
+    return _accept(_redactEntry(entry));
+  }
 
-    final accepted = _redactEntry(entry);
+  LiquidLogEntry? _acceptEntry(LiquidLogEntry entry) {
+    if (!_accepts(entry.level)) {
+      return null;
+    }
+    return _accept(entry);
+  }
+
+  bool _accepts(LiquidLogLevel level) => !_closed && level >= minLevel;
+
+  LiquidLogEntry _accept(LiquidLogEntry accepted) {
     _entries.add(accepted);
     if (_entries.length > capacity) {
       _entries.removeRange(0, _entries.length - capacity);
