@@ -25,6 +25,17 @@ void main() {
       expect(interaction.resolvedMessage, 'Choose "pies" changed "a,b"');
     });
 
+    test('humanizes toggle changes', () {
+      final interaction = LiquidLogInteraction(
+        action: 'changed',
+        componentType: 'checkbox',
+        componentId: 'terms',
+        value: 'true',
+      );
+
+      expect(interaction.resolvedMessage, 'Checkbox "terms" changed "true"');
+    });
+
     test('omits the value segment when there is no value', () {
       final interaction = LiquidLogInteraction(
         action: 'pressed',
@@ -71,6 +82,10 @@ void main() {
         'monkey': 'Master-detail',
         'submit': 'Submit',
         'input': 'Input',
+        'checkbox': 'Checkbox',
+        'radio': 'Radio',
+        'switch': 'Switch',
+        'toggle': 'Toggle',
         'unknownThing': 'Component',
       };
 

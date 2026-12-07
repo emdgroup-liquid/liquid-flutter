@@ -12,8 +12,9 @@ class LiquidLogController {
   ///
   /// [capacity], [minLevel], [sinks], and [redactor] configure the underlying
   /// [LiquidLog]. [config] controls automatic component instrumentation and
-  /// defaults to [LdLogConfig]. [captureErrors] reserves error handler capture
-  /// for the error integration; it installs nothing yet.
+  /// defaults to [LdLogConfig]. [captureErrors] records whether the owning
+  /// scope should install error handlers; calling [installErrorHandlers]
+  /// installs them regardless.
   LiquidLogController({
     int capacity = 1000,
     LiquidLogLevel minLevel = LiquidLogLevel.debug,
@@ -32,15 +33,23 @@ class LiquidLogController {
   /// The automatic interaction event source name.
   static const String interactionSource = 'liquid';
 
+  /// The source name used for captured uncaught errors.
+  static const String errorSource = 'liquid.errors';
+
   /// The underlying log that stores and fans out entries.
   final LiquidLog log;
 
-  /// Whether the scope should install error handlers. Reserved for the error
-  /// integration; handlers are not installed yet.
+  /// Whether the owning scope should install error handlers.
+  ///
+  /// This is only a recorded preference: handlers are installed by
+  /// [installErrorHandlers], which `LiquidLogScope` calls when its own
+  /// `captureErrors` flag is enabled.
   final bool captureErrors;
 
   final ValueNotifier<LdLogConfig> _config;
   bool _disposed = false;
+  FlutterExceptionHandler? _previousFlutterErrorHandler;
+  bool Function(Object, StackTrace)? _previousPlatformErrorHandler;
 
   /// The configuration used by instrumented components in the scope.
   LdLogConfig get config => _config.value;
@@ -97,18 +106,80 @@ class LiquidLogController {
   /// Flushes all sinks, isolating failures.
   Future<void> flush() => log.flush();
 
-  /// Installs error handlers. Reserved for the error integration.
+  /// Installs logging wrappers around [FlutterError.onError] and
+  /// `PlatformDispatcher.instance.onError`.
   ///
-  /// This is currently a no-op so the controller API stays stable for later
-  /// releases.
-  void installErrorHandlers() {}
+  /// Previously installed handlers are remembered and invoked after the error
+  /// has been recorded, so logging never replaces or swallows application
+  /// behavior. `PlatformDispatcher.onError` keeps its `bool` result and a
+  /// missing `FlutterError.onError` still reports to the console.
+  ///
+  /// Calling this repeatedly is idempotent: while the wrappers are still
+  /// installed nothing is chained twice.
+  void installErrorHandlers() {
+    if (_disposed) {
+      return;
+    }
+    if (FlutterError.onError != _onFlutterError) {
+      _previousFlutterErrorHandler = FlutterError.onError;
+      FlutterError.onError = _onFlutterError;
+    }
+    if (PlatformDispatcher.instance.onError != _onPlatformError) {
+      _previousPlatformErrorHandler = PlatformDispatcher.instance.onError;
+      PlatformDispatcher.instance.onError = _onPlatformError;
+    }
+  }
 
-  /// Restores previously installed error handlers. Reserved for the error
-  /// integration.
+  /// Restores the handlers that were installed before [installErrorHandlers].
   ///
-  /// This is currently a no-op so the controller API stays stable for later
-  /// releases.
-  void restoreErrorHandlers() {}
+  /// A handler is only restored when it is still one of our wrappers, so a
+  /// handler installed later by the application is never clobbered.
+  void restoreErrorHandlers() {
+    if (FlutterError.onError == _onFlutterError) {
+      FlutterError.onError = _previousFlutterErrorHandler;
+    }
+    if (PlatformDispatcher.instance.onError == _onPlatformError) {
+      PlatformDispatcher.instance.onError = _previousPlatformErrorHandler;
+    }
+    _previousFlutterErrorHandler = null;
+    _previousPlatformErrorHandler = null;
+  }
+
+  void _onFlutterError(FlutterErrorDetails details) {
+    _recordUncaughtError(details.exception, details.stack);
+    final previous = _previousFlutterErrorHandler;
+    if (previous != null) {
+      previous(details);
+    } else {
+      FlutterError.dumpErrorToConsole(details);
+    }
+  }
+
+  bool _onPlatformError(Object error, StackTrace stackTrace) {
+    _recordUncaughtError(error, stackTrace);
+    final previous = _previousPlatformErrorHandler;
+    if (previous != null) {
+      return previous(error, stackTrace);
+    }
+    return false;
+  }
+
+  /// Records an uncaught error without ever throwing into the handler chain.
+  void _recordUncaughtError(Object error, StackTrace? stackTrace) {
+    try {
+      log.logger(errorSource).error(
+            error.toString(),
+            category: 'error',
+            action: 'uncaught',
+            componentType: 'error',
+            error: error,
+            stackTrace: stackTrace,
+          );
+    } on Object {
+      // Capturing must not break the application's own error handling; sink
+      // and redactor failures are already isolated by the core.
+    }
+  }
 
   /// Restores handlers and closes the log. Safe to call more than once.
   Future<void> dispose() async {
