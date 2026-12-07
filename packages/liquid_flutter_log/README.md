@@ -48,3 +48,35 @@ class CheckoutState extends State<Checkout> with LiquidLogStateMixin {
 ```
 
 The package re-exports the complete `liquid_log` API for convenience.
+
+## Optional file persistence
+
+Persistence is opt-in and never enabled by `LiquidLogScope`. Create a
+`LiquidLogFileStore` and pass it as a sink when durable logs are needed:
+
+```dart
+final store = await LiquidLogFileStore.open(
+  directory: Directory('logs'),
+  maxBytes: 2 * 1024 * 1024,
+  maxEntries: 5000,
+  maxAge: const Duration(days: 7),
+);
+
+runApp(
+  LiquidLogScope(
+    sinks: [store],
+    child: MyApp(),
+  ),
+);
+```
+
+Entries are appended as JSON Lines (`schemaVersion: 1`) to
+`<directory>/liquid_log.jsonl`. Rotation and retention keep the store bounded
+by bytes, entries, and age. Writes are queued; call `controller.flush()` or
+`controller.dispose()` before the process exits to make queued entries
+durable. A failing store never breaks application interactions.
+
+On platforms without native file APIs (the web) `LiquidLogFileStore` is a no-op
+sink and `LiquidLogFileStore.isSupported` is `false`. The in-memory history and
+export paths keep working.
+
