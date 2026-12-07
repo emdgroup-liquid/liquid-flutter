@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  liquid_log: ^0.1.0
   material_ui: ^1.11.0
   cupertino_ui: ^1.1.6
   flutter_localizations:

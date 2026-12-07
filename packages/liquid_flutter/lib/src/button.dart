@@ -193,6 +193,17 @@ class _LdButtonWidget extends StatefulWidget {
   /// Overrides the default center alignment of button content.
   final MainAxisAlignment? alignment;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Buttons without identity are not logged.
+  final String? eventKey;
+
+  /// Whether pressing this button emits an interaction event.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
   /// Size of the button. Defaults to [LdSize.m].
   final LdSize size;
 
@@ -236,6 +247,8 @@ class _LdButtonWidget extends StatefulWidget {
     this.trailing,
     @ContextConfigurable() this.disableSqueeze = false,
     this.noFocusOnTap = false,
+    this.eventKey,
+    this.logEvents,
   });
 
   @override
@@ -283,6 +296,12 @@ class _LdButtonState extends State<_LdButtonWidget> {
   LdTheme get _theme => Provider.of<LdTheme>(context, listen: true);
 
   LdControlGroupScope? get _scope => LdControlGroupScope.of(context);
+
+  /// The public [LdButton] key, used as a fallback Component Identity.
+  ///
+  /// The generated public wrapper does not forward its key to the private
+  /// stateful widget, so the key is read from the ancestor widget.
+  Key? get _loggingKey => context.findAncestorWidgetOfExactType<LdButton>()?.key;
 
   /// The button reads its size from an enclosing [LdInputGroup] when present so
   /// every member of the group renders uniformly.
@@ -354,6 +373,15 @@ class _LdButtonState extends State<_LdButtonWidget> {
     if (widget.disabled) {
       return;
     }
+
+    LdLog.interaction(
+      context,
+      action: 'pressed',
+      componentType: 'button',
+      eventKey: widget.eventKey,
+      widgetKey: _loggingKey,
+      logEvents: widget.logEvents,
+    );
 
     if (widget.autoLoading) {
       setState(() {

@@ -72,6 +72,18 @@ class LdAppBarAction extends StatelessWidget {
 
   final bool loading;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// The same identity is used in the app bar and in the overflow menu. Falls
+  /// back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`.
+  final String? eventKey;
+
+  /// Whether pressing this action emits an interaction event.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
   const LdAppBarAction({
     super.key,
     this.leading,
@@ -87,10 +99,13 @@ class LdAppBarAction extends StatelessWidget {
     required this.child,
     this.buttonMode,
     required this.onPressed,
+    this.eventKey,
+    this.logEvents,
   });
 
   @override
   Widget build(BuildContext context) {
+    final identity = LdLog.resolveIdentity(context, eventKey: eventKey, widgetKey: key);
     final isInContextMenu = context.read<LdAppBarActionDisplayMode?>() == LdAppBarActionDisplayMode.contextMenu;
     if (isInContextMenu) {
       return LdListItem(
@@ -110,7 +125,7 @@ class LdAppBarAction extends StatelessWidget {
                   )
                 : null),
         title: child,
-        onPressed: onPressed,
+        onPressed: () => _handlePressed(context, identity),
         subtitle: loadingText != null && loading ? Text(loadingText!) : null,
       );
     }
@@ -120,13 +135,14 @@ class LdAppBarAction extends StatelessWidget {
     final Widget action;
     if (useAdaptiveChild) {
       action = LdOverflowAdaptiveChild(
-        expanded: _wrapTooltip(_buildButton(context, compact: false)),
-        compact: _wrapTooltip(_buildButton(context, compact: true)),
+        expanded: _wrapTooltip(_buildButton(context, identity, compact: false)),
+        compact: _wrapTooltip(_buildButton(context, identity, compact: true)),
       );
     } else {
       action = _wrapTooltip(
         _buildButton(
           context,
+          identity,
           compact: compactMode == LdAppBarActionCompactMode.always && leading != null,
         ),
       );
@@ -137,6 +153,42 @@ class LdAppBarAction extends StatelessWidget {
       LdAppBarActionOverflowMode.pinned => LdOverflowPinnedChild(child: action),
       LdAppBarActionOverflowMode.always => LdOverflowAlwaysChild(child: action),
     };
+  }
+
+  /// Emits the app-bar action event, then runs the action.
+  ///
+  /// The overflow layout wraps this in a void callback because `LdListItem`
+  /// does not await its handler (and is not instrumented yet). When list items
+  /// become instrumented, pass `logEvents: false` to the inner list item so
+  /// this remains the single emission point.
+  void _handlePressed(BuildContext context, String? identity) {
+    if (disabled) {
+      return;
+    }
+    LdLog.interaction(
+      context,
+      action: 'pressed',
+      componentType: 'appBarAction',
+      eventKey: identity,
+      logEvents: logEvents,
+    );
+    onPressed();
+  }
+
+  /// Emits the app-bar action event and returns the action's result so the
+  /// inner button retains its loading and error handling.
+  FutureOr<void> _handlePressedAsync(BuildContext context, String? identity) {
+    if (disabled) {
+      return Future<void>.value();
+    }
+    LdLog.interaction(
+      context,
+      action: 'pressed',
+      componentType: 'appBarAction',
+      eventKey: identity,
+      logEvents: logEvents,
+    );
+    return onPressed();
   }
 
   Widget _wrapTooltip(Widget child) {
@@ -150,10 +202,10 @@ class LdAppBarAction extends StatelessWidget {
     );
   }
 
-  Widget _buildButton(BuildContext context, {required bool compact}) {
+  Widget _buildButton(BuildContext context, String? identity, {required bool compact}) {
     return LdButton(
       active: active,
-      onPressed: onPressed,
+      onPressed: () => _handlePressedAsync(context, identity),
       mode: buttonMode,
       disabled: disabled,
       loading: loading,
@@ -161,6 +213,8 @@ class LdAppBarAction extends StatelessWidget {
       color: color,
       leading: compact ? null : leading,
       trailing: trailing,
+      // This action owns its event, with one identity shared by both layouts.
+      logEvents: false,
       child: compact && leading != null ? leading! : child,
     );
   }
