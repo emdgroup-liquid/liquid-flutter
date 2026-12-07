@@ -393,6 +393,25 @@ void main() {
       expect(emitter.events.single.value, 'true');
     });
 
+    testWidgets('a redaction scope redacts the new value', (tester) async {
+      final emitter = RecordingEmitter();
+
+      await tester.pumpWidget(
+        _app(
+          emitter: emitter,
+          child: LdRedactionScope(
+            child: LdToggle(checked: false, eventKey: 'notifications', onChanged: (_) {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(LdToggle));
+      await tester.pump();
+
+      expect(emitter.events.single.value, LiquidLogEntry.redactedValue);
+    });
+
     testWidgets('disabled toggles emit nothing', (tester) async {
       final emitter = RecordingEmitter();
 
