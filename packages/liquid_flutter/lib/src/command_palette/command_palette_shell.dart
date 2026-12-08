@@ -25,8 +25,8 @@ const double _scopeCardGap = 8;
 const double _scopeCardTrailingWidth = 30;
 const double _scopeCollapsedDepthOffset = 6;
 const double _scopeSpringMass = 1;
-const double _scopeSpringConstant = 1;
-const double _scopeSpringDamping = 2;
+const double _scopeSpringConstant = 5;
+const double _scopeSpringDamping = 4;
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
@@ -491,6 +491,16 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     _closing = true;
     controller.close();
     Navigator.of(context).pop();
+  }
+
+  void _handleScrimTap() {
+    // While the deck is open, the backdrop collapses it instead of
+    // dismissing the palette.
+    if (_scopeStackExpanded) {
+      _handleScopeStackExpanded(false);
+      return;
+    }
+    _dismiss();
   }
 
   String get _placeholder {
@@ -987,7 +997,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       child: GestureDetector(
         key: LdCommandPalette.scrimKey,
         behavior: HitTestBehavior.opaque,
-        onTap: _dismiss,
+        onTap: _handleScrimTap,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: ColoredBox(
@@ -1225,8 +1235,8 @@ class _GroupHeader extends StatelessWidget {
 ///
 /// Collapsed, it behaves like the notification stack: the active scope is in
 /// front and the other scopes peek out behind it. Tapping the deck fans the
-/// cards out vertically. Tapping a card activates that scope while deeper and
-/// sibling scopes stay mounted but dimmed.
+/// cards out vertically. Tapping a card activates that scope and collapses
+/// the deck while deeper and sibling scopes stay mounted but dimmed.
 class _ScopeStack extends StatefulWidget {
   const _ScopeStack({
     required this.scopes,
@@ -1282,6 +1292,9 @@ class _ScopeStackState extends State<_ScopeStack> {
       return;
     }
     widget.onActivate(scope.id);
+    if (widget.expanded) {
+      widget.onExpandedChanged(false);
+    }
   }
 
   @override

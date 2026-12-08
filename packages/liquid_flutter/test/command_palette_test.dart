@@ -305,6 +305,7 @@ void main() {
     await tester.pump();
     expect(controller.activeScopes.map((scope) => scope.id), ['root', 'child']);
     expect(controller.activeScopeId, 'child');
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
     expect(find.text('An even longer grandchild scope'), findsOneWidget);
     final dimmed = tester.widget<Opacity>(
       find.ancestor(
@@ -340,7 +341,9 @@ void main() {
       findsOneWidget,
     );
 
-    // The same card can jump back down the tree without reopening.
+    // Reopen the deck to jump back down the tree without reopening the palette.
+    await tester.tap(stack);
+    await tester.pump();
     await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('grandchild')));
     await tester.pump();
     expect(
@@ -348,12 +351,16 @@ void main() {
       ['root', 'child', 'grandchild'],
     );
     expect(controller.activeScopeId, 'grandchild');
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
 
     // Activating the root leaves the rest of the tree visible but inactive.
+    await tester.tap(stack);
+    await tester.pump();
     await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('root')));
     await tester.pump();
     expect(controller.activeScopes.map((scope) => scope.id), ['root']);
     expect(controller.activeScopeId, 'root');
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
     expect(find.text('A much longer child scope'), findsOneWidget);
     expect(find.text('An even longer grandchild scope'), findsOneWidget);
 
@@ -608,6 +615,44 @@ void main() {
 
     expect(controller.activeScopes, isEmpty);
     expect(find.byKey(LdCommandPalette.scopeStackKey), findsNothing);
+  });
+
+  testWidgets('backdrop collapses an open scope stack before dismissing', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
+      ]),
+      cpScope('child', title: 'Child', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+
+    await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
+    await tester.pump();
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 700));
+    await tester.pump();
+
+    expect(controller.isOpen, isTrue);
+    expect(find.byKey(LdCommandPalette.panelKey), findsOneWidget);
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 700));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(controller.isOpen, isFalse);
+    expect(find.byKey(LdCommandPalette.panelKey), findsNothing);
   });
 
   testWidgets('close button and scrim dismiss without a selection', (tester) async {

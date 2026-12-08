@@ -89,9 +89,11 @@ Scopes are composed root-to-leaf and deduplicated by command id; deeper
 commands win. Sibling scopes keep tree order. Mounted scopes appear as cards
 spanning the palette width above the search field, each showing the mounted
 scope count. Tap the stack to fan it out vertically; the palette moves down so
-the full stack stays visible. Tapping a card makes that scope active while
-deeper and sibling scopes stay mounted but dimmed. Backspace on an empty query
-climbs one scope at a time and stops at the root.
+the full stack stays visible. Tapping a card makes that scope active and
+collapses the deck while deeper and sibling scopes stay mounted but dimmed.
+While the deck is open, tapping the backdrop collapses it before another tap
+dismisses the palette. Backspace on an empty query climbs one scope at a time
+and stops at the root.
 
 ```dart
 LdCommandScopeProvider(
