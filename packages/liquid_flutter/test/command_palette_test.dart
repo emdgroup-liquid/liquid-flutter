@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
@@ -498,7 +499,7 @@ void main() {
     }
   });
 
-  testWidgets('collapsing keeps the active card and counter inside the stack', (tester) async {
+  testWidgets('collapsing drops the active card before settling it in the stack', (tester) async {
     ldDisableAnimations = false;
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
@@ -530,22 +531,111 @@ void main() {
     final card = find.byKey(LdCommandPalette.scopeCardKey('grandchild'));
     final badge = find.descendant(of: card, matching: find.text('3'));
 
+    final expandedCardTop = tester.getRect(card).top;
+    var maxCardTop = expandedCardTop;
     await tester.tap(card);
     for (var frame = 0; frame < 24; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
+      maxCardTop = math.max(maxCardTop, tester.getRect(card).top);
       final stackRect = tester.getRect(stack);
-      final cardRect = tester.getRect(card);
-      final badgeRect = tester.getRect(badge);
       expect(stackRect.top, greaterThanOrEqualTo(15));
-      expect(cardRect.top, greaterThanOrEqualTo(stackRect.top - 1));
-      expect(cardRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
-      expect(badgeRect.top, greaterThanOrEqualTo(stackRect.top - 1));
-      expect(badgeRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
     }
+    // The deck dips below its expanded position before settling into the
+    // collapsed stack, matching the notification dismiss direction.
+    expect(maxCardTop, greaterThan(expandedCardTop + 20));
 
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
-    expect(badge, findsOneWidget);
+    final stackRect = tester.getRect(stack);
+    final cardRect = tester.getRect(card);
+    final badgeRect = tester.getRect(badge);
+    expect(cardRect.top, greaterThanOrEqualTo(stackRect.top - 1));
+    expect(cardRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
+    expect(badgeRect.top, greaterThanOrEqualTo(stackRect.top - 1));
+    expect(badgeRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
+  });
+
+  testWidgets('collapsed scope cards only expand the deck', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
+      ]),
+      cpScope('child', title: 'Child', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
+      ]),
+      cpScope('grandchild', title: 'Grandchild', groups: [
+        cpGroup('grandchild', [
+          cpCommand('grandchild-command', title: 'Grandchild command'),
+        ]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+    expect(controller.activeScopeId, 'grandchild');
+
+    // The child card peeks out above the front card while collapsed. Tapping
+    // that visible strip expands the deck but must not activate the child.
+    final childRect = tester.getRect(
+      find.byKey(LdCommandPalette.scopeCardKey('child')),
+    );
+    final grandchildRect = tester.getRect(
+      find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+    );
+    expect(childRect.top, lessThan(grandchildRect.top));
+
+    await tester.tapAt(Offset(childRect.center.dx, childRect.top + 2));
+    await tester.pump();
+
+    expect(controller.activeScopeId, 'grandchild');
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+  });
+
+  testWidgets('return closes the expanded deck before running a command', (tester) async {
+    ldDisableAnimations = false;
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
+      ]),
+      cpScope('child', title: 'Child', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+    await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+
+    final card = find.byKey(LdCommandPalette.scopeCardKey('child'));
+    final expandedCardTop = tester.getRect(card).top;
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    expect(controller.isOpen, isTrue);
+    expect(controller.selection, isNull);
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+
+    var maxCardTop = expandedCardTop;
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      maxCardTop = math.max(maxCardTop, tester.getRect(card).top);
+    }
+    expect(maxCardTop, greaterThan(expandedCardTop + 20));
   });
 
   testWidgets('collapsed console scope stack stays on short screens', (tester) async {

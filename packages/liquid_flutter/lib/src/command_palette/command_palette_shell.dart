@@ -24,6 +24,8 @@ const int _scopeStackMaxCollapsedDepth = 4;
 const double _scopeCardGap = 8;
 const double _scopeCardTrailingWidth = 30;
 const double _scopeCollapsedDepthOffset = 6;
+const double _scopeDismissOffset = 100;
+const Duration _scopeDismissDuration = Duration(milliseconds: 420);
 const double _scopeSpringMass = 1;
 const double _scopeSpringConstant = 5;
 const double _scopeSpringDamping = 4;
@@ -443,6 +445,11 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     }
     _lastKeyboardActivation = now;
 
+    if (_scopeStackExpanded) {
+      _handleScopeStackExpanded(false);
+      _ensureSearchFocus();
+      return;
+    }
     if (_isConsole && _railFocused) {
       _focusConsoleList();
       return;
@@ -1234,9 +1241,11 @@ class _GroupHeader extends StatelessWidget {
 /// A deck of scope cards that fans out above the palette.
 ///
 /// Collapsed, it behaves like the notification stack: the active scope is in
-/// front and the other scopes peek out behind it. Tapping the deck fans the
-/// cards out vertically. Tapping a card activates that scope and collapses
-/// the deck while deeper and sibling scopes stay mounted but dimmed.
+/// front and the other scopes peek out behind it. Tapping a collapsed deck
+/// only fans the cards out; peeking cards cannot be activated until the deck
+/// is open. Tapping an open card activates that scope and collapses the deck
+/// while deeper and sibling scopes stay mounted but dimmed. The deck drops
+/// downward as it closes.
 class _ScopeStack extends StatefulWidget {
   const _ScopeStack({
     required this.scopes,
@@ -1270,13 +1279,47 @@ class _ScopeStack extends StatefulWidget {
   State<_ScopeStack> createState() => _ScopeStackState();
 }
 
-class _ScopeStackState extends State<_ScopeStack> {
+class _ScopeStackState extends State<_ScopeStack> with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  late final AnimationController _dismissController;
+
+  @override
+  void initState() {
+    super.initState();
+    _dismissController = AnimationController(
+      vsync: this,
+      duration: _scopeDismissDuration,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScopeStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expanded == widget.expanded) return;
+
+    if (widget.expanded || !_animationsEnabled(context)) {
+      _dismissController
+        ..stop()
+        ..value = 0;
+      return;
+    }
+
+    // Let the dismissed deck drop below the palette, then bring the collapsed
+    // representation back from the same direction. The cards stay mounted so
+    // their counters and element identity survive the transition.
+    _dismissController.forward(from: 0);
+  }
 
   @override
   void dispose() {
+    _dismissController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  double get _dismissArc {
+    final t = Curves.easeInOut.transform(_dismissController.value);
+    return math.sin(t * math.pi);
   }
 
   void _toggle() {
@@ -1287,14 +1330,16 @@ class _ScopeStackState extends State<_ScopeStack> {
   }
 
   void _handleCardTap(LdCommandScope scope) {
+    if (!widget.expanded) {
+      _toggle();
+      return;
+    }
     if (scope.id == widget.activeScopeId) {
       _toggle();
       return;
     }
     widget.onActivate(scope.id);
-    if (widget.expanded) {
-      widget.onExpandedChanged(false);
-    }
+    widget.onExpandedChanged(false);
   }
 
   @override
@@ -1338,25 +1383,37 @@ class _ScopeStackState extends State<_ScopeStack> {
           right: 0,
           bottom: layout.localBottoms[i],
           height: layout.cardHeight,
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Transform.scale(
-              scale: layout.scales[i],
+          child: AnimatedBuilder(
+            animation: _dismissController,
+            builder: (context, child) {
+              final arc = _dismissArc;
+              return Transform.translate(
+                offset: Offset(0, _scopeDismissOffset * arc),
+                child: child,
+              );
+            },
+            child: Align(
               alignment: Alignment.bottomCenter,
-              child: IgnorePointer(
-                ignoring: opacity <= 0.01,
-                child: Opacity(
-                  opacity: opacity,
-                  child: _ScopeStackCard(
-                    key: ValueKey('scope-card-${scope.id}'),
-                    scope: scope,
-                    active: isActive,
-                    height: layout.cardHeight,
-                    badgeCount: count,
-                    actionLabel: isActive
-                        ? '${widget.expanded ? 'Collapse' : 'Expand'} scope ${scope.title}'
-                        : 'Activate scope ${scope.title}',
-                    onTap: () => _handleCardTap(scope),
+              child: Transform.scale(
+                scale: layout.scales[i],
+                alignment: Alignment.bottomCenter,
+                child: IgnorePointer(
+                  ignoring: opacity <= 0.01,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: _ScopeStackCard(
+                      key: ValueKey('scope-card-${scope.id}'),
+                      scope: scope,
+                      active: isActive,
+                      height: layout.cardHeight,
+                      badgeCount: count,
+                      actionLabel: widget.expanded
+                          ? isActive
+                              ? 'Collapse scope ${scope.title}'
+                              : 'Activate scope ${scope.title}'
+                          : 'Expand scope ${scope.title}',
+                      onTap: () => _handleCardTap(scope),
+                    ),
                   ),
                 ),
               ),

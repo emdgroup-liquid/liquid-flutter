@@ -91,9 +91,11 @@ spanning the palette width above the search field, each showing the mounted
 scope count. Tap the stack to fan it out vertically; the palette moves down so
 the full stack stays visible. Tapping a card makes that scope active and
 collapses the deck while deeper and sibling scopes stay mounted but dimmed.
-While the deck is open, tapping the backdrop collapses it before another tap
-dismisses the palette. Backspace on an empty query climbs one scope at a time
-and stops at the root.
+The deck drops downward as it closes; Return also closes an open deck before
+it runs a command. A collapsed deck only expands, so tapping a peeking card
+cannot activate it. While the deck is open, tapping the backdrop collapses it
+before another tap dismisses the palette. Backspace on an empty query climbs
+one scope at a time and stops at the root.
 
 ```dart
 LdCommandScopeProvider(
