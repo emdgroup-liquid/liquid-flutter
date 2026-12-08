@@ -21,6 +21,127 @@ class LdCommandPaletteShell extends StatefulWidget {
 /// Number of backing cards shown behind the front scope card.
 const int _scopeStackMaxCollapsedDepth = 4;
 
+const double _scopeCardGap = 8;
+const double _scopeCardTrailingWidth = 30;
+const double _scopeCollapsedDepthOffset = 6;
+const double _scopeSpringMass = 1;
+const double _scopeSpringConstant = 280;
+const double _scopeSpringDamping = 32;
+
+double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+double _scopeCardHeight(BuildContext context, LdTheme theme) {
+  final titleHeight = MediaQuery.textScalerOf(context).scale(theme.labelSize(LdSize.s)) * 1.4;
+  return math.max(21.0, titleHeight) + 18;
+}
+
+/// Layout shared by the palette and its scope stack.
+///
+/// Card offsets are relative to the bottom of the stack, which in turn sits
+/// directly above the palette. Computing the offsets and the palette position
+/// from the same spring states keeps every card inside the stack's clip.
+class _ScopeStackLayout {
+  const _ScopeStackLayout({
+    required this.count,
+    required this.cardHeight,
+    required this.collapsedHeight,
+    required this.expandedContentHeight,
+    required this.extent,
+    required this.visibleExtent,
+    required this.localBottoms,
+    required this.scales,
+    required this.depths,
+    required this.hidden,
+    required this.progress,
+  });
+
+  final int count;
+  final double cardHeight;
+  final double collapsedHeight;
+  final double expandedContentHeight;
+  final double extent;
+  final double visibleExtent;
+  final List<double> localBottoms;
+  final List<double> scales;
+  final List<int> depths;
+  final List<bool> hidden;
+
+  /// Per-card expansion progress, clamped so spring overshoot cannot push a
+  /// card outside the shared stack viewport.
+  final List<double> progress;
+
+  static _ScopeStackLayout compute({
+    required int count,
+    required int activeIndex,
+    required double cardHeight,
+    required double maxExpandedHeight,
+    required List<LdSpringState> states,
+  }) {
+    if (count == 0) {
+      return const _ScopeStackLayout(
+        count: 0,
+        cardHeight: 0,
+        collapsedHeight: 0,
+        expandedContentHeight: 0,
+        extent: 0,
+        visibleExtent: 0,
+        localBottoms: [],
+        scales: [],
+        depths: [],
+        hidden: [],
+        progress: [],
+      );
+    }
+
+    final localBottoms = <double>[];
+    final scales = <double>[];
+    final depths = <int>[];
+    final hidden = <bool>[];
+    final progress = <double>[];
+    var extent = 0.0;
+
+    for (var i = 0; i < count; i++) {
+      final depth = activeIndex < 0 ? count - 1 - i : (i - activeIndex).abs();
+      final visualDepth = math.min(depth, _scopeStackMaxCollapsedDepth + 1);
+      final isHidden = depth > _scopeStackMaxCollapsedDepth;
+      final t = (i < states.length ? states[i].position : 0.0).clamp(0.0, 1.0);
+      final collapsedOffset = visualDepth * _scopeCollapsedDepthOffset;
+      final expandedOffset = (count - 1 - i) * (cardHeight + _scopeCardGap);
+      final localBottom = _lerp(collapsedOffset, expandedOffset, t);
+      final collapsedScale = math.max(0.7, 1 - visualDepth * 0.04);
+      final scale = _lerp(collapsedScale, 1, t);
+
+      depths.add(depth);
+      hidden.add(isHidden);
+      progress.add(t);
+      localBottoms.add(localBottom);
+      scales.add(scale);
+      extent = math.max(extent, localBottom + cardHeight * scale);
+    }
+
+    final collapsedHeight = cardHeight + math.min(count - 1, _scopeStackMaxCollapsedDepth) * _scopeCollapsedDepthOffset;
+    final expandedContentHeight = count * cardHeight + (count - 1) * _scopeCardGap;
+    final visibleExtent = math.min(
+      extent,
+      math.max(collapsedHeight, maxExpandedHeight),
+    );
+
+    return _ScopeStackLayout(
+      count: count,
+      cardHeight: cardHeight,
+      collapsedHeight: collapsedHeight,
+      expandedContentHeight: expandedContentHeight,
+      extent: extent,
+      visibleExtent: visibleExtent,
+      localBottoms: localBottoms,
+      scales: scales,
+      depths: depths,
+      hidden: hidden,
+      progress: progress,
+    );
+  }
+}
+
 class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   late final TextEditingController _queryController;
   late final FocusNode _searchFocus;
@@ -41,7 +162,6 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
   int _lastTierDepth = 0;
   bool _railFocused = false;
   bool _scopeStackExpanded = false;
-  double? _scopeStackMeasuredHeight;
   DateTime _lastKeyboardActivation = DateTime.fromMillisecondsSinceEpoch(0);
 
   LdCommandPaletteController get controller => widget.controller;
@@ -55,38 +175,31 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     return math.max(0, math.min(height * 0.55, height - 220));
   }
 
-  double _estimatedScopeStackHeight() {
-    final count = controller.activeScopes.length;
-    if (count == 0) return 0;
-    final scaledTextHeight = MediaQuery.textScalerOf(context).scale(20);
-    final cardHeight = math.max(40.0, scaledTextHeight + 16);
-    return math.min(
-      count * cardHeight + (count - 1) * 8,
-      _maxScopeStackHeight(),
-    );
-  }
-
-  double get _scopeStackHeight {
-    if (!_scopeStackExpanded) return 0;
-    return math.min(
-      _scopeStackMeasuredHeight ?? _estimatedScopeStackHeight(),
-      _maxScopeStackHeight(),
+  _ScopeStackLayout _scopeStackLayout(
+    List<LdSpringState> states, {
+    required double maxExpandedHeight,
+  }) {
+    final scopes = controller.mountedScopes;
+    final theme = LdTheme.of(context);
+    return _ScopeStackLayout.compute(
+      count: scopes.length,
+      activeIndex: scopes.indexWhere(
+        (scope) => scope.id == controller.activeScopeId,
+      ),
+      cardHeight: _scopeCardHeight(context, theme),
+      maxExpandedHeight: maxExpandedHeight,
+      states: states,
     );
   }
 
   void _handleScopeStackExpanded(bool expanded) {
     if (_scopeStackExpanded == expanded) return;
-    setState(() {
-      _scopeStackExpanded = expanded;
-      if (!expanded) _scopeStackMeasuredHeight = null;
-    });
+    setState(() => _scopeStackExpanded = expanded);
   }
 
-  void _handleScopeStackHeight(double height) {
-    if (!_scopeStackExpanded) return;
-    final current = _scopeStackMeasuredHeight;
-    if (current != null && (current - height).abs() < 0.5) return;
-    setState(() => _scopeStackMeasuredHeight = height);
+  void _activateScope(String scopeId) {
+    controller.activateScope(scopeId);
+    _ensureSearchFocus();
   }
 
   @override
@@ -145,6 +258,9 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     _lastQuery = controller.query;
     _lastScopeKey = scopeKey;
     _lastTierDepth = tierDepth;
+    if (controller.mountedScopes.isEmpty && _scopeStackExpanded) {
+      _scopeStackExpanded = false;
+    }
 
     if (_queryController.text != controller.query) {
       _queryController.value = TextEditingValue(
@@ -177,9 +293,8 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       return true;
     }
 
-    final scopes = controller.activeScopes;
-    if (scopes.isNotEmpty) {
-      controller.dismissScope(scopes.last.id);
+    if (controller.canPopScope) {
+      controller.popScope();
       _ensureSearchFocus();
       _revealSelection();
       return true;
@@ -398,7 +513,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     return 'Close';
   }
 
-  bool get _canClimb => controller.canPopTier || controller.activeScopes.isNotEmpty;
+  bool get _canClimb => controller.canPopTier || controller.canPopScope;
 
   Widget _buildKeyboardShortcuts({required Widget child}) {
     void moveVertically(int delta) {
@@ -688,13 +803,18 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
-  Widget _buildPanel(LdTheme theme, {required bool inSheet}) {
+  Widget _buildPanel(
+    LdTheme theme, {
+    required bool inSheet,
+    required List<LdSpringState> scopeStates,
+  }) {
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _scopeOverlayController,
       overlayChildBuilder: (overlayContext, info) => _buildScopeOverlay(
         overlayContext,
         info,
         inSheet: inSheet,
+        scopeStates: scopeStates,
       ),
       child: _buildPanelSurface(theme, inSheet: inSheet),
     );
@@ -709,35 +829,32 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     BuildContext context,
     OverlayChildLayoutInfo info, {
     required bool inSheet,
+    required List<LdSpringState> scopeStates,
   }) {
     final topLeft = MatrixUtils.transformPoint(
       info.childPaintTransform,
       Offset.zero,
     );
-    final availableHeight = math.max(0.0, topLeft.dy - 16);
-    final scopeCount = controller.activeScopes.length;
-    final collapsedHeight = scopeCount == 0 ? 0.0 : 52.0 + math.min(scopeCount - 1, _scopeStackMaxCollapsedDepth) * 6.0;
-    final stackHeight = _scopeStackExpanded ? _scopeStackHeight : collapsedHeight;
-    var bottom = info.overlaySize.height - topLeft.dy + 8;
-    if (!inSheet && stackHeight > 0) {
-      // Keep the deck on screen while the palette moves down to make room.
-      bottom = math.min(
-        bottom,
-        math.max(0, info.overlaySize.height - 16 - stackHeight),
-      );
-    }
+    final availableHeight = math.max(0.0, topLeft.dy - 24);
+    final maxExpandedHeight = inSheet ? availableHeight : _maxScopeStackHeight();
+    final layout = _scopeStackLayout(
+      scopeStates,
+      maxExpandedHeight: maxExpandedHeight,
+    );
     return Positioned(
       left: topLeft.dx + 16,
-      bottom: bottom,
+      bottom: info.overlaySize.height - topLeft.dy + 8,
       width: math.max(0, info.childSize.width - 32),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: _ScopeStack(
-          scopes: controller.activeScopes,
-          onDismiss: controller.dismissScope,
-          maxExpandedHeight: inSheet ? availableHeight : _maxScopeStackHeight(),
+          scopes: controller.mountedScopes,
+          activeScopeIds: [for (final scope in controller.activeScopes) scope.id],
+          activeScopeId: controller.activeScopeId,
+          expanded: _scopeStackExpanded,
+          layout: layout,
+          onActivate: _activateScope,
           onExpandedChanged: _handleScopeStackExpanded,
-          onHeightChanged: _handleScopeStackHeight,
         ),
       ),
     );
@@ -881,26 +998,39 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
   }
 
-  Widget _buildFloatingPanel(BuildContext context, Widget panel) {
+  double _collapsedPanelTop(Size size) {
+    final compact = size.width < 600;
+    return switch (widget.presentation) {
+      LdCommandPalettePresentation.dock => compact ? 104.0 : 112.0,
+      LdCommandPalettePresentation.console => math.max(
+          32.0,
+          (size.height - math.min(600.0, size.height * 0.82)) / 2,
+        ),
+      LdCommandPalettePresentation.spotlight => math.max(
+          size.height * (compact ? 0.07 : 0.13),
+          104.0,
+        ),
+    };
+  }
+
+  Widget _buildFloatingPanel(
+    BuildContext context,
+    Widget panel,
+    _ScopeStackLayout scopeLayout,
+  ) {
+    final size = MediaQuery.sizeOf(context);
+    final baseTop = _collapsedPanelTop(size);
+    // The overlay places the stack's bottom eight pixels above the panel. A
+    // 24px offset therefore keeps the stack's top at least 16px on screen at
+    // every point of the shared spring animation.
+    final top = math.max(baseTop, scopeLayout.visibleExtent + 24);
+    return _buildFloatingPanelAt(context, panel, top);
+  }
+
+  Widget _buildFloatingPanelAt(BuildContext context, Widget panel, double top) {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 600;
     final reduceMotion = !_animationsEnabled(context);
-    final stackHeight = _scopeStackHeight;
-    final top = math.max(
-      switch (widget.presentation) {
-        LdCommandPalettePresentation.dock => compact ? 104.0 : 112.0,
-        LdCommandPalettePresentation.console => math.max(
-            32.0,
-            (size.height - math.min(600, size.height * 0.82)) / 2,
-          ),
-        LdCommandPalettePresentation.spotlight => math.max(
-            size.height * (compact ? 0.07 : 0.13),
-            104.0,
-          ),
-      },
-      stackHeight + 24,
-    );
-    final animationDuration = reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
 
     final lifted = _PaletteLift(
       duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 120),
@@ -909,9 +1039,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     );
 
     if (widget.presentation == LdCommandPalettePresentation.dock) {
-      return AnimatedPadding(
-        duration: animationDuration,
-        curve: Curves.easeOutCubic,
+      return Padding(
         padding: EdgeInsets.fromLTRB(
           compact ? 8 : 24,
           top,
@@ -934,9 +1062,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       final maxHeight = math.min(600.0, size.height * 0.82);
       return Align(
         alignment: Alignment.topCenter,
-        child: AnimatedPadding(
-          duration: animationDuration,
-          curve: Curves.easeOutCubic,
+        child: Padding(
           padding: EdgeInsets.fromLTRB(
             consoleCompact ? 8 : 32,
             top,
@@ -957,9 +1083,7 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     final maxHeight = size.height * (compact ? 0.78 : 0.68);
     return Align(
       alignment: Alignment.topCenter,
-      child: AnimatedPadding(
-        duration: animationDuration,
-        curve: Curves.easeOutCubic,
+      child: Padding(
         padding: EdgeInsets.only(
           top: top,
           left: compact ? 8 : 24,
@@ -981,26 +1105,51 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
     final theme = LdTheme.of(context, listen: true);
     final size = MediaQuery.sizeOf(context);
     final inSheet = context.isInSheet;
-    final panel = _buildPanel(theme, inSheet: inSheet);
+    final scopeCount = controller.mountedScopes.length;
+    final reduceMotion = !_animationsEnabled(context);
 
-    final Widget content;
-    if (inSheet) {
-      final factor = switch (widget.presentation) {
-        LdCommandPalettePresentation.dock => 0.8,
-        LdCommandPalettePresentation.console => 0.82,
-        LdCommandPalettePresentation.spotlight => 0.72,
-      };
-      content = SizedBox(height: size.height * factor, child: panel);
-    } else {
-      content = Stack(
-        children: [
-          _buildScrim(),
-          _buildFloatingPanel(context, panel),
-        ],
-      );
-    }
+    // One chain drives both the palette's offset and the card offsets. The
+    // overlay child is built from the same states, so a card can never be
+    // clipped by a stack viewport that is animating on a different clock.
+    return LdChainedSprings(
+      count: scopeCount,
+      initialPosition: _scopeStackExpanded ? 1.0 : 0.0,
+      targetPosition: _scopeStackExpanded ? 1.0 : 0.0,
+      overriden: reduceMotion,
+      mass: _scopeSpringMass,
+      springConstant: _scopeSpringConstant,
+      dampingCoefficient: _scopeSpringDamping,
+      builder: (context, scopeStates, _) {
+        final panel = _buildPanel(
+          theme,
+          inSheet: inSheet,
+          scopeStates: scopeStates,
+        );
 
-    return _buildKeyboardShortcuts(child: content);
+        final Widget content;
+        if (inSheet) {
+          final factor = switch (widget.presentation) {
+            LdCommandPalettePresentation.dock => 0.8,
+            LdCommandPalettePresentation.console => 0.82,
+            LdCommandPalettePresentation.spotlight => 0.72,
+          };
+          content = SizedBox(height: size.height * factor, child: panel);
+        } else {
+          final scopeLayout = _scopeStackLayout(
+            scopeStates,
+            maxExpandedHeight: _maxScopeStackHeight(),
+          );
+          content = Stack(
+            children: [
+              _buildScrim(),
+              _buildFloatingPanel(context, panel, scopeLayout),
+            ],
+          );
+        }
+
+        return _buildKeyboardShortcuts(child: content);
+      },
+    );
   }
 }
 
@@ -1072,282 +1221,177 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
-class _ScopeStackEntry {
-  _ScopeStackEntry(this.scope);
-
-  LdCommandScope scope;
-  bool removing = false;
-}
-
 /// A deck of scope cards that fans out above the palette.
 ///
-/// Collapsed, it behaves like the notification stack: the current scope is in
-/// front and the broader scopes peek out behind it. Tapping the deck fans the
-/// cards out vertically so each scope can be dismissed independently.
+/// Collapsed, it behaves like the notification stack: the active scope is in
+/// front and the other scopes peek out behind it. Tapping the deck fans the
+/// cards out vertically. Tapping a card activates that scope while deeper and
+/// sibling scopes stay mounted but dimmed.
 class _ScopeStack extends StatefulWidget {
   const _ScopeStack({
     required this.scopes,
-    required this.onDismiss,
-    required this.maxExpandedHeight,
+    required this.activeScopeIds,
+    required this.activeScopeId,
+    required this.expanded,
+    required this.layout,
+    required this.onActivate,
     required this.onExpandedChanged,
-    required this.onHeightChanged,
   });
 
+  /// Every mounted scope, including scopes below the active one.
   final List<LdCommandScope> scopes;
-  final ValueChanged<String> onDismiss;
 
-  /// Maximum height the expanded stack may occupy before it scrolls.
-  final double maxExpandedHeight;
+  /// The active root-to-leaf path. Scopes outside this path are dimmed.
+  final List<String> activeScopeIds;
 
+  /// The scope currently driving the palette.
+  final String? activeScopeId;
+
+  /// Whether the deck is fanned out.
+  final bool expanded;
+
+  /// Shared layout computed from the same spring states as the palette.
+  final _ScopeStackLayout layout;
+
+  final ValueChanged<String> onActivate;
   final ValueChanged<bool> onExpandedChanged;
-  final ValueChanged<double> onHeightChanged;
 
   @override
   State<_ScopeStack> createState() => _ScopeStackState();
 }
 
 class _ScopeStackState extends State<_ScopeStack> {
-  static const _duration = Duration(milliseconds: 220);
-
-  final GlobalKey _expandedMeasureKey = GlobalKey(
-    debugLabel: 'LdCommandPalette.scopeStack.expandedMeasure',
-  );
-
-  List<_ScopeStackEntry> _entries = [];
-  bool _expanded = false;
-
-  Duration get _animationDuration => _animationsEnabled(context) ? _duration : Duration.zero;
+  final ScrollController _scrollController = ScrollController();
 
   @override
-  void initState() {
-    super.initState();
-    _entries = [for (final scope in widget.scopes) _ScopeStackEntry(scope)];
-  }
-
-  bool _sameScopes(List<LdCommandScope> a, List<LdCommandScope> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id || !identical(a[i], b[i])) return false;
-    }
-    return true;
-  }
-
-  @override
-  void didUpdateWidget(covariant _ScopeStack oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_sameScopes(widget.scopes, oldWidget.scopes)) return;
-
-    final previous = {for (final entry in _entries) entry.scope.id: entry};
-    final next = <_ScopeStackEntry>[];
-
-    for (final scope in widget.scopes) {
-      final entry = previous[scope.id];
-      if (entry != null) {
-        entry.scope = scope;
-        entry.removing = false;
-        next.add(entry);
-      } else {
-        next.add(_ScopeStackEntry(scope));
-      }
-    }
-
-    final animateRemoval = _animationsEnabled(context);
-    for (final entry in _entries) {
-      if (!widget.scopes.any((scope) => scope.id == entry.scope.id)) {
-        if (animateRemoval) {
-          entry.removing = true;
-          next.add(entry);
-        }
-      }
-    }
-
-    _entries = next;
-    if (_entries.isEmpty && _expanded) {
-      _expanded = false;
-      _notifyExpandedAfterFrame();
-    }
-  }
-
-  void _notifyExpandedAfterFrame() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onExpandedChanged(_expanded);
-    });
-  }
-
-  void _scheduleHeightReport() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_expanded) return;
-      final height = _expandedMeasureKey.currentContext?.size?.height;
-      if (height != null) widget.onHeightChanged(height);
-    });
-  }
-
-  void _removeEntry(String scopeId) {
-    if (!mounted) return;
-    var collapsed = false;
-    setState(() {
-      _entries.removeWhere((entry) => entry.scope.id == scopeId);
-      if (_entries.isEmpty && _expanded) {
-        _expanded = false;
-        collapsed = true;
-      }
-    });
-    if (collapsed) _notifyExpandedAfterFrame();
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _toggle() {
-    final expanded = !_expanded;
-    setState(() => _expanded = expanded);
-    widget.onExpandedChanged(expanded);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    widget.onExpandedChanged(!widget.expanded);
+  }
+
+  void _handleCardTap(LdCommandScope scope) {
+    if (scope.id == widget.activeScopeId) {
+      _toggle();
+      return;
+    }
+    widget.onActivate(scope.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_entries.isEmpty) return const SizedBox.shrink();
+    final layout = widget.layout;
+    if (widget.scopes.isEmpty || layout.count == 0) {
+      return const SizedBox.shrink();
+    }
 
-    final theme = LdTheme.of(context, listen: true);
-    final duration = _animationDuration;
-    if (_expanded) _scheduleHeightReport();
+    final activePath = widget.activeScopeIds.toSet();
+    final count = widget.scopes.length;
+
+    int depthFor(int index) => layout.depths[index];
+
+    // Paint the active card last so it sits in front of ancestors and dimmed
+    // descendants while collapsed.
+    final paintOrder = [for (var i = 0; i < count; i++) i]..sort((a, b) {
+        final depth = depthFor(b).compareTo(depthFor(a));
+        return depth != 0 ? depth : a.compareTo(b);
+      });
+
+    final children = <Widget>[];
+    for (final i in paintOrder) {
+      final scope = widget.scopes[i];
+      final isActive = scope.id == widget.activeScopeId;
+      final inActivePath = activePath.contains(scope.id);
+      final depth = depthFor(i);
+      final visualDepth = math.min(depth, _scopeStackMaxCollapsedDepth + 1);
+      final hidden = layout.hidden[i];
+      final t = layout.progress[i];
+
+      var collapsedOpacity = hidden ? 0.0 : math.max(0.0, 1 - visualDepth * 0.18);
+      if (!inActivePath) collapsedOpacity *= 0.35;
+      final expandedOpacity = inActivePath ? 1.0 : 0.38;
+      final opacity = _lerp(collapsedOpacity, expandedOpacity, t).clamp(0.0, 1.0);
+
+      children.add(
+        Positioned(
+          key: ValueKey('scope-position-${scope.id}'),
+          left: 0,
+          right: 0,
+          bottom: layout.localBottoms[i],
+          height: layout.cardHeight,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Transform.scale(
+              scale: layout.scales[i],
+              alignment: Alignment.bottomCenter,
+              child: IgnorePointer(
+                ignoring: opacity <= 0.01,
+                child: Opacity(
+                  opacity: opacity,
+                  child: _ScopeStackCard(
+                    key: ValueKey('scope-card-${scope.id}'),
+                    scope: scope,
+                    active: isActive,
+                    height: layout.cardHeight,
+                    badgeCount: isActive && count > 1 ? count : null,
+                    actionLabel: isActive
+                        ? '${widget.expanded ? 'Collapse' : 'Expand'} scope ${scope.title}'
+                        : 'Activate scope ${scope.title}',
+                    onTap: () => _handleCardTap(scope),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return KeyedSubtree(
       key: LdCommandPalette.scopeStackKey,
       child: SizedBox(
-        width: double.infinity,
-        child: AnimatedSwitcher(
-          duration: duration,
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.bottomCenter,
-            children: [...previous, if (current != null) current],
-          ),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.96, end: 1).animate(animation),
-              alignment: Alignment.bottomCenter,
-              child: child,
-            ),
-          ),
-          child: _expanded ? SizedBox(width: double.infinity, child: _buildExpanded(theme)) : _buildCollapsed(theme),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCollapsed(LdTheme theme) {
-    final count = _entries.length;
-    final visibleDepth = math.min(count - 1, _scopeStackMaxCollapsedDepth);
-    return KeyedSubtree(
-      key: LdCommandPalette.scopeStackCollapsedKey,
-      child: Semantics(
-        button: true,
-        label: 'Show ${widget.scopes.length} scopes',
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggle,
-            child: SizedBox(
-              width: double.infinity,
-              height: 52.0 + visibleDepth * 6.0,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (var i = 0; i < _entries.length; i++)
-                    _buildCollapsedEntry(
-                      theme,
-                      _entries[i],
-                      depth: count - 1 - i,
-                      activeCount: widget.scopes.length,
-                      activeId: widget.scopes.isEmpty ? null : widget.scopes.last.id,
+        height: layout.visibleExtent,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRect(
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                reverse: true,
+                physics: widget.expanded && layout.expandedContentHeight > layout.visibleExtent + 0.5
+                    ? const ClampingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  height: math.max(
+                    layout.expandedContentHeight,
+                    layout.visibleExtent,
+                  ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggle,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: children,
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCollapsedEntry(
-    LdTheme theme,
-    _ScopeStackEntry entry, {
-    required int depth,
-    required int activeCount,
-    required String? activeId,
-  }) {
-    final isFront = depth == 0;
-    final hidden = depth > _scopeStackMaxCollapsedDepth;
-    final visualDepth = math.min(depth, _scopeStackMaxCollapsedDepth + 1);
-    final duration = _animationDuration;
-    return AnimatedPositioned(
-      key: ValueKey('collapsed-${entry.scope.id}'),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      left: 0,
-      right: 0,
-      bottom: visualDepth * 6.0,
-      child: AnimatedScale(
-        scale: math.max(0.7, 1 - visualDepth * 0.04),
-        duration: duration,
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.bottomCenter,
-        child: AnimatedOpacity(
-          opacity: hidden ? 0 : math.max(0.0, 1 - visualDepth * 0.18),
-          duration: duration,
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: _ScopeStackCard(
-              scope: entry.scope,
-              active: entry.scope.id == activeId,
-              expanded: false,
-              badgeCount: isFront && activeCount > 1 ? activeCount : null,
-              removing: entry.removing,
-              onRemoved: () => _removeEntry(entry.scope.id),
+            // The state keys are markers, not wrappers. Keeping them outside
+            // the card subtree means expanding never remounts cards or the
+            // active card's counter. Filling the stack preserves the
+            // geometry exposed by the old keyed wrapper.
+            Positioned.fill(
+              key: widget.expanded ? LdCommandPalette.scopeStackExpandedKey : LdCommandPalette.scopeStackCollapsedKey,
+              child: const SizedBox.expand(),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExpanded(LdTheme theme) {
-    final activeId = widget.scopes.isEmpty ? null : widget.scopes.last.id;
-    return KeyedSubtree(
-      key: LdCommandPalette.scopeStackExpandedKey,
-      child: KeyedSubtree(
-        key: _expandedMeasureKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: _toggle,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: widget.maxExpandedHeight),
-            child: SingleChildScrollView(
-              // Keep the deepest, currently active scope next to the palette
-              // and let broader scopes scroll upwards.
-              reverse: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  for (final entry in _entries) ...[
-                    _ScopeStackCard(
-                      key: ValueKey('expanded-${entry.scope.id}'),
-                      scope: entry.scope,
-                      active: entry.scope.id == activeId,
-                      expanded: true,
-                      showDismiss: true,
-                      removing: entry.removing,
-                      onRemoved: () => _removeEntry(entry.scope.id),
-                      onDismiss: () => widget.onDismiss(entry.scope.id),
-                    ),
-                    if (entry != _entries.last) const SizedBox(height: 8),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          ],
         ),
       ),
     );
@@ -1359,35 +1403,31 @@ class _ScopeStackCard extends StatelessWidget {
     super.key,
     required this.scope,
     required this.active,
-    required this.expanded,
-    required this.removing,
-    required this.onRemoved,
-    this.showDismiss = false,
+    required this.height,
+    required this.actionLabel,
+    required this.onTap,
     this.badgeCount,
-    this.onDismiss,
   });
 
   final LdCommandScope scope;
   final bool active;
-  final bool expanded;
-  final bool showDismiss;
+  final double height;
   final int? badgeCount;
-  final bool removing;
-  final VoidCallback onRemoved;
-  final VoidCallback? onDismiss;
+  final String actionLabel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
+    final badge = badgeCount;
+
     final card = Material(
       type: MaterialType.transparency,
       child: Container(
         key: LdCommandPalette.scopeCardKey(scope.id),
+        height: height,
         constraints: const BoxConstraints(maxWidth: 280),
-        padding: EdgeInsets.symmetric(
-          horizontal: expanded ? 12 : 10,
-          vertical: expanded ? 8 : 9,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: theme.surface,
           borderRadius: theme.radius(LdSize.m),
@@ -1397,75 +1437,74 @@ class _ScopeStackCard extends StatelessWidget {
           ),
           boxShadow: [ldShadowSticky],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (scope.leading != null) ...[
-              IconTheme.merge(
-                data: IconThemeData(size: 16, color: theme.textMuted),
-                child: scope.leading!,
-              ),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                scope.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.text,
-                  fontSize: theme.labelSize(LdSize.s),
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none,
+        child: Align(
+          alignment: Alignment.center,
+          widthFactor: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (scope.leading != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(size: 16, color: theme.textMuted),
+                  child: scope.leading!,
                 ),
-              ),
-            ),
-            if (badgeCount != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.primaryColor,
-                  borderRadius: theme.radius(LdSize.xs),
-                ),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
                 child: Text(
-                  '$badgeCount',
+                  scope.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: theme.primaryColorText,
-                    fontSize: theme.labelSize(LdSize.xs),
-                    fontWeight: FontWeight.w700,
+                    color: theme.text,
+                    fontSize: theme.labelSize(LdSize.s),
+                    fontWeight: FontWeight.w600,
                     decoration: TextDecoration.none,
                   ),
                 ),
               ),
-            ],
-            if (showDismiss) ...[
-              const SizedBox(width: 4),
-              LdButton.ghost(
-                key: LdCommandPalette.scopeCardDismissKey(scope.id),
-                size: LdSize.s,
-                noFocusOnTap: true,
-                onPressed: onDismiss ?? () {},
-                child: Semantics(
-                  label: 'Dismiss scope ${scope.title}',
-                  child: const Icon(LucideIcons.x),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: _scopeCardTrailingWidth,
+                height: 24,
+                child: Center(
+                  child: badge == null
+                      ? null
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: theme.primaryColor,
+                            borderRadius: theme.radius(LdSize.xs),
+                          ),
+                          child: Text(
+                            '$badge',
+                            style: TextStyle(
+                              color: theme.primaryColorText,
+                              fontSize: theme.labelSize(LdSize.xs),
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
 
-    final duration = _animationsEnabled(context) ? const Duration(milliseconds: 180) : Duration.zero;
-    return AnimatedOpacity(
-      opacity: removing ? 0 : 1,
-      duration: duration,
-      curve: Curves.easeOut,
-      onEnd: () {
-        if (removing) onRemoved();
-      },
-      child: card,
+    return Semantics(
+      button: true,
+      label: actionLabel,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: card,
+        ),
+      ),
     );
   }
 }

@@ -92,7 +92,8 @@ class LdCommandPalette extends StatelessWidget {
   /// Key used by the card for [scopeId] in widget tests.
   static Key scopeCardKey(String scopeId) => ValueKey<String>('LdCommandPalette.scopeCard.$scopeId');
 
-  /// Key used by the dismiss button on the card for [scopeId].
+  /// Legacy key for the removed scope-card dismiss button.
+  @Deprecated('Scope cards now activate a scope instead of dismissing it.')
   static Key scopeCardDismissKey(String scopeId) => ValueKey<String>('LdCommandPalette.scopeCard.$scopeId.dismiss');
 
   /// Key used by the footer result count in widget tests.

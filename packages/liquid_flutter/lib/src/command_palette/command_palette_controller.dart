@@ -157,6 +157,7 @@ class LdCommandPaletteController extends ChangeNotifier {
   final List<_LdScopeEntry> _entries = [];
   int _sequence = 0;
   final Set<String> _dismissedScopeIds = {};
+  String? _activeScopeId;
 
   bool _disposed = false;
   bool _notificationScheduled = false;
@@ -301,8 +302,9 @@ class LdCommandPaletteController extends ChangeNotifier {
   /// Whether the palette is currently open.
   bool get isOpen => _isOpen;
 
-  /// Opens the palette, resetting transient query, tier and scope-dismissal
-  /// state so each opening reflects the currently mounted scopes.
+  /// Opens the palette, resetting transient query, tier, scope-dismissal and
+  /// scope-activation state so each opening reflects the currently mounted
+  /// scopes.
   ///
   /// [mode] overrides every scope's composition mode for this opening.
   void open({
@@ -316,6 +318,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _query = '';
     _tiers.clear();
     _dismissedScopeIds.clear();
+    _activeScopeId = null;
     _selectedIndex = 0;
     _selection = null;
     _groupFilterId = null;
@@ -379,9 +382,76 @@ class LdCommandPaletteController extends ChangeNotifier {
     }
   }
 
-  /// Mounted scopes that have not been dismissed, ordered root to leaf.
+  /// Every mounted scope that can participate in the palette, ordered root to
+  /// leaf. Scopes below the active scope stay mounted but do not contribute
+  /// commands until activated.
+  List<LdCommandScope> get mountedScopes {
+    return [for (final entry in _visibleEntries()) entry.scope];
+  }
+
+  /// The scopes contributing commands, ordered root to leaf.
+  ///
+  /// Until a scope is explicitly activated, every mounted scope contributes.
+  /// After activation, only the active scope's ancestor path contributes;
+  /// descendants and sibling subtrees remain in [mountedScopes] but are
+  /// inactive until selected.
   List<LdCommandScope> get activeScopes {
     return [for (final entry in _activeEntries()) entry.scope];
+  }
+
+  /// The id of the scope currently driving the palette.
+  String? get activeScopeId {
+    final visible = _visibleEntries();
+    if (visible.isEmpty) return null;
+    return _resolveActiveEntry(visible).scope.id;
+  }
+
+  /// Whether [popScope] can move to a parent scope.
+  ///
+  /// A parentless root is always a no-op, even when several root-level scopes
+  /// are mounted together.
+  bool get canPopScope {
+    final visible = _visibleEntries();
+    if (visible.isEmpty) return false;
+    final active = _resolveActiveEntry(visible);
+    return _scopeParentTokens(visible)[active.token] != null;
+  }
+
+  /// Makes [scopeId] the active scope without removing any mounted scopes.
+  ///
+  /// The active path becomes the ancestors of [scopeId]. Deeper scopes and
+  /// sibling branches stay mounted but become inactive.
+  void activateScope(String scopeId) {
+    if (_disposed) return;
+    final visible = _visibleEntries();
+    if (!visible.any((entry) => entry.scope.id == scopeId)) return;
+    _activeScopeId = scopeId;
+    _tiers.clear();
+    _query = '';
+    _groupFilterId = null;
+    _selectedIndex = 0;
+    _normalizeSelection();
+    _notifySafely();
+  }
+
+  /// Moves activation to the parent of the active scope.
+  ///
+  /// The root scope is the last stop; it cannot be popped into an empty
+  /// palette.
+  void popScope() {
+    final visible = _visibleEntries();
+    if (visible.isEmpty) return;
+
+    final active = _resolveActiveEntry(visible);
+    final parentToken = _scopeParentTokens(visible)[active.token];
+    if (parentToken == null) return;
+
+    for (final entry in visible) {
+      if (entry.token == parentToken) {
+        activateScope(entry.scope.id);
+        return;
+      }
+    }
   }
 
   /// The composed group list after applying scope modes and deduplication.
@@ -794,7 +864,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
-  /// The most specific mounted scope, or null when no scope is active.
+  /// The scope currently driving the palette, or null when no scope is mounted.
   LdCommandScope? get deepestScope {
     final scopes = activeScopes;
     return scopes.isEmpty ? null : scopes.last;
@@ -892,7 +962,7 @@ class LdCommandPaletteController extends ChangeNotifier {
     _notifySafely();
   }
 
-  List<_LdScopeEntry> _activeEntries() {
+  List<_LdScopeEntry> _visibleEntries() {
     final sorted = [..._entries]..sort((a, b) {
         final depth = a.depth.compareTo(b.depth);
         return depth != 0 ? depth : a.sequence.compareTo(b.sequence);
@@ -903,6 +973,93 @@ class LdCommandPaletteController extends ChangeNotifier {
       for (final entry in sorted)
         if (!hidden.contains(entry.token)) entry,
     ];
+  }
+
+  _LdScopeEntry _resolveActiveEntry(List<_LdScopeEntry> visible) {
+    final activeId = _activeScopeId;
+    if (activeId != null) {
+      for (final entry in visible) {
+        if (entry.scope.id == activeId) return entry;
+      }
+    }
+    return visible.last;
+  }
+
+  /// Builds parent links for the visible scope tree.
+  ///
+  /// Provider registrations carry explicit parent tokens. Manual
+  /// registrations fall back to mount order, matching [_hiddenTokens].
+  Map<Object, Object?> _scopeParentTokens(List<_LdScopeEntry> visible) {
+    final byToken = {for (final entry in visible) entry.token: entry};
+    final parents = <Object, Object?>{};
+
+    for (final entry in visible) {
+      final parentToken = entry.parentToken;
+      if (parentToken != null && byToken.containsKey(parentToken)) {
+        parents[entry.token] = parentToken;
+      }
+    }
+
+    final manual = [
+      for (final entry in visible)
+        if (entry.parentToken == null) entry,
+    ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+
+    for (var i = 0; i < manual.length; i++) {
+      final entry = manual[i];
+      for (var j = i - 1; j >= 0; j--) {
+        if (manual[j].depth < entry.depth) {
+          parents[entry.token] = manual[j].token;
+          break;
+        }
+      }
+
+      // Registration order does not always match tree order (tests and some
+      // direct controller users register children first). Fall back to the
+      // closest shallower scope so explicit activation still has an ancestor
+      // path.
+      if (parents.containsKey(entry.token)) continue;
+      _LdScopeEntry? fallback;
+      for (final candidate in manual) {
+        if (candidate.token == entry.token || candidate.depth >= entry.depth) {
+          continue;
+        }
+        if (fallback == null ||
+            candidate.depth > fallback.depth ||
+            (candidate.depth == fallback.depth &&
+                (candidate.sequence - entry.sequence).abs() < (fallback.sequence - entry.sequence).abs())) {
+          fallback = candidate;
+        }
+      }
+      if (fallback != null) {
+        parents[entry.token] = fallback.token;
+      }
+    }
+
+    return parents;
+  }
+
+  List<_LdScopeEntry> _activeEntries() {
+    final visible = _visibleEntries();
+    if (visible.isEmpty) return const [];
+    if (_activeScopeId == null) return visible;
+
+    final byToken = {for (final entry in visible) entry.token: entry};
+    final parents = _scopeParentTokens(visible);
+    final path = <_LdScopeEntry>[];
+    final seen = <Object>{};
+
+    var current = _resolveActiveEntry(visible);
+    while (seen.add(current.token)) {
+      path.add(current);
+      final parentToken = parents[current.token];
+      if (parentToken == null) break;
+      final parent = byToken[parentToken];
+      if (parent == null) break;
+      current = parent;
+    }
+
+    return path.reversed.toList();
   }
 
   /// Collects the tokens hidden by [dismissScope].

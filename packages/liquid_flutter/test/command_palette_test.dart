@@ -179,13 +179,16 @@ void main() {
     final rootField = tester.widget<TextField>(find.byType(TextField));
     expect(rootField.decoration?.hintText, 'Search root…');
 
-    // The root scope can be popped as well.
+    // The root scope is the last stop; it cannot be popped into an empty
+    // palette.
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
-    expect(controller.activeScopes, isEmpty);
+    expect(controller.activeScopes.map((scope) => scope.id), ['root']);
+    expect(controller.canPopScope, isFalse);
+    expect(find.text('Parent'), findsOneWidget);
   });
 
-  testWidgets('scope stack sits above the palette, fans out and dismisses scopes', (tester) async {
+  testWidgets('scope stack fans out and activates scopes without removing them', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -222,6 +225,10 @@ void main() {
     // The deck floats above the palette surface, not inside the search bar.
     final stackRect = tester.getRect(stack);
     final panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
+    expect(
+      tester.getRect(find.byKey(LdCommandPalette.scopeStackCollapsedKey)),
+      stackRect,
+    );
     expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top + 1));
     expect(
       tester.getRect(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))).center.dx,
@@ -238,6 +245,10 @@ void main() {
     expect(expandedStackRect.top, greaterThanOrEqualTo(16));
     expect(expandedStackRect.bottom, lessThanOrEqualTo(expandedPanelRect.top - 8));
     expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(LdCommandPalette.scopeStackExpandedKey)),
+      expandedStackRect,
+    );
     for (final (id, title) in [
       ('root', 'Root'),
       ('child', 'A much longer child scope'),
@@ -267,21 +278,88 @@ void main() {
       expect(cardRect.center.dx, closeTo(expandedPanelRect.center.dx, 1));
     }
 
-    // Dismissing a scope fades it out and removes everything nested below it.
-    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('child')));
+    // The active scope carries the counter in both layouts.
+    expect(
+      find.descendant(
+        of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+
+    final rootCardElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('root')),
+    );
+    final childCardElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('child')),
+    );
+    final grandchildCardElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+    );
+
+    // Activate an ancestor. Its descendants stay mounted but are dimmed.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('child')));
     await tester.pump();
+    expect(controller.activeScopes.map((scope) => scope.id), ['root', 'child']);
+    expect(controller.activeScopeId, 'child');
+    expect(find.text('An even longer grandchild scope'), findsOneWidget);
+    final dimmed = tester.widget<Opacity>(
+      find.ancestor(
+        of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+        matching: find.byType(Opacity),
+      ),
+    );
+    expect(dimmed.opacity, lessThan(1));
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('root'))),
+      same(rootCardElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('child'))),
+      same(childCardElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))),
+      same(grandchildCardElement),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(LdCommandPalette.scopeCardKey('child')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+        matching: find.text('3'),
+      ),
+      findsNothing,
+    );
+
+    // The same card can jump back down the tree without reopening.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('grandchild')));
+    await tester.pump();
+    expect(
+      controller.activeScopes.map((scope) => scope.id),
+      ['root', 'child', 'grandchild'],
+    );
+    expect(controller.activeScopeId, 'grandchild');
+
+    // Activating the root leaves the rest of the tree visible but inactive.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('root')));
+    await tester.pump();
+    expect(controller.activeScopes.map((scope) => scope.id), ['root']);
+    expect(controller.activeScopeId, 'root');
+    expect(find.text('A much longer child scope'), findsOneWidget);
+    expect(find.text('An even longer grandchild scope'), findsOneWidget);
+
+    // Activation keeps focus in the search field.
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
       isTrue,
     );
-    await tester.pump(const Duration(milliseconds: 250));
 
-    expect(controller.activeScopes.map((scope) => scope.id), ['root']);
-    expect(find.text('A much longer child scope'), findsNothing);
-    expect(find.text('An even longer grandchild scope'), findsNothing);
-    expect(find.text('Root command'), findsOneWidget);
-
-    // The remaining expanded card does not trap Escape.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
@@ -337,7 +415,7 @@ void main() {
     }
   });
 
-  testWidgets('scope cards fade out when dismissed', (tester) async {
+  testWidgets('scope counter stays mounted across spring transitions', (tester) async {
     ldDisableAnimations = false;
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
@@ -351,45 +429,170 @@ void main() {
       cpScope('child', title: 'Child scope', groups: [
         cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
       ]),
+      cpScope('grandchild', title: 'Grandchild scope', groups: [
+        cpGroup('grandchild', [
+          cpCommand('grandchild-command', title: 'Grandchild command'),
+        ]),
+      ]),
     ]);
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(cpHarness(controller));
     await cpOpenPalette(tester);
 
+    Finder badge() => find.descendant(
+          of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+          matching: find.text('3'),
+        );
+
+    expect(badge(), findsOneWidget);
+
+    final rootElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('root')),
+    );
+    final childElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('child')),
+    );
+    final grandchildElement = tester.element(
+      find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+    );
+    final badgeElement = tester.element(badge());
+
+    await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+
+    // The same cards and counter remain mounted in the expanded layout.
+    expect(find.byKey(LdCommandPalette.scopeCardKey('root')), findsOneWidget);
+    expect(find.byKey(LdCommandPalette.scopeCardKey('child')), findsOneWidget);
+    expect(find.byKey(LdCommandPalette.scopeCardKey('grandchild')), findsOneWidget);
+    expect(badge(), findsOneWidget);
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('root'))),
+      same(rootElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('child'))),
+      same(childElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))),
+      same(grandchildElement),
+    );
+    expect(tester.element(badge()), same(badgeElement));
+
+    // Collapsing animates the same elements back; the counter never remounts.
+    await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('grandchild')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+    expect(badge(), findsOneWidget);
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('root'))),
+      same(rootElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('child'))),
+      same(childElement),
+    );
+    expect(
+      tester.element(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))),
+      same(grandchildElement),
+    );
+    expect(tester.element(badge()), same(badgeElement));
+  });
+
+  testWidgets('collapsing keeps the active card and counter inside the stack', (tester) async {
+    ldDisableAnimations = false;
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      cpScope('root', title: 'Root', groups: [
+        cpGroup('root', [cpCommand('root-command', title: 'Root command')]),
+      ]),
+      cpScope('child', title: 'Child', groups: [
+        cpGroup('child', [cpCommand('child-command', title: 'Child command')]),
+      ]),
+      cpScope('grandchild', title: 'Grandchild', groups: [
+        cpGroup('grandchild', [
+          cpCommand('grandchild-command', title: 'Grandchild command'),
+        ]),
+      ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(cpHarness(controller));
+    await cpOpenPalette(tester);
+    await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+
+    final stack = find.byKey(LdCommandPalette.scopeStackKey);
+    final card = find.byKey(LdCommandPalette.scopeCardKey('grandchild'));
+    final badge = find.descendant(of: card, matching: find.text('3'));
+
+    await tester.tap(card);
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final stackRect = tester.getRect(stack);
+      final cardRect = tester.getRect(card);
+      final badgeRect = tester.getRect(badge);
+      expect(stackRect.top, greaterThanOrEqualTo(15));
+      expect(cardRect.top, greaterThanOrEqualTo(stackRect.top - 1));
+      expect(cardRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
+      expect(badgeRect.top, greaterThanOrEqualTo(stackRect.top - 1));
+      expect(badgeRect.bottom, lessThanOrEqualTo(stackRect.bottom + 1));
+    }
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
+    expect(badge, findsOneWidget);
+  });
+
+  testWidgets('collapsed console scope stack stays on short screens', (tester) async {
+    tester.view.physicalSize = const Size(1000, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = cpControllerWithScopes([
+      for (final (id, title) in [
+        ('root', 'Root'),
+        ('child', 'Child'),
+        ('grandchild', 'Grandchild'),
+      ])
+        cpScope(id, title: title, groups: [
+          cpGroup(id, [cpCommand('$id-command', title: '$title command')]),
+        ]),
+    ]);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      cpHarness(
+        controller,
+        presentation: LdCommandPalettePresentation.console,
+      ),
+    );
+    await cpOpenPalette(tester);
+
+    var stackRect = tester.getRect(find.byKey(LdCommandPalette.scopeStackKey));
+    var panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
+    expect(stackRect.top, greaterThanOrEqualTo(15));
+    expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top - 8));
+
     await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('child')));
-    await tester.pump();
-    expect(
-      tester.getRect(find.byKey(LdCommandPalette.scopeStackKey)).top,
-      greaterThanOrEqualTo(0),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-
-    // The dismissed card is still fading out.
-    expect(find.text('Child scope'), findsOneWidget);
-    expect(
-      tester.getRect(find.byKey(LdCommandPalette.scopeStackKey)).top,
-      greaterThanOrEqualTo(0),
-    );
-
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Child scope'), findsNothing);
-    expect(controller.activeScopes.map((scope) => scope.id), ['root']);
-
-    // Removing the last scope also fades in place before the deck disappears.
-    await tester.tap(find.byKey(LdCommandPalette.scopeCardDismissKey('root')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Root'), findsOneWidget);
+    stackRect = tester.getRect(find.byKey(LdCommandPalette.scopeStackKey));
+    panelRect = tester.getRect(find.byKey(LdCommandPalette.panelKey));
     expect(find.byKey(LdCommandPalette.scopeStackExpandedKey), findsOneWidget);
-
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byKey(LdCommandPalette.scopeStackKey), findsNothing);
-    expect(controller.activeScopes, isEmpty);
+    expect(stackRect.top, greaterThanOrEqualTo(15));
+    expect(stackRect.bottom, lessThanOrEqualTo(panelRect.top - 8));
   });
 
   testWidgets('collapsed stack clears scopes beyond the visible depth', (tester) async {

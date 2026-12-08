@@ -86,11 +86,11 @@ the contribution tree mirrors the widget tree.
   set.
 
 Scopes are composed root-to-leaf and deduplicated by command id; deeper
-commands win. Sibling scopes keep tree order. The active scopes appear as
-cards centered above the search field. Tap the stack to fan it out vertically;
-the palette moves down so the full stack stays visible. Dismissing a card
-removes that scope and all deeper scopes. Backspace on an empty query climbs
-one scope at a time.
+commands win. Sibling scopes keep tree order. Mounted scopes appear as cards
+centered above the search field. Tap the stack to fan it out vertically; the
+palette moves down so the full stack stays visible. Tapping a card makes that
+scope active while deeper and sibling scopes stay mounted but dimmed. Backspace
+on an empty query climbs one scope at a time and stops at the root.
 
 ```dart
 LdCommandScopeProvider(

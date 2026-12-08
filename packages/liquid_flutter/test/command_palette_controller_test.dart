@@ -288,6 +288,121 @@ void main() {
     });
   });
 
+  group('scope activation', () {
+    test('narrows commands to the active path without unmounting descendants', () {
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      controller.registerScope(
+        cpScope('root', groups: [
+          cpGroup('root', [cpCommand('root-command')]),
+        ]),
+        depth: 1,
+      );
+      controller.registerScope(
+        cpScope('child', groups: [
+          cpGroup('child', [cpCommand('child-command')]),
+        ]),
+        depth: 2,
+      );
+      controller.registerScope(
+        cpScope('grandchild', groups: [
+          cpGroup('grandchild', [cpCommand('grandchild-command')]),
+        ]),
+        depth: 3,
+      );
+
+      controller.activateScope('child');
+
+      expect(controller.activeScopeId, 'child');
+      expect(controller.activeScopes.map((scope) => scope.id), ['root', 'child']);
+      expect(
+        controller.mountedScopes.map((scope) => scope.id),
+        ['root', 'child', 'grandchild'],
+      );
+      expect(cpVisibleIds(controller), ['child-command', 'root-command']);
+
+      controller.activateScope('grandchild');
+      expect(
+        controller.activeScopes.map((scope) => scope.id),
+        ['root', 'child', 'grandchild'],
+      );
+      expect(
+        cpVisibleIds(controller),
+        ['grandchild-command', 'child-command', 'root-command'],
+      );
+    });
+
+    test('can switch between sibling branches', () {
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      controller.registerScope(cpScope('root'), depth: 1);
+      controller.registerScope(cpScope('child-a'), depth: 2);
+      controller.registerScope(cpScope('grandchild-a'), depth: 3);
+      controller.registerScope(cpScope('child-b'), depth: 2);
+      controller.registerScope(cpScope('grandchild-b'), depth: 3);
+
+      controller.activateScope('grandchild-a');
+      expect(
+        controller.activeScopes.map((scope) => scope.id),
+        ['root', 'child-a', 'grandchild-a'],
+      );
+      expect(controller.mountedScopes, hasLength(5));
+
+      controller.activateScope('child-b');
+      expect(
+        controller.activeScopes.map((scope) => scope.id),
+        ['root', 'child-b'],
+      );
+      expect(controller.mountedScopes, hasLength(5));
+    });
+
+    test('pop stops at the root scope', () {
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      controller.registerScope(cpScope('root'), depth: 1);
+      controller.registerScope(cpScope('child'), depth: 2);
+
+      expect(controller.canPopScope, isTrue);
+      controller.popScope();
+      expect(controller.activeScopes.map((scope) => scope.id), ['root']);
+      expect(controller.canPopScope, isFalse);
+
+      controller.popScope();
+      expect(controller.activeScopes.map((scope) => scope.id), ['root']);
+    });
+
+    test('multiple parentless roots are not popped or narrowed', () {
+      final controller = LdCommandPaletteController();
+      addTearDown(controller.dispose);
+
+      controller.registerScope(
+        cpScope('root-a', groups: [
+          cpGroup('root-a', [cpCommand('root-a-command')]),
+        ]),
+        depth: 1,
+      );
+      controller.registerScope(
+        cpScope('root-b', groups: [
+          cpGroup('root-b', [cpCommand('root-b-command')]),
+        ]),
+        depth: 1,
+      );
+
+      expect(controller.activeScopes.map((scope) => scope.id), ['root-a', 'root-b']);
+      expect(controller.activeScopeId, 'root-b');
+      expect(controller.canPopScope, isFalse);
+
+      controller.popScope();
+
+      expect(controller.activeScopes.map((scope) => scope.id), ['root-a', 'root-b']);
+      expect(cpVisibleIds(controller), contains('root-a-command'));
+      expect(cpVisibleIds(controller), contains('root-b-command'));
+    });
+  });
+
   group('filtering', () {
     late LdCommandPaletteController controller;
 
