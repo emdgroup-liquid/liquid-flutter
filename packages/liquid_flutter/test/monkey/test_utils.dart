@@ -436,6 +436,7 @@ Widget wrapMonkeyActionBuild<T extends Identifiable<IdType>, IdType>({
   LdMonkeyEffectiveLayoutMode layoutMode = LdMonkeyEffectiveLayoutMode.master,
   LdMonkeySelection<T, IdType>? selection,
   List<LdMonkeyAction<T, IdType>> actions = const [],
+  bool includeLocation = true,
 }) {
   selection ??= LdMonkeySelection<T, IdType>(
     selection: shellState.currentSelection,
@@ -450,13 +451,20 @@ Widget wrapMonkeyActionBuild<T extends Identifiable<IdType>, IdType>({
         value: shellState.controllerDelegate,
         child: Provider<LdMonkeySelection<T, IdType>>.value(
           value: selection,
-          child: Provider<LdMonkeyActionLocation>.value(
-            value: location,
+          child: LdWrapConditional(
+            condition: includeLocation,
+            builder: (context, child) => Provider<LdMonkeyActionLocation>.value(
+              value: location,
+              child: child,
+            ),
             child: Provider<LdMonkeyEffectiveLayoutMode>.value(
               value: layoutMode,
-              child: LdMonkeyActionHost<T, IdType>(
-                actions: actions,
-                child: child,
+              child: Provider<LdMonkeyActions<T, IdType>>.value(
+                value: actions,
+                child: LdMonkeyActionHost<T, IdType>(
+                  actions: actions,
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -474,6 +482,7 @@ Widget wrapMonkeyActionShortcuts<T extends Identifiable<IdType>, IdType>({
   required LdMonkeySelection<T, IdType> selection,
   LdMonkeyActionLocation location = LdMonkeyActionLocation.masterAppBar,
   LdMonkeyEffectiveLayoutMode layoutMode = LdMonkeyEffectiveLayoutMode.master,
+  List<LdMonkeyAction<T, IdType>> actions = const [],
 }) {
   return ListenableProvider<LdListController<T, IdType>>.value(
     value: repository,
@@ -487,11 +496,14 @@ Widget wrapMonkeyActionShortcuts<T extends Identifiable<IdType>, IdType>({
             value: location,
             child: Provider<LdMonkeyEffectiveLayoutMode>.value(
               value: layoutMode,
-              child: Builder(
-                builder: (context) {
-                  LdMonkeyActionScope.of<T, IdType>(context).appContext = context;
-                  return child;
-                },
+              child: Provider<LdMonkeyActions<T, IdType>>.value(
+                value: actions,
+                child: Builder(
+                  builder: (context) {
+                    LdMonkeyActionScope.of<T, IdType>(context).appContext = context;
+                    return child;
+                  },
+                ),
               ),
             ),
           ),

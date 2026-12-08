@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid/chemical_screen.dart';
+import 'package:liquid/debug/marionette_extensions.dart';
 import 'package:liquid/components/data_display/avatar.dart';
 import 'package:liquid/components/data_display/counter.dart';
 import 'package:liquid/components/data_display/icon.dart';
@@ -42,6 +43,7 @@ import 'package:liquid/components/layout/selectable_list.dart';
 import 'package:liquid/components/layout/spring.dart';
 import 'package:liquid/components/material.dart';
 
+import 'package:liquid/demos/command_palette/command_palette_demo.dart';
 import 'package:liquid/demos/layout_documentation.dart';
 import 'package:liquid/demos/movie_demo.dart';
 import 'package:liquid/demos/projects/pages.dart';
@@ -87,7 +89,9 @@ final projectRouteConfig = LdMonkeyRouteConfig.identifiableInt<Project>(itemName
 final fileRouteConfig = LdMonkeyRouteConfig.identifiableString<File>(itemName: "file");
 
 class AppRouter {
-  AppRouter();
+  AppRouter() {
+    registerExampleMarionetteExtensions(router);
+  }
 
   late final router = GoRouter(
     debugLogDiagnostics: true,
@@ -465,6 +469,11 @@ class AppRouter {
             path: "/experiments/metaball",
             pageBuilder: (context, state) =>
                 NoTransitionPage<void>(key: state.pageKey, child: const MetaballExperiment()),
+          ),
+          GoRoute(
+            path: "/components/command-palette",
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const CommandPaletteDemoPage()),
           ),
           GoRoute(
             path: "/components/markdown",

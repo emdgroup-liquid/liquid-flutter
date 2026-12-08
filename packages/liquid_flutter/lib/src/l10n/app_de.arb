@@ -165,7 +165,9 @@
   "recurrenceNMore": "{count} weitere",
   "@recurrenceNMore": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "recurrenceAt": "Um",
@@ -185,7 +187,9 @@
   "recurrenceRulesCount": "{count,plural, =0{Keine Regeln}=1{1 Regel}other{{count} Regeln}}",
   "@recurrenceRulesCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "selectDuration": "Dauer auswählen",
@@ -307,5 +311,8 @@
         "type": "int"
       }
     }
-  }
+  },
+  "groups": "Gruppen",
+  "commandPalette": "Befehlspalette",
+  "openCommandPalette": "Befehlspalette öffnen"
 }

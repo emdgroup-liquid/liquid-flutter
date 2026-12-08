@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:marionette_flutter/marionette_flutter.dart';
 
 import 'package:liquid/router.dart';
 
@@ -12,10 +13,12 @@ import 'package:provider/provider.dart';
 
 GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-final searchFocusNode = FocusNode();
-
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  if (kDebugMode) {
+    MarionetteBinding.ensureInitialized();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
   // Window callbacks for macOS
@@ -74,34 +77,24 @@ class _LiquidExampleState extends State<LiquidExample> {
       create: (context) => AppRouter(),
       child: Builder(
         builder: (BuildContext context) {
-          return CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
-                searchFocusNode.requestFocus();
-              },
-              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-                searchFocusNode.requestFocus();
-              },
-            },
-            child: LdNotificationProvider(
-              child: LdThemeProvider(
-                screenRadius: Future.value(widget.screenRadius),
-                windowMaximizedStream: LiquidFlutterWindowUtils.instance.windowMaximizedStream,
-                child: LdThemedAppBuilder(
-                  appBuilder: (context, theme) {
-                    // We use a root navigator because else our nested navigation will not work
-                    var router = context.read<AppRouter>().router;
+          return LdNotificationProvider(
+            child: LdThemeProvider(
+              screenRadius: Future.value(widget.screenRadius),
+              windowMaximizedStream: LiquidFlutterWindowUtils.instance.windowMaximizedStream,
+              child: LdThemedAppBuilder(
+                appBuilder: (context, theme) {
+                  // We use a root navigator because else our nested navigation will not work
+                  var router = context.read<AppRouter>().router;
 
-                    return MaterialApp.router(
-                      localizationsDelegates: liquidLocalizationsDelegates,
-                      locale: const Locale('en'),
-                      title: 'Liquid Design Demo',
-                      debugShowCheckedModeBanner: false,
-                      theme: theme,
-                      routerConfig: router,
-                    );
-                  },
-                ),
+                  return MaterialApp.router(
+                    localizationsDelegates: liquidLocalizationsDelegates,
+                    locale: const Locale('en'),
+                    title: 'Liquid Design Demo',
+                    debugShowCheckedModeBanner: false,
+                    theme: theme,
+                    routerConfig: router,
+                  );
+                },
               ),
             ),
           );

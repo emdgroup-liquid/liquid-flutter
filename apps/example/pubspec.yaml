@@ -50,6 +50,7 @@ dependencies:
   hooks: ^1.0.0
   responsive_builder: ^0.7.1
   reactive_forms: ^18.2.2
+  marionette_flutter: ^0.7.0
 
 dev_dependencies:
   flutter_test:

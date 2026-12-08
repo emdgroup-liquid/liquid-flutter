@@ -491,10 +491,6 @@ class LdShortcutIndicator extends StatelessWidget {
             const Icon(
               LucideIcons.chevronUp,
             ),
-          if (shortcut.shift)
-            const Icon(
-              LucideIcons.arrowBigUp,
-            ),
           if (key == "Enter")
             const Icon(
               LucideIcons.cornerDownLeft,

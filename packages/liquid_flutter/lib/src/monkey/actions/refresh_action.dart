@@ -16,6 +16,13 @@ LdMonkeyAction<T, IdType> refreshAction<T extends Identifiable<IdType>, IdType>(
             return LdTheme.of(ctx.appContext).platform.isDesktop;
           },
         ),
+        LdMonkeyActionVisibility(
+          location: LdMonkeyActionLocation.palette,
+          visibleWhenShowingSelectionControls: false,
+          isVisible: (ctx) {
+            return LdTheme.of(ctx.appContext).platform.isDesktop;
+          },
+        ),
       },
       submitConfig: (appContext) => LdMonkeySubmitConfig(
         loadingText: LiquidLocalizations.of(appContext).loading,

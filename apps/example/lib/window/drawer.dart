@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fuzzy/fuzzy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid/router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -87,6 +86,7 @@ const components = [
 
   // Navigation & Interaction
   _Component("Metaball (Experiment)", "/experiments/metaball", LucideIcons.sparkles, ComponentCategory.interaction),
+  _Component("Command Palette", "/components/command-palette", LucideIcons.command, ComponentCategory.interaction),
   _Component("Action Runner", "/components/action-runner", LucideIcons.tableOfContents, ComponentCategory.interaction),
   _Component("Breadcrumb", "/components/breadcrumb", LucideIcons.arrowRight, ComponentCategory.interaction),
   _Component("Button", "/components/button", LucideIcons.pointer, ComponentCategory.interaction),
@@ -110,23 +110,81 @@ const components = [
   _Component("Tag", "/components/tag", LucideIcons.tag, ComponentCategory.dataDisplay),
 ];
 
+/// Identifies a route chosen from the main navigation command palette.
+///
+/// The wrapper keeps app-level navigation distinguishable from command
+/// selections produced by page-specific scopes.
+class MainNavigationDestination {
+  const MainNavigationDestination(this.route);
+
+  final String route;
+}
+
+IconData _categoryIcon(ComponentCategory category) => switch (category) {
+  ComponentCategory.layout => LucideIcons.layoutDashboard,
+  ComponentCategory.formElements => LucideIcons.textCursorInput,
+  ComponentCategory.feedback => LucideIcons.bell,
+  ComponentCategory.interaction => LucideIcons.pointer,
+  ComponentCategory.dataDisplay => LucideIcons.grid3x3,
+};
+
+String _categoryTitle(ComponentCategory category) {
+  switch (category) {
+    case ComponentCategory.layout:
+      return "Layout";
+    case ComponentCategory.formElements:
+      return "Form Elements";
+    case ComponentCategory.feedback:
+      return "Feedback & Indicators";
+    case ComponentCategory.interaction:
+      return "Navigation & Interaction";
+    case ComponentCategory.dataDisplay:
+      return "Data Display";
+  }
+}
+
+/// Commands that navigate to the example app's top-level destinations.
+LdCommandScope buildMainNavigationPaletteScope() {
+  LdCommandItem destination(String id, String title, IconData icon) {
+    return LdCommand(
+      id: id,
+      title: Text(title),
+      leading: Icon(icon),
+      invoke: (invocation) {
+        invocation.close(MainNavigationDestination(id));
+        return LdCommandDisposition.dismiss;
+      },
+    );
+  }
+
+  return LdCommandScope(
+    id: 'main-navigation',
+    title: 'Go to',
+    searchHint: 'destinations',
+    leading: const Icon(LucideIcons.compass),
+    groups: [
+      LdCommandGroup(
+        id: 'home',
+        title: 'Home',
+        icon: LucideIcons.house,
+        items: [destination('/', 'Home', LucideIcons.house)],
+      ),
+      for (final category in ComponentCategory.values)
+        LdCommandGroup(
+          id: category.name,
+          title: _categoryTitle(category),
+          icon: _categoryIcon(category),
+          items: [
+            for (final component in components.where((c) => c.category == category))
+              destination(component.route, component.title, component.icon),
+          ],
+        ),
+    ],
+  );
+}
+
 class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
   AppRouter? appRouter;
-
-  List<_Component> _componentsFiltered = components;
-
-  late TextEditingController _search;
-
-  final _fuzzy = Fuzzy<_Component>(
-    components,
-    options: FuzzyOptions(
-      isCaseSensitive: false,
-      threshold: 0.3,
-      tokenSeparator: ",",
-      tokenize: true,
-      keys: [WeightedKey(name: "title", getter: (e) => e.title, weight: 1)],
-    ),
-  );
 
   final ScrollController _scrollController = ScrollController();
 
@@ -137,7 +195,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
 
   @override
   void initState() {
-    _search = TextEditingController();
     appRouter = context.read<AppRouter>();
 
     appRouter?.router.routeInformationProvider.addListener(_routeChange);
@@ -170,12 +227,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
     setState(() {});
   }
 
-  void _onQueryChanged(String query) {
-    setState(() {
-      _componentsFiltered = _fuzzy.search(query).map((e) => e.item).toList();
-    });
-  }
-
   Widget _renderComponent(BuildContext context, _Component component) {
     final isActive = GoRouterState.of(context).uri.path.startsWith(component.route);
 
@@ -187,21 +238,6 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
       },
       child: Text(component.title),
     );
-  }
-
-  String _categoryTitle(ComponentCategory category) {
-    switch (category) {
-      case ComponentCategory.layout:
-        return "Layout";
-      case ComponentCategory.formElements:
-        return "Form Elements";
-      case ComponentCategory.feedback:
-        return "Feedback & Indicators";
-      case ComponentCategory.interaction:
-        return "Navigation & Interaction";
-      case ComponentCategory.dataDisplay:
-        return "Data Display";
-    }
   }
 
   @override
@@ -330,14 +366,10 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                   ],
                 ),
 
-                LdInput(hint: "Search", onChanged: _onQueryChanged, controller: _search),
-
                 for (var category in ComponentCategory.values) ...[
-                  if (_componentsFiltered.where((e) => e.category == category).isNotEmpty) ...[
-                    LdSectionHeader(_categoryTitle(category)),
-                    for (var component in _componentsFiltered.where((e) => e.category == category))
-                      _renderComponent(context, component),
-                  ],
+                  LdSectionHeader(_categoryTitle(category)),
+                  for (var component in components.where((e) => e.category == category))
+                    _renderComponent(context, component),
                 ],
 
                 LdDrawerItemSection(
