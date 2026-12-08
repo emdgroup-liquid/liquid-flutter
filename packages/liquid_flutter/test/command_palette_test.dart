@@ -276,16 +276,19 @@ void main() {
     expect(childRect.top, lessThan(grandchildRect.top));
     for (final cardRect in [rootRect, childRect, grandchildRect]) {
       expect(cardRect.center.dx, closeTo(expandedPanelRect.center.dx, 1));
+      expect(cardRect.width, closeTo(expandedPanelRect.width, 0.01));
     }
 
-    // The active scope carries the counter in both layouts.
-    expect(
-      find.descendant(
-        of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
-        matching: find.text('3'),
-      ),
-      findsOneWidget,
-    );
+    // Every scope carries the mounted-scope counter in both layouts.
+    for (final id in ['root', 'child', 'grandchild']) {
+      expect(
+        find.descendant(
+          of: find.byKey(LdCommandPalette.scopeCardKey(id)),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+    }
 
     final rootCardElement = tester.element(
       find.byKey(LdCommandPalette.scopeCardKey('root')),
@@ -334,7 +337,7 @@ void main() {
         of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
         matching: find.text('3'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
 
     // The same card can jump back down the tree without reopening.
@@ -415,7 +418,7 @@ void main() {
     }
   });
 
-  testWidgets('scope counter stays mounted across spring transitions', (tester) async {
+  testWidgets('scope counters stay mounted across spring transitions', (tester) async {
     ldDisableAnimations = false;
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
@@ -440,67 +443,52 @@ void main() {
     await tester.pumpWidget(cpHarness(controller));
     await cpOpenPalette(tester);
 
-    Finder badge() => find.descendant(
-          of: find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
+    Finder badge(String scopeId) => find.descendant(
+          of: find.byKey(LdCommandPalette.scopeCardKey(scopeId)),
           matching: find.text('3'),
         );
 
-    expect(badge(), findsOneWidget);
+    final scopeIds = ['root', 'child', 'grandchild'];
+    for (final id in scopeIds) {
+      expect(badge(id), findsOneWidget);
+    }
 
-    final rootElement = tester.element(
-      find.byKey(LdCommandPalette.scopeCardKey('root')),
-    );
-    final childElement = tester.element(
-      find.byKey(LdCommandPalette.scopeCardKey('child')),
-    );
-    final grandchildElement = tester.element(
-      find.byKey(LdCommandPalette.scopeCardKey('grandchild')),
-    );
-    final badgeElement = tester.element(badge());
+    final cardElements = {
+      for (final id in scopeIds) id: tester.element(find.byKey(LdCommandPalette.scopeCardKey(id))),
+    };
+    final badgeElements = {
+      for (final id in scopeIds) id: tester.element(badge(id)),
+    };
 
     await tester.tap(find.byKey(LdCommandPalette.scopeStackKey));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
 
-    // The same cards and counter remain mounted in the expanded layout.
-    expect(find.byKey(LdCommandPalette.scopeCardKey('root')), findsOneWidget);
-    expect(find.byKey(LdCommandPalette.scopeCardKey('child')), findsOneWidget);
-    expect(find.byKey(LdCommandPalette.scopeCardKey('grandchild')), findsOneWidget);
-    expect(badge(), findsOneWidget);
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('root'))),
-      same(rootElement),
-    );
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('child'))),
-      same(childElement),
-    );
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))),
-      same(grandchildElement),
-    );
-    expect(tester.element(badge()), same(badgeElement));
+    // The same cards and counters remain mounted in the expanded layout.
+    for (final id in scopeIds) {
+      expect(find.byKey(LdCommandPalette.scopeCardKey(id)), findsOneWidget);
+      expect(badge(id), findsOneWidget);
+      expect(
+        tester.element(find.byKey(LdCommandPalette.scopeCardKey(id))),
+        same(cardElements[id]),
+      );
+      expect(tester.element(badge(id)), same(badgeElements[id]));
+    }
 
-    // Collapsing animates the same elements back; the counter never remounts.
+    // Collapsing animates the same elements back; counters never remount.
     await tester.tap(find.byKey(LdCommandPalette.scopeCardKey('grandchild')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
 
     expect(find.byKey(LdCommandPalette.scopeStackCollapsedKey), findsOneWidget);
-    expect(badge(), findsOneWidget);
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('root'))),
-      same(rootElement),
-    );
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('child'))),
-      same(childElement),
-    );
-    expect(
-      tester.element(find.byKey(LdCommandPalette.scopeCardKey('grandchild'))),
-      same(grandchildElement),
-    );
-    expect(tester.element(badge()), same(badgeElement));
+    for (final id in scopeIds) {
+      expect(badge(id), findsOneWidget);
+      expect(
+        tester.element(find.byKey(LdCommandPalette.scopeCardKey(id))),
+        same(cardElements[id]),
+      );
+      expect(tester.element(badge(id)), same(badgeElements[id]));
+    }
   });
 
   testWidgets('collapsing keeps the active card and counter inside the stack', (tester) async {

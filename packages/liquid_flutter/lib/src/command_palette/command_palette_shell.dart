@@ -25,8 +25,8 @@ const double _scopeCardGap = 8;
 const double _scopeCardTrailingWidth = 30;
 const double _scopeCollapsedDepthOffset = 6;
 const double _scopeSpringMass = 1;
-const double _scopeSpringConstant = 280;
-const double _scopeSpringDamping = 32;
+const double _scopeSpringConstant = 1;
+const double _scopeSpringDamping = 2;
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
@@ -842,9 +842,9 @@ class _LdCommandPaletteShellState extends State<LdCommandPaletteShell> {
       maxExpandedHeight: maxExpandedHeight,
     );
     return Positioned(
-      left: topLeft.dx + 16,
+      left: topLeft.dx,
       bottom: info.overlaySize.height - topLeft.dy + 8,
-      width: math.max(0, info.childSize.width - 32),
+      width: math.max(0, info.childSize.width),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: _ScopeStack(
@@ -1339,7 +1339,7 @@ class _ScopeStackState extends State<_ScopeStack> {
                     scope: scope,
                     active: isActive,
                     height: layout.cardHeight,
-                    badgeCount: isActive && count > 1 ? count : null,
+                    badgeCount: count,
                     actionLabel: isActive
                         ? '${widget.expanded ? 'Collapse' : 'Expand'} scope ${scope.title}'
                         : 'Activate scope ${scope.title}',
@@ -1406,27 +1406,26 @@ class _ScopeStackCard extends StatelessWidget {
     required this.height,
     required this.actionLabel,
     required this.onTap,
-    this.badgeCount,
+    required this.badgeCount,
   });
 
   final LdCommandScope scope;
   final bool active;
   final double height;
-  final int? badgeCount;
+  final int badgeCount;
   final String actionLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    final badge = badgeCount;
 
     final card = Material(
       type: MaterialType.transparency,
       child: Container(
         key: LdCommandPalette.scopeCardKey(scope.id),
+        width: double.infinity,
         height: height,
-        constraints: const BoxConstraints(maxWidth: 280),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: theme.surface,
@@ -1437,59 +1436,52 @@ class _ScopeStackCard extends StatelessWidget {
           ),
           boxShadow: [ldShadowSticky],
         ),
-        child: Align(
-          alignment: Alignment.center,
-          widthFactor: 1,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (scope.leading != null) ...[
-                IconTheme.merge(
-                  data: IconThemeData(size: 16, color: theme.textMuted),
-                  child: scope.leading!,
+        child: Row(
+          children: [
+            if (scope.leading != null) ...[
+              IconTheme.merge(
+                data: IconThemeData(size: 16, color: theme.textMuted),
+                child: scope.leading!,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                scope.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: theme.text,
+                  fontSize: theme.labelSize(LdSize.s),
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
                 ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  scope.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: theme.text,
-                    fontSize: theme.labelSize(LdSize.s),
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.none,
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: _scopeCardTrailingWidth,
+              height: 24,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor,
+                    borderRadius: theme.radius(LdSize.xs),
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: TextStyle(
+                      color: theme.primaryColorText,
+                      fontSize: theme.labelSize(LdSize.xs),
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.none,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: _scopeCardTrailingWidth,
-                height: 24,
-                child: Center(
-                  child: badge == null
-                      ? null
-                      : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: theme.primaryColor,
-                            borderRadius: theme.radius(LdSize.xs),
-                          ),
-                          child: Text(
-                            '$badge',
-                            style: TextStyle(
-                              color: theme.primaryColorText,
-                              fontSize: theme.labelSize(LdSize.xs),
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
