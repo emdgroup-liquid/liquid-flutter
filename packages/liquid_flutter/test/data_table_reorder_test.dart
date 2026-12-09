@@ -37,6 +37,7 @@ Widget _wrap(
   Widget child, {
   double width = 800,
   double height = 420,
+  double appBarPadding = 0,
 }) {
   ldDisableAnimations = true;
   return LdThemeProvider(
@@ -46,14 +47,41 @@ Widget _wrap(
       localizationsDelegates: const [LiquidLocalizations.delegate],
       home: Scaffold(
         body: MediaQuery(
-          data: MediaQueryData(size: Size(width, height)),
+          data: MediaQueryData(
+            size: Size(width, height),
+            padding: EdgeInsets.only(top: appBarPadding),
+          ),
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: SizedBox(width: width, height: height, child: child),
+            child: Padding(
+              padding: EdgeInsets.only(top: appBarPadding),
+              child: SizedBox(
+                width: width,
+                height: height - appBarPadding,
+                child: child,
+              ),
+            ),
           ),
         ),
       ),
     ),
+  );
+}
+
+/// A controlled sort that owns the manual order, which is what enables grips.
+LdSortOption<_Person, int> _reorderSort({
+  String name = 'manual',
+  bool isOn = true,
+  LdSortOptionDirection direction = LdSortOptionDirection.asc,
+  bool supportsReorder = true,
+}) {
+  return LdSortOption<_Person, int>(
+    name: name,
+    label: (context) => name,
+    icon: (context) => const SizedBox.shrink(),
+    isOn: isOn,
+    direction: direction,
+    supportsReorder: supportsReorder,
   );
 }
 
@@ -102,7 +130,7 @@ Offset _aboveRow(WidgetTester tester, int overId) {
 
 void main() {
   group('LdDataTable reorder availability', () {
-    testWidgets('grips and the header cell appear only while reordering is enabled', (tester) async {
+    testWidgets('grips and the header cell appear only while a reorderable sort is active', (tester) async {
       await tester.pumpWidget(_wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns())));
       await tester.pumpAndSettle();
 
@@ -116,7 +144,54 @@ void main() {
           LdDataTable<_Person, int>.fromList(
             rows: _people,
             columns: _columns(),
+            sort: _reorderSort(),
             reorderable: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_grip(1), findsNothing);
+
+      // A callback alone is not enough: the spec injects the grip only while a
+      // reorderable sort is active, so an uncontrolled/absent sort stays plain.
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>.fromList(
+            rows: _people,
+            columns: _columns(),
+            reorderable: true,
+            onReorder: (row, from, to) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_grip(1), findsNothing);
+
+      // A controlled sort that does not own the order (no supportsReorder) is
+      // not a reorderable sort either.
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>.fromList(
+            rows: _people,
+            columns: _columns(),
+            sort: _reorderSort(supportsReorder: false),
+            reorderable: true,
+            onReorder: (row, from, to) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_grip(1), findsNothing);
+
+      // An explicitly unsorted reorderable option hides the grips too.
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>.fromList(
+            rows: _people,
+            columns: _columns(),
+            sort: _reorderSort(isOn: false),
+            reorderable: true,
+            onReorder: (row, from, to) {},
           ),
         ),
       );
@@ -128,6 +203,7 @@ void main() {
           LdDataTable<_Person, int>.fromList(
             rows: _people,
             columns: _columns(),
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) {},
           ),
@@ -159,6 +235,7 @@ void main() {
             rows: _people,
             columns: _columns(),
             layout: LdDataTableLayout.cards,
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) {},
           ),
@@ -178,6 +255,7 @@ void main() {
           LdDataTable<_Person, int>.fromList(
             rows: _people,
             columns: _columns(),
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) {},
           ),
@@ -203,6 +281,7 @@ void main() {
             paginator: paginator,
             columns: _columns(),
             pagination: LdDataTablePaginationMode.paged,
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) => calls.add((row.id, from, to)),
           ),
@@ -231,6 +310,7 @@ void main() {
             paginator: paginator,
             columns: _columns(),
             pagination: LdDataTablePaginationMode.paged,
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) => calls.add((row.id, from, to)),
           ),
@@ -258,6 +338,7 @@ void main() {
           LdDataTable<_Person, int>(
             paginator: paginator,
             columns: _columns(),
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) => calls.add((row.id, from, to)),
           ),
@@ -293,6 +374,70 @@ void main() {
       expect(to, lessThan(20));
     });
 
+    testWidgets('edge auto-scroll follows the body viewport, not app-bar chrome', (tester) async {
+      final rows = [for (var index = 0; index < 20; index++) _Person(index + 1, 'Person ${index + 1}')];
+      final paginator = _paginator(rows: rows, pageSize: 6);
+
+      // A tall app bar shrinks the body below the padding-derived band the old
+      // implementation used. The drag rect must follow the body viewport, or the
+      // auto-scroller would assert and scroll from the middle of the body.
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>(
+            paginator: paginator,
+            columns: _columns(),
+            sort: _reorderSort(),
+            reorderable: true,
+            onReorder: (row, from, to) {},
+          ),
+          height: 380,
+          appBarPadding: 220,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final body = tester.state<ScrollableState>(
+        find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)),
+      );
+      final bodyRect = tester.getRect(
+        find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)),
+      );
+      expect(
+        bodyRect.height,
+        lessThan(200),
+        reason: 'the body viewport is shorter than the old MediaQuery-derived drag rect',
+      );
+
+      final gesture = await tester.startGesture(tester.getCenter(_grip(1)));
+      await tester.pump();
+
+      // Near the bottom edge of the body: scroll down.
+      await gesture.moveTo(Offset(bodyRect.center.dx, bodyRect.bottom - 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      await gesture.moveTo(Offset(bodyRect.center.dx, bodyRect.bottom - 2));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull);
+      expect(body.position.pixels, greaterThan(0));
+      final scrolled = body.position.pixels;
+
+      // Near the top edge of the body: scroll back up.
+      await gesture.moveTo(Offset(bodyRect.center.dx, bodyRect.top + 4));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await gesture.moveTo(Offset(bodyRect.center.dx, bodyRect.top + 2));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      expect(body.position.pixels, lessThan(scrolled));
+      expect(tester.takeException(), isNull);
+      expect(body.position.pixels, lessThan(scrolled));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('compact rows report the same global indices', (tester) async {
       final calls = <(int id, int from, int to)>[];
       final paginator = _paginator();
@@ -304,6 +449,7 @@ void main() {
             columns: _columns(),
             layout: LdDataTableLayout.cards,
             pagination: LdDataTablePaginationMode.paged,
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) => calls.add((row.id, from, to)),
           ),
@@ -341,6 +487,7 @@ void main() {
           LdDataTable<_Person, int>.fromList(
             rows: rows,
             columns: sortableColumns(),
+            sort: _reorderSort(name: 'person_name'),
             reorderable: true,
             onReorder: (row, from, to) {},
           ),

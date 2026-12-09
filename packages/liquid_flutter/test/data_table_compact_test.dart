@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/list/loading_animation.dart';
 
 class _Person with Identifiable<int> {
   const _Person(this.id, this.name, this.quantity);

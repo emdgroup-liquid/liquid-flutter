@@ -40,13 +40,19 @@ Widget _wrap(
   TextScaler textScaler = TextScaler.noScaling,
   LdThemeSize? themeSize,
   LdTheme? theme,
+  Locale? locale,
 }) {
   ldDisableAnimations = true;
   // These tests exercise the table layout, which is the desktop default.
   final resolvedTheme = theme ?? LdTheme();
   resolvedTheme.platform = LdPlatform.macos;
   return MaterialApp(
-    localizationsDelegates: const [LiquidLocalizations.delegate],
+    localizationsDelegates: const [
+      LiquidLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    supportedLocales: const [Locale('en'), Locale('de')],
+    locale: locale,
     home: Scaffold(
       body: LdThemeProvider(
         theme: resolvedTheme,
@@ -305,6 +311,119 @@ void main() {
       expect(
         tester.getSize(find.byKey(const ValueKey<int>(1))).height,
         greaterThan(compactHeight),
+      );
+    });
+
+    testWidgets('remeasures when the locale changes', (tester) async {
+      List<LdDataTableColumn<_Row>> localizedColumns() => [
+            LdDataTableColumn<_Row>(
+              name: 'name',
+              header: (context) => const Text('Name'),
+              cell: (context, row) => Text(
+                Localizations.localeOf(context).languageCode == 'de' ? '${row.name} mit deutschem Zusatz' : row.name,
+              ),
+            ),
+            LdDataTableColumn<_Row>(
+              name: 'amount',
+              header: (context) => const Text('Amount'),
+              cell: (context, row) => Text('${row.amount}'),
+            ),
+          ];
+
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Row, int>.fromList(
+            rows: const [_Row(1, 'Alexandria', 3)],
+            columns: localizedColumns(),
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final english = _secondColumnLeft(tester);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Row, int>.fromList(
+            rows: const [_Row(1, 'Alexandria', 3)],
+            columns: localizedColumns(),
+          ),
+          locale: const Locale('de'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        _secondColumnLeft(tester),
+        greaterThan(english),
+        reason: 'a locale change that alters Cell text must trigger a remeasurement',
+      );
+    });
+
+    testWidgets('remeasures when widthCacheKey changes', (tester) async {
+      Widget table(String name, Object? cacheKey) => LdDataTable<_Row, int>.fromList(
+            rows: const [_Row(1, 'placeholder', 3)],
+            columns: [
+              LdDataTableColumn<_Row>(
+                name: 'name',
+                header: (context) => const Text('Name'),
+                cell: (context, row) => Text(name),
+              ),
+              LdDataTableColumn<_Row>(
+                name: 'amount',
+                header: (context) => const Text('Amount'),
+                cell: (context, row) => Text('${row.amount}'),
+              ),
+            ],
+            widthCacheKey: cacheKey,
+          );
+
+      await tester.pumpWidget(_wrap(table('Al', 0)));
+      await tester.pumpAndSettle();
+      final narrow = _secondColumnLeft(tester);
+
+      await tester.pumpWidget(_wrap(table('Alexandria the third of her name', 1)));
+      await tester.pumpAndSettle();
+
+      expect(
+        _secondColumnLeft(tester),
+        greaterThan(narrow),
+        reason: 'bumping widthCacheKey must remeasure Cells whose output changed',
+      );
+    });
+
+    testWidgets('a clamped cell wraps over multiple lines when maxLines > 1', (tester) async {
+      Widget table(int maxLines) => LdDataTable<_Row, int>.fromList(
+            rows: const [_Row(1, _veryLongName, 7)],
+            columns: [
+              LdDataTableColumn<_Row>(
+                name: 'name',
+                header: (context) => const Text('Name'),
+                cell: (context, row) => Text(row.name),
+                maxWidth: 120,
+                maxLines: maxLines,
+              ),
+              LdDataTableColumn<_Row>(
+                name: 'amount',
+                header: (context) => const Text('Amount'),
+                cell: (context, row) => Text('${row.amount}'),
+              ),
+            ],
+            showSeparators: false,
+          );
+
+      await tester.pumpWidget(_wrap(table(1)));
+      await tester.pumpAndSettle();
+      final singleLineHeight = tester.getSize(find.byKey(const ValueKey<int>(1))).height;
+
+      await tester.pumpWidget(_wrap(table(2)));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byKey(const ValueKey<int>(1))).height,
+        greaterThan(singleLineHeight),
+        reason: 'maxLines: 2 must wrap the clamped Cell instead of clipping it to one line',
       );
     });
   });
