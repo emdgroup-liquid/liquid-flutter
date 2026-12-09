@@ -110,7 +110,7 @@ void main() {
     testWidgets('header and body share one horizontal offset', (tester) async {
       final rows = _rows(6);
       await tester.pumpWidget(
-        _wrapBounded(_table(rows), width: 200, height: 300),
+        _wrapBounded(_table(rows), width: 120, height: 300),
       );
       await tester.pumpAndSettle();
 
