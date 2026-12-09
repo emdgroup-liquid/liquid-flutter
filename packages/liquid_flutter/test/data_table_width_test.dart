@@ -314,6 +314,47 @@ void main() {
       );
     });
 
+    testWidgets('keeps measured widths for the first frame of a density change', (tester) async {
+      final theme = LdTheme();
+      Widget table(LdTableDensity density) => _table(
+            const [_Row(1, 'Alexandria', 3), _Row(2, 'Bartholomew Montgomery', 7)],
+            density: density,
+            showSeparators: false,
+          );
+
+      await tester.pumpWidget(
+        _wrap(table(LdTableDensity.compact), theme: theme),
+      );
+      await tester.pumpAndSettle();
+
+      final left = tester.getTopLeft(find.text('Bartholomew Montgomery')).dx;
+      final width = tester.getSize(find.text('Bartholomew Montgomery')).width;
+      final secondLeft = _secondColumnLeft(tester);
+
+      // Exactly the first frame after the density change: the measurement cache
+      // was invalidated, but the previous widths must stay visible instead of
+      // collapsing to the equal-share fallback.
+      await tester.pumpWidget(
+        _wrap(table(LdTableDensity.relaxed), theme: theme),
+      );
+
+      expect(
+        tester.getTopLeft(find.text('Bartholomew Montgomery')).dx,
+        moreOrLessEquals(left),
+        reason: 'the cell must not jump to the equal-share fallback column width',
+      );
+      expect(
+        tester.getSize(find.text('Bartholomew Montgomery')).width,
+        moreOrLessEquals(width),
+      );
+      expect(_secondColumnLeft(tester), moreOrLessEquals(secondLeft));
+
+      // The new pass commits after its measurements reported.
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_secondColumnLeft(tester), moreOrLessEquals(secondLeft));
+    });
+
     testWidgets('remeasures when the locale changes', (tester) async {
       List<LdDataTableColumn<_Row>> localizedColumns() => [
             LdDataTableColumn<_Row>(

@@ -142,9 +142,20 @@ typedef LdDataTableRowContextMenuBuilder<T> = Widget Function(
 /// Row renders a leading selection control (a checkbox in
 /// [LdDataTableSelectionMode.multi], a radio in
 /// [LdDataTableSelectionMode.single]) and a leading selection column is added
-/// to the header and the body, including Compact Rows. Tapping the Row body
-/// still runs [onRowPressed] and never toggles selection; only the control
-/// does. The header control selects or deselects all *loaded* Rows.
+/// to the header and the body, including Compact Rows. The whole leading cell —
+/// the full Row height and its horizontal padding, not only the small control —
+/// toggles that Row, and the matching header cell toggles select-all. The header
+/// control selects or deselects all *loaded* Rows, and selected Rows are tinted
+/// so the selection is visible next to the checked control.
+///
+/// The Row body keeps [onRowPressed] as its primary action, and adds the
+/// selection shortcuts users expect: Shift+click extends the range from the
+/// selection anchor, Cmd/Ctrl+click toggles that one Row, and with no
+/// [onRowPressed] a plain body click toggles the Row instead. In
+/// [LdDataTableSelectionMode.multi] on desktop, holding Shift and dragging over
+/// the loaded Rows draws a rectangular marquee that adds every intersecting Row
+/// to the selection it started with. Single-select never marquees and always
+/// replaces the selection.
 ///
 /// Selection is controlled by [selectedIds] when it is non-null, otherwise the
 /// table keeps its own selection. Changes are reported as a `Set<IdType>` of
@@ -328,8 +339,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// controlled set.
   final Set<IdType>? selectedIds;
 
-  /// Called with the new selection whenever a row control, a shift range or
-  /// the select-all control changes it.
+  /// Called with the new selection whenever a row control, a Row body
+  /// shortcut, a shift range, the marquee or the select-all control changes it.
   ///
   /// The reported set contains row [Identifiable.id]s, so callers can act on
   /// them without inspecting widgets. Providing this callback is what enables
@@ -720,6 +731,38 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     widget.onSelectionChange?.call(Set<IdType>.unmodifiable(next));
   }
 
+  /// Handles a tap on a Row body, honouring the modifiers selection understands.
+  ///
+  /// Shift extends the range from the selection anchor, Cmd/Ctrl toggles the Row
+  /// and a plain tap keeps [LdDataTable.onRowPressed] as the primary action. A
+  /// table without a primary action toggles the Row instead, so it stays usable.
+  void _onRowBodyActivated(BuildContext context, T row) {
+    if (_suppressRowBodyTap) return;
+
+    if (_showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi) {
+      final keyboard = HardwareKeyboard.instance;
+      if (keyboard.isShiftPressed) {
+        // Reporting `true` makes the shared handler extend the anchor range.
+        _onRowSelectionChanged(row, true);
+        return;
+      }
+      if (keyboard.isMetaPressed || keyboard.isControlPressed) {
+        _onRowSelectionChanged(row, !_selection.contains(row.id));
+        return;
+      }
+    }
+
+    final onPressed = widget.onRowPressed;
+    if (onPressed != null) {
+      onPressed(context, row);
+      return;
+    }
+
+    if (_showSelectionControls) {
+      _onRowSelectionChanged(row, !_selection.contains(row.id));
+    }
+  }
+
   /// Whether the reorder grip Column is rendered and dragging is wired up.
   ///
   /// Reordering is only meaningful while a *reorderable sort* is active: the
@@ -766,6 +809,61 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         () => GlobalKey(debugLabel: 'ld_data_table_reorder_row_$id'),
       );
 
+  // ---------------------------------------------------------------------------
+  // Marquee (rectangular) selection
+  // ---------------------------------------------------------------------------
+
+  /// Key of the table Stack, used to convert marquee pointer positions into
+  /// local coordinates for the translucent overlay.
+  final GlobalKey _marqueeStackKey = GlobalKey(debugLabel: 'ld_data_table_marquee_stack');
+
+  /// One key per loaded Row id, used to intersect Row bounds with the marquee.
+  final Map<IdType, GlobalKey> _marqueeRowKeys = {};
+
+  GlobalKey _marqueeRowKey(IdType id) => _marqueeRowKeys.putIfAbsent(
+        id,
+        () => GlobalKey(debugLabel: 'ld_data_table_marquee_row_$id'),
+      );
+
+  /// Whether a marquee can start in the current build.
+  ///
+  /// Set while building the table layout: it is only true for desktop,
+  /// multi-select tables with visible selection controls.
+  bool _marqueeEnabled = false;
+
+  /// Combined width of the leading control columns (reorder grip + selection),
+  /// captured while building so a marquee never starts on top of them.
+  double _marqueeLeadingWidth = 0;
+
+  /// Global position the armed marquee started at, or `null` when idle.
+  Offset? _marqueeStart;
+
+  /// Last global pointer position while a marquee is armed.
+  Offset? _marqueePointer;
+
+  /// The selection at marquee start, which the dragged Rows are unioned with.
+  Set<IdType> _marqueeBaseSelection = <IdType>{};
+
+  /// Rows the marquee currently intersects, used as a live preview.
+  Set<IdType> _marqueePreview = <IdType>{};
+
+  /// The marquee rectangle in the table Stack's local coordinates, or `null`.
+  Rect? _marqueeRect;
+
+  /// Whether the pointer moved far enough to turn the armed press into a drag.
+  bool _marqueeDragging = false;
+
+  /// Body scrollable that a marquee auto-scrolls, captured when it arms.
+  ScrollableState? _marqueeScrollable;
+
+  EdgeDraggingAutoScroller? _marqueeAutoScroller;
+
+  /// A Row body tap that should be ignored because a marquee consumed the drag.
+  bool _suppressRowBodyTap = false;
+
+  /// Minimum pointer travel before an armed Shift press becomes a marquee.
+  static const double _marqueeDragThreshold = 4;
+
   /// Whether an initial fetch was attempted or the paginator arrived with data.
   ///
   /// Distinguishes "not fetched yet" (loading) from "fetched and empty" (empty),
@@ -775,19 +873,40 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   /// Running maximum intrinsic content width per Column name.
   ///
+  /// This is the *visible* cache: it is only replaced when a measurement pass
+  /// completed, so a density, theme or text-scale change never flashes
+  /// equal-width fallback Columns for a frame while the new pass runs.
+  ///
   /// Excludes the horizontal Cell padding that the table adds around content.
   final Map<String, double> _contentWidths = {};
+
+  /// Content widths collected by the measurement pass that is currently running.
+  ///
+  /// Swapped into [_contentWidths] atomically once every header and every loaded
+  /// Row reported a size, so the table never renders a mix of old and new
+  /// widths.
+  final Map<String, double> _pendingContentWidths = {};
+
+  /// Header Columns that already reported a size during the current pass.
+  final Set<String> _reportedHeaderColumns = {};
+
+  /// Whether a measurement pass is running and will replace [_contentWidths].
+  bool _pendingMeasurement = false;
 
   /// Rows whose Cells were already measured, together with the measured value.
   ///
   /// Keyed by row id so a page that is loaded later only measures its own rows.
-  /// The value identity also catches a row that was updated in place.
+  /// The value identity also catches a row that was updated in place. Cleared
+  /// whenever a new measurement pass starts.
   final Map<IdType, T> _measuredRows = {};
 
   /// Running maximum intrinsic width of the actions of any Row.
   ///
   /// Excludes the horizontal padding of the reserved actions Column.
   double? _actionsContentWidth;
+
+  /// Action width collected by the measurement pass that is currently running.
+  double? _pendingActionsContentWidth;
 
   /// Rows whose actions were already measured.
   ///
@@ -948,6 +1067,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   @override
   void dispose() {
     _reorderAutoScroller?.stopAutoScroll();
+    _marqueeAutoScroller?.stopAutoScroll();
     _retryController.dispose();
     _rowFocus.dispose();
     _tableFocusNode.dispose();
@@ -1395,6 +1515,180 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Marquee (rectangular) selection
+  // ---------------------------------------------------------------------------
+
+  /// Pretends a Row body tap was consumed, so a marquee that ended with a tiny
+  /// drag cannot also toggle the Row it started on.
+  void _suppressNextRowBodyTap() {
+    _suppressRowBodyTap = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _suppressRowBodyTap = false);
+  }
+
+  /// Arms a marquee when Shift was held while pressing on a loaded Row body.
+  ///
+  /// Presses on the leading control columns (reorder grip and selection cell)
+  /// are ignored so those controls and their own drags keep working.
+  void _onMarqueePointerDown(PointerDownEvent event) {
+    if (!_marqueeEnabled || _marqueeStart != null) return;
+    if (!HardwareKeyboard.instance.isShiftPressed) return;
+
+    final hit = _rowBoundsAt(event.position);
+    if (hit == null) return;
+
+    // Ignore the leading control columns: their own gestures own those pixels.
+    if (event.position.dx < hit.rect.left + _marqueeLeadingWidth) return;
+
+    _marqueeStart = event.position;
+    _marqueePointer = event.position;
+    _marqueeBaseSelection = {..._selection};
+    _marqueePreview = <IdType>{};
+    _marqueeRect = null;
+    _marqueeDragging = false;
+    _marqueeScrollable = _marqueeScrollableFor(hit.id);
+  }
+
+  /// Tracks the pointer and turns the armed press into a marquee once it moves.
+  void _onMarqueePointerMove(PointerMoveEvent event) {
+    if (_marqueeStart == null) return;
+    _marqueePointer = event.position;
+
+    if (!_marqueeDragging) {
+      if ((event.position - _marqueeStart!).distance < _marqueeDragThreshold) return;
+      _marqueeDragging = true;
+      final scrollable = _marqueeScrollable;
+      final canAutoScroll = scrollable != null &&
+          scrollable.position.hasContentDimensions &&
+          scrollable.position.maxScrollExtent > scrollable.position.minScrollExtent;
+      _marqueeAutoScroller?.stopAutoScroll();
+      _marqueeAutoScroller = canAutoScroll
+          ? EdgeDraggingAutoScroller(
+              scrollable,
+              onScrollViewScrolled: _onMarqueeAutoScroll,
+              velocityScalar: 50,
+            )
+          : null;
+    }
+
+    _updateMarqueeSelection();
+  }
+
+  /// Commits the rows the marquee added to the selection.
+  void _onMarqueePointerUp(PointerUpEvent event) {
+    if (_marqueeStart == null) return;
+    final wasDragging = _marqueeDragging;
+    final preview = _marqueePreview;
+    final base = _marqueeBaseSelection;
+
+    _stopMarquee();
+    if (!wasDragging) return;
+
+    // A tiny drag can still produce a tap; the marquee already decided.
+    _suppressNextRowBodyTap();
+
+    final next = {...base, ...preview};
+    if (preview.isNotEmpty) {
+      // Continue a following shift-click from the last row the marquee touched.
+      final rows = _displayRows();
+      for (var index = rows.length - 1; index >= 0; index--) {
+        if (preview.contains(rows[index].id)) {
+          _selectionAnchor = rows[index].id;
+          break;
+        }
+      }
+    }
+    if (setEquals(next, _selection)) return;
+    _applySelection(next);
+  }
+
+  /// Abandons an armed or active marquee without changing the selection.
+  void _onMarqueePointerCancel(PointerCancelEvent event) {
+    if (_marqueeStart == null) return;
+    _stopMarquee();
+  }
+
+  /// Clears every trace of the marquee and rebuilds to drop the overlay.
+  void _stopMarquee() {
+    _marqueeAutoScroller?.stopAutoScroll();
+    _marqueeAutoScroller = null;
+    _marqueeScrollable = null;
+    _marqueeStart = null;
+    _marqueePointer = null;
+    _marqueeBaseSelection = <IdType>{};
+    _marqueePreview = <IdType>{};
+    _marqueeDragging = false;
+    if (!mounted) return;
+    setState(() => _marqueeRect = null);
+  }
+
+  /// Keeps the marquee rectangle and preview in sync while the body scrolls.
+  void _onMarqueeAutoScroll() {
+    if (!mounted || _marqueeStart == null || !_marqueeDragging) return;
+    _updateMarqueeSelection();
+  }
+
+  /// Recomputes the rectangle and the Rows it intersects.
+  ///
+  /// Only loaded Rows with a laid-out render box participate, so a marquee can
+  /// never reach an unloaded slot.
+  void _updateMarqueeSelection() {
+    final start = _marqueeStart;
+    final pointer = _marqueePointer;
+    if (start == null || pointer == null) return;
+
+    final globalRect = Rect.fromPoints(start, pointer);
+    final box = _marqueeStackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final localRect = box.globalToLocal(globalRect.topLeft) & globalRect.size;
+
+    final preview = <IdType>{};
+    for (final row in _displayRows()) {
+      final rowBox = _marqueeRowKeys[row.id]?.currentContext?.findRenderObject() as RenderBox?;
+      if (rowBox == null || !rowBox.hasSize) continue;
+      final rowRect = rowBox.localToGlobal(Offset.zero) & rowBox.size;
+      if (globalRect.overlaps(rowRect)) preview.add(row.id);
+    }
+
+    setState(() {
+      _marqueeRect = localRect;
+      _marqueePreview = preview;
+    });
+    _marqueeAutoScroller?.startAutoScrollIfNecessary(_marqueeDragRect(pointer));
+  }
+
+  /// Band around the pointer that drives marquee edge auto-scroll.
+  ///
+  /// Mirrors the reorder drag band so both drags feel the same, and follows the
+  /// actual body viewport instead of the app's padding.
+  Rect _marqueeDragRect(Offset globalPosition) {
+    final box = _marqueeScrollable?.context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || box.size.isEmpty) {
+      return Rect.fromCenter(center: globalPosition, width: 1, height: 1);
+    }
+    final viewport = box.localToGlobal(Offset.zero) & box.size;
+    final band = math.max(1.0, math.min(48.0, viewport.height / 4));
+    return Rect.fromCenter(center: globalPosition, width: 1, height: band * 2);
+  }
+
+  /// The loaded Row whose bounds contain [position], with its rect.
+  ({IdType id, Rect rect})? _rowBoundsAt(Offset position) {
+    for (final row in _displayRows()) {
+      final box = _marqueeRowKeys[row.id]?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.contains(position)) return (id: row.id, rect: rect);
+    }
+    return null;
+  }
+
+  /// The body scrollable a marquee started on [id] auto-scrolls.
+  ScrollableState? _marqueeScrollableFor(IdType id) {
+    final context = _marqueeRowKeys[id]?.currentContext;
+    if (context == null) return null;
+    return context.findAncestorStateOfType<ScrollableState>();
+  }
+
   /// The page slots the body renders, including not-yet-loaded gaps.
   List<_LdDataTableSlot<T>> _slots() {
     return _isPaged ? _pagedSlots() : _scrollSlots();
@@ -1744,14 +2038,21 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
   }
 
-  /// Drops every measured width so the next frame measures from scratch.
+  /// Starts a new measurement pass without dropping the visible widths.
   ///
-  /// Safe to call from `build`: it only mutates the cache and invalidates the
+  /// The previous [contentWidths] stay on screen while the pass runs, so a
+  /// density, theme or text-scale change never renders equal-width fallback
+  /// Columns for a frame. The pass is swapped in atomically by
+  /// [_maybeCommitMeasurements] once everything reported.
+  ///
+  /// Safe to call from `build`: it only mutates the caches and invalidates the
   /// measurement widgets' keys, it never calls `setState`.
   void _invalidateMeasurements() {
-    _contentWidths.clear();
+    _pendingContentWidths.clear();
+    _reportedHeaderColumns.clear();
+    _pendingActionsContentWidth = null;
+    _pendingMeasurement = true;
     _measuredRows.clear();
-    _actionsContentWidth = null;
     _measuredActionsRows.clear();
     _measurementGeneration++;
   }
@@ -1787,6 +2088,15 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// Records the measured width of a Column's header label.
   void _onHeaderMeasured(String columnName, double width) {
     if (!mounted) return;
+    if (_pendingMeasurement) {
+      _reportedHeaderColumns.add(columnName);
+      final current = _pendingContentWidths[columnName];
+      if (current == null || width > current) {
+        _pendingContentWidths[columnName] = width;
+      }
+      _maybeCommitMeasurements();
+      return;
+    }
     final current = _contentWidths[columnName];
     if (current != null && width <= current) return;
     setState(() => _contentWidths[columnName] = width);
@@ -1796,6 +2106,19 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   void _onCellMeasured(T row, String columnName, double width) {
     if (!mounted) return;
     final alreadyMeasured = identical(_measuredRows[row.id], row);
+
+    if (_pendingMeasurement) {
+      final current = _pendingContentWidths[columnName];
+      if (current == null || width > current) {
+        _pendingContentWidths[columnName] = width;
+      }
+      if (!alreadyMeasured) {
+        _measuredRows[row.id] = row;
+        _maybeCommitMeasurements();
+      }
+      return;
+    }
+
     final current = _contentWidths[columnName];
     final grew = current == null || width > current;
     if (alreadyMeasured && !grew) return;
@@ -1812,6 +2135,19 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   void _onActionsMeasured(T row, double width) {
     if (!mounted) return;
     final alreadyMeasured = identical(_measuredActionsRows[row.id], row);
+
+    if (_pendingMeasurement) {
+      final current = _pendingActionsContentWidth;
+      if (current == null || width > current) {
+        _pendingActionsContentWidth = width;
+      }
+      if (!alreadyMeasured) {
+        _measuredActionsRows[row.id] = row;
+        _maybeCommitMeasurements();
+      }
+      return;
+    }
+
     final current = _actionsContentWidth;
     final grew = current == null || width > current;
     if (alreadyMeasured && !grew) return;
@@ -1820,6 +2156,28 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       if (grew) {
         _actionsContentWidth = width;
       }
+    });
+  }
+
+  /// Swaps a completed measurement pass into the visible widths.
+  ///
+  /// A pass is complete once every header Column and every currently loaded Row
+  /// reported. Only then do the new widths replace the old ones, which is what
+  /// keeps the layout stable while a remeasurement runs.
+  void _maybeCommitMeasurements() {
+    if (!mounted || !_pendingMeasurement) return;
+    if (_reportedHeaderColumns.length < widget.columns.length) return;
+    if (_measuredRows.length < _loadedRows().length) return;
+    setState(() {
+      _contentWidths
+        ..clear()
+        ..addAll(_pendingContentWidths);
+      final pendingActions = _pendingActionsContentWidth;
+      if (pendingActions != null) _actionsContentWidth = pendingActions;
+      _pendingContentWidths.clear();
+      _reportedHeaderColumns.clear();
+      _pendingActionsContentWidth = null;
+      _pendingMeasurement = false;
     });
   }
 
@@ -1869,6 +2227,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
     final hasBoundedHeight = constraints.hasBoundedHeight;
 
+    // Compact Rows never marquee-select; the table layout below sets these.
+    _marqueeEnabled = false;
+    _marqueeLeadingWidth = 0;
+
     if (_useCompactLayout(theme, constraints.maxWidth)) {
       return _buildCompactLayout(
         context,
@@ -1888,6 +2250,11 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
     final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
 
+    final marqueeEnabled =
+        _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi && theme.platform.isDesktop;
+    _marqueeEnabled = marqueeEnabled;
+    _marqueeLeadingWidth = reorderWidth + selectionWidth;
+
     final body = _buildBody(
       context,
       bounded: hasBoundedHeight,
@@ -1900,6 +2267,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
 
     final table = Stack(
+      key: _marqueeStackKey,
       children: [
         // Header and body live in a single horizontal viewport, so their
         // horizontal offsets can never drift apart. Only the body scrolls
@@ -1933,10 +2301,21 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           ),
         ),
         _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
+        if (_marqueeRect != null) _buildMarqueeOverlay(theme, _marqueeRect!),
       ],
     );
 
-    if (!_showPagedFooter) return table;
+    final interactiveTable = marqueeEnabled
+        ? Listener(
+            onPointerDown: _onMarqueePointerDown,
+            onPointerMove: _onMarqueePointerMove,
+            onPointerUp: _onMarqueePointerUp,
+            onPointerCancel: _onMarqueePointerCancel,
+            child: table,
+          )
+        : table;
+
+    if (!_showPagedFooter) return interactiveTable;
 
     // The footer spans the viewport rather than the (possibly wider) table
     // content, so it never drifts with horizontal scrolling.
@@ -1944,9 +2323,28 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasBoundedHeight) Expanded(child: table) else table,
+        if (hasBoundedHeight) Expanded(child: interactiveTable) else interactiveTable,
         _buildPaginationFooter(context),
       ],
+    );
+  }
+
+  /// The translucent rectangle painted while a marquee drag selects Rows.
+  Widget _buildMarqueeOverlay(LdTheme theme, Rect rect) {
+    return Positioned(
+      left: rect.left,
+      top: rect.top,
+      width: math.max(rect.width, 1),
+      height: math.max(rect.height, 1),
+      child: IgnorePointer(
+        child: Container(
+          key: const ValueKey('ld-data-table-marquee'),
+          decoration: BoxDecoration(
+            color: theme.primaryColor.withAlpha(50),
+            border: Border.all(color: theme.primaryColor),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2080,12 +2478,13 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               density: widget.density,
               isOdd: index.isOdd,
               onRowPressed: widget.onRowPressed,
+              onRowBodyActivated: _showSelectionControls ? () => _onRowBodyActivated(context, row) : null,
               focusNode: _rowFocus.nodeFor(row.id),
               actions: actionsByRow[row.id] ?? const [],
               actionsWidthCap: widget.actionsColumnWidth,
               showSelectionControl: _showSelectionControls,
               selectionMode: widget.selectionMode,
-              isSelected: _selection.contains(row.id),
+              isSelected: _isRowSelected(row.id),
               onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
               reorderGrip: reorderIndex == null ? null : _buildReorderGrip(row, reorderIndex),
             );
@@ -2444,24 +2843,31 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       hasFiller: hasFiller,
       isOdd: index.isOdd,
       onRowPressed: widget.onRowPressed,
+      onRowBodyActivated: _showSelectionControls ? () => _onRowBodyActivated(context, row) : null,
       focusNode: _rowFocus.nodeFor(row.id),
       showSelectionControl: _showSelectionControls,
       selectionMode: widget.selectionMode,
-      isSelected: _selection.contains(row.id),
+      isSelected: _isRowSelected(row.id),
       onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
       reorderWidth: reorderIndex == null ? 0 : reorderWidth,
       reorderGrip: reorderIndex == null ? null : _buildReorderGrip(row, reorderIndex),
     );
+
+    // A stable key per loaded Row lets a marquee drag intersect Row bounds.
+    final keyedRow = _marqueeEnabled ? KeyedSubtree(key: _marqueeRowKey(row.id), child: rowWidget) : rowWidget;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showSeparators && index > 0) const LdDivider(),
-        widget.rowContextMenuBuilder?.call(context, row, rowWidget) ?? rowWidget,
+        widget.rowContextMenuBuilder?.call(context, row, keyedRow) ?? keyedRow,
       ],
     );
   }
+
+  /// Whether [id] renders as selected, including a live marquee preview.
+  bool _isRowSelected(IdType id) => _selection.contains(id) || _marqueePreview.contains(id);
 
   Widget _buildEmpty(BuildContext context) {
     if (widget.emptyBuilder != null) {
@@ -2733,6 +3139,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final textStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s);
+    final verticalPadding = _rowVerticalPadding(density) + 2;
 
     return Container(
       decoration: BoxDecoration(
@@ -2741,59 +3148,81 @@ class _LdDataTableHeader<T> extends StatelessWidget {
           bottom: BorderSide(color: theme.border, width: theme.borderWidth),
         ),
       ),
-      padding: EdgeInsets.symmetric(vertical: _rowVerticalPadding(density) + 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (reorderWidth > 0)
-            SizedBox(
-              key: const ValueKey('ld-data-table-reorder-header'),
-              width: reorderWidth,
-              child: const SizedBox.shrink(),
-            ),
-          if (selectionWidth > 0) _buildSelectionCell(context),
-          for (var index = 0; index < columns.length; index++)
-            SizedBox(
-              width: widths[index],
-              child: columns[index].isSortable
-                  ? _LdDataTableSortHeader<T>(
-                      key: ValueKey('ld-data-table-sort-${columns[index].name}'),
-                      column: columns[index],
-                      direction: sortDirectionFor(columns[index]),
-                      textStyle: textStyle,
-                      onPressed: () => onSortColumn(columns[index]),
-                    )
-                  : _LdDataTableHeaderLabel<T>(
-                      column: columns[index],
-                      textStyle: textStyle,
-                    ),
-            ),
-          if (actionsWidth > 0)
-            SizedBox(
-              key: const ValueKey('ld-data-table-actions-header'),
-              width: actionsWidth,
-              child: const SizedBox.shrink(),
-            ),
-          if (hasFiller) const Spacer(),
-        ],
+      // The vertical padding lives inside each header cell (below), so the whole
+      // cell — not just its label or control — is the hit target and the
+      // hover/focus highlight covers the padded area. `IntrinsicHeight` plus
+      // `stretch` then makes every cell exactly as tall as the header, which is
+      // what turns the leading selection cell into a full-height target.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (reorderWidth > 0)
+              SizedBox(
+                key: const ValueKey('ld-data-table-reorder-header'),
+                width: reorderWidth,
+                child: const SizedBox.shrink(),
+              ),
+            if (selectionWidth > 0) _buildSelectionCell(context, verticalPadding),
+            for (var index = 0; index < columns.length; index++)
+              SizedBox(
+                width: widths[index],
+                child: columns[index].isSortable
+                    ? _LdDataTableSortHeader<T>(
+                        key: ValueKey('ld-data-table-sort-${columns[index].name}'),
+                        column: columns[index],
+                        direction: sortDirectionFor(columns[index]),
+                        textStyle: textStyle,
+                        verticalPadding: verticalPadding,
+                        onPressed: () => onSortColumn(columns[index]),
+                      )
+                    : _LdDataTableHeaderLabel<T>(
+                        column: columns[index],
+                        textStyle: textStyle,
+                        verticalPadding: verticalPadding,
+                      ),
+              ),
+            if (actionsWidth > 0)
+              SizedBox(
+                key: const ValueKey('ld-data-table-actions-header'),
+                width: actionsWidth,
+                child: const SizedBox.shrink(),
+              ),
+            if (hasFiller) const Spacer(),
+          ],
+        ),
       ),
     );
   }
 
   /// Leading header cell that hosts the select-all control.
-  Widget _buildSelectionCell(BuildContext context) {
+  ///
+  /// The entire padded cell toggles select-all, not only the small checkbox, so
+  /// the header behaves like a full-height target. A tap on the checkbox itself
+  /// still wins the gesture arena and toggles exactly once.
+  Widget _buildSelectionCell(BuildContext context, double verticalPadding) {
     final selectAll = onSelectAllChanged;
     return SizedBox(
       width: selectionWidth,
       child: selectAll == null
           ? const SizedBox.shrink()
-          : _LdDataTableLeadingCell(
-              child: _LdDataTableSelectionControl(
-                controlKey: const ValueKey('ld-data-table-select-all'),
-                mode: LdDataTableSelectionMode.multi,
-                checked: allSelected,
-                semanticsLabel: LiquidLocalizations.of(context).select,
-                onChanged: selectAll,
+          : MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => selectAll(!allSelected),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: verticalPadding),
+                  child: _LdDataTableLeadingCell(
+                    child: _LdDataTableSelectionControl(
+                      controlKey: const ValueKey('ld-data-table-select-all'),
+                      mode: LdDataTableSelectionMode.multi,
+                      checked: allSelected,
+                      semanticsLabel: LiquidLocalizations.of(context).select,
+                      onChanged: selectAll,
+                    ),
+                  ),
+                ),
               ),
             ),
     );
@@ -2809,24 +3238,31 @@ class _LdDataTableHeaderLabel<T> extends StatelessWidget {
   final LdDataTableColumn<T> column;
   final TextStyle textStyle;
 
+  /// Vertical padding that keeps the header and the Rows optically aligned.
+  final double verticalPadding;
+
   const _LdDataTableHeaderLabel({
     required this.column,
     required this.textStyle,
+    required this.verticalPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     final label = column.semanticsLabel;
-    return Semantics(
-      header: true,
-      container: true,
-      label: label,
-      excludeSemantics: label != null,
-      child: _LdDataTableCell<T>(
-        column: column,
-        maxLines: 1,
-        textStyle: textStyle,
-        child: column.header(context),
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: verticalPadding),
+      child: Semantics(
+        header: true,
+        container: true,
+        label: label,
+        excludeSemantics: label != null,
+        child: _LdDataTableCell<T>(
+          column: column,
+          maxLines: 1,
+          textStyle: textStyle,
+          child: column.header(context),
+        ),
       ),
     );
   }
@@ -2841,6 +3277,9 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
   final LdDataTableColumn<T> column;
   final LdSortOptionDirection? direction;
   final TextStyle textStyle;
+
+  /// Vertical padding that keeps the header and the Rows optically aligned.
+  final double verticalPadding;
   final VoidCallback onPressed;
 
   const _LdDataTableSortHeader({
@@ -2848,6 +3287,7 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
     required this.column,
     required this.direction,
     required this.textStyle,
+    required this.verticalPadding,
     required this.onPressed,
   });
 
@@ -2870,8 +3310,13 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
       null => LucideIcons.arrowUpDown,
     };
 
+    // The vertical padding is part of the content, so the touchable surface and
+    // its hover/focus highlight span the whole cell instead of only the label.
     final content = Padding(
-      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.paddingSize(size: LdSize.s),
+        vertical: verticalPadding,
+      ),
       child: Row(
         mainAxisAlignment: _headerMainAxisAlignment(column.alignment),
         children: [
@@ -2942,6 +3387,12 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final bool hasFiller;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
+
+  /// Handles a tap on the Row body, including Shift and Cmd/Ctrl pathways.
+  ///
+  /// `null` falls back to [onRowPressed], which keeps Rows without selection
+  /// behaving exactly as before.
+  final VoidCallback? onRowBodyActivated;
   final bool showSelectionControl;
   final LdDataTableSelectionMode selectionMode;
   final bool isSelected;
@@ -2969,6 +3420,7 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.hasFiller,
     required this.isOdd,
     required this.onRowPressed,
+    this.onRowBodyActivated,
     required this.showSelectionControl,
     required this.selectionMode,
     required this.isSelected,
@@ -2985,8 +3437,9 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     final textStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
 
     Widget buildRow(LdColorBundle? colors) {
-      return Container(
-        color: colors?.surface ?? context.surfaceColor,
+      final baseColor = colors?.surface ?? context.surfaceColor;
+      final rowContainer = Container(
+        color: isSelected ? _selectedRowBackground(theme, baseColor) : baseColor,
         padding: EdgeInsets.symmetric(vertical: verticalPadding),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -2996,19 +3449,9 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
                 width: reorderWidth,
                 child: _LdDataTableLeadingCell(child: reorderGrip!),
               ),
-            if (showSelectionControl)
-              SizedBox(
-                width: selectionWidth,
-                child: _LdDataTableLeadingCell(
-                  child: _LdDataTableSelectionControl(
-                    controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
-                    mode: selectionMode,
-                    checked: isSelected,
-                    semanticsLabel: LiquidLocalizations.of(context).select,
-                    onChanged: onSelectionChanged,
-                  ),
-                ),
-              ),
+            // The selection control itself lives in the full-height overlay
+            // below, so a Row only reserves the Column's width here.
+            if (showSelectionControl) SizedBox(width: selectionWidth),
             for (var index = 0; index < columns.length; index++)
               SizedBox(
                 width: widths[index],
@@ -3032,20 +3475,59 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
           ],
         ),
       );
+
+      if (!showSelectionControl) return rowContainer;
+
+      // The leading selection cell spans the whole Row height — including the
+      // vertical padding — so the Row can be selected without hitting the small
+      // checkbox exactly. A tap on the checkbox still wins the gesture arena, so
+      // it never toggles twice.
+      return Stack(
+        children: [
+          rowContainer,
+          PositionedDirectional(
+            start: reorderGrip != null ? reorderWidth : 0,
+            top: 0,
+            bottom: 0,
+            width: selectionWidth,
+            child: _LdDataTableRowSelectionCell(
+              onTap: () => onSelectionChanged(!isSelected),
+              child: _LdDataTableSelectionControl(
+                controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
+                mode: selectionMode,
+                checked: isSelected,
+                semanticsLabel: LiquidLocalizations.of(context).select,
+                onChanged: onSelectionChanged,
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     final onPressed = onRowPressed;
+    final onBodyTap = onRowBodyActivated ?? (onPressed == null ? null : () => onPressed(context, row));
     final rowKey = ValueKey('ld-data-table-row-${row.id}');
     final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
 
     if (onPressed == null) {
+      Widget content = buildRow(null);
+      if (onBodyTap != null) {
+        // Selection-only Rows are still tappable; without a primary action a
+        // plain tap toggles the Row (see `_onRowBodyActivated`).
+        content = GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onBodyTap,
+          child: content,
+        );
+      }
       return _wrapRowSemantics(
         context,
         _LdDataTableRowFocus(
           key: rowKey,
           focusNode: focusNode,
           indicatorKey: indicatorKey,
-          child: buildRow(null),
+          child: content,
         ),
       );
     }
@@ -3060,13 +3542,12 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
         // a tap on an actual focusable widget still moves focus by itself.
         allowTapOutside: true,
         onPressedKeys: _rowActivationKeys,
-        onPressed: () => onPressed(context, row),
+        onPressed: onBodyTap ?? () => onPressed(context, row),
         builder: (context, status, child) {
-          final content = buildRow(neutralGhostColor(theme, status));
-          if (!status.focus) return content;
-          return _LdDataTableFocusRing(
-            key: indicatorKey,
-            child: content,
+          return _LdDataTableFocusRingProbe(
+            focusNode: focusNode,
+            indicatorKey: indicatorKey,
+            child: buildRow(neutralGhostColor(theme, status)),
           );
         },
       ),
@@ -3416,6 +3897,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final LdTableDensity density;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
+
+  /// Handles a tap on the card body, including Shift and Cmd/Ctrl pathways.
+  final VoidCallback? onRowBodyActivated;
   final List<Widget> actions;
   final double? actionsWidthCap;
   final bool showSelectionControl;
@@ -3436,6 +3920,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.density,
     required this.isOdd,
     required this.onRowPressed,
+    this.onRowBodyActivated,
     required this.actions,
     required this.actionsWidthCap,
     required this.showSelectionControl,
@@ -3459,6 +3944,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     final titleStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.m);
     final labelStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s, color: theme.textMuted);
     final valueStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+    final controlSize = _selectionControlSize(theme);
+    final selectionGap = theme.paddingSize(size: spacing);
+    final gripGap = reorderGrip == null ? 0.0 : controlSize + selectionGap;
 
     // The title keeps its own line so a leading selection control (#215) and
     // trailing actions (#217) can join it later. The touchable surface below
@@ -3479,17 +3967,12 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
               children: [
                 if (reorderGrip != null) ...[
                   reorderGrip!,
-                  SizedBox(width: theme.paddingSize(size: spacing)),
+                  SizedBox(width: selectionGap),
                 ],
+                // The control itself lives in the full-height overlay below, so
+                // the title line only reserves the leading cell's width here.
                 if (showSelectionControl) ...[
-                  _LdDataTableSelectionControl(
-                    controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
-                    mode: selectionMode,
-                    checked: isSelected,
-                    semanticsLabel: LiquidLocalizations.of(context).select,
-                    onChanged: onSelectionChanged,
-                  ),
-                  SizedBox(width: theme.paddingSize(size: spacing)),
+                  SizedBox(width: controlSize + selectionGap),
                 ],
                 Expanded(
                   child: DefaultTextStyle(
@@ -3531,8 +4014,52 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     );
 
     final onPressed = onRowPressed;
+    final onBodyTap = onRowBodyActivated ?? (onPressed == null ? null : () => onPressed(context, row));
     final rowKey = ValueKey('ld-data-table-row-${row.id}');
     final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
+    final cardColor = isSelected ? _selectedRowBackground(theme, context.surfaceColor) : null;
+
+    Widget cardBody() {
+      final padded = cardColor == null
+          ? Padding(padding: padding, child: content)
+          : Container(color: cardColor, padding: padding, child: content);
+
+      // The leading selection cell spans the whole card height — including the
+      // card padding — so the Row can be selected without hitting the small
+      // checkbox exactly. A tap on the checkbox still wins the gesture arena,
+      // so it never toggles twice.
+      final body = !showSelectionControl
+          ? padded
+          : Stack(
+              children: [
+                padded,
+                PositionedDirectional(
+                  start: padding.left + gripGap,
+                  top: 0,
+                  bottom: 0,
+                  width: controlSize + selectionGap,
+                  child: _LdDataTableCompactSelectionCell(
+                    topPadding: padding.top,
+                    onTap: () => onSelectionChanged(!isSelected),
+                    child: _LdDataTableSelectionControl(
+                      controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
+                      mode: selectionMode,
+                      checked: isSelected,
+                      semanticsLabel: LiquidLocalizations.of(context).select,
+                      onChanged: onSelectionChanged,
+                    ),
+                  ),
+                ),
+              ],
+            );
+
+      if (onBodyTap == null) return body;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onBodyTap,
+        child: body,
+      );
+    }
 
     return Semantics(
       key: ValueKey('ld-data-table-row-semantics-${row.id}'),
@@ -3548,7 +4075,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
                 focusNode: focusNode,
                 indicatorKey: indicatorKey,
                 borderRadius: theme.radius(LdSize.m),
-                child: Padding(padding: padding, child: content),
+                child: cardBody(),
               )
             : LdTouchableSurface(
                 key: rowKey,
@@ -3556,16 +4083,17 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
                 isOdd: isOdd,
                 allowTapOutside: true,
                 onPressedKeys: _rowActivationKeys,
-                onPressed: () => onPressed(context, row),
+                onPressed: onBodyTap ?? () => onPressed(context, row),
                 builder: (context, status, child) {
+                  final base = neutralGhostColor(theme, status).surface;
                   final card = Container(
-                    color: neutralGhostColor(theme, status).surface,
+                    color: isSelected ? _selectedRowBackground(theme, base) : base,
                     padding: padding,
                     child: content,
                   );
-                  if (!status.focus) return card;
-                  return _LdDataTableFocusRing(
-                    key: indicatorKey,
+                  return _LdDataTableFocusRingProbe(
+                    focusNode: focusNode,
+                    indicatorKey: indicatorKey,
                     borderRadius: theme.radius(LdSize.m),
                     child: card,
                   );
@@ -3744,6 +4272,44 @@ class _LdDataTableRowFocus extends StatefulWidget {
 }
 
 class _LdDataTableRowFocusState extends State<_LdDataTableRowFocus> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focused = widget.focusNode?.hasPrimaryFocus ?? false;
+    widget.focusNode?.addListener(_onFocusChanged);
+    FocusManager.instance.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LdDataTableRowFocus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode?.removeListener(_onFocusChanged);
+      widget.focusNode?.addListener(_onFocusChanged);
+    }
+    _focused = widget.focusNode?.hasPrimaryFocus ?? false;
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode?.removeListener(_onFocusChanged);
+    FocusManager.instance.removeListener(_onFocusChanged);
+    super.dispose();
+  }
+
+  /// Rebuilds only when the Row itself gained or lost primary focus.
+  ///
+  /// `hasFocus` would also flip when a descendant control takes focus, which
+  /// would light the whole Row up just because its checkbox was checked.
+  void _onFocusChanged() {
+    if (!mounted) return;
+    final focused = widget.focusNode?.hasPrimaryFocus ?? false;
+    if (focused == _focused) return;
+    setState(() => _focused = focused);
+  }
+
   @override
   Widget build(BuildContext context) {
     final node = widget.focusNode;
@@ -3752,7 +4318,7 @@ class _LdDataTableRowFocusState extends State<_LdDataTableRowFocus> {
     return Focus(
       focusNode: node,
       onFocusChange: (_) => setState(() {}),
-      child: node.hasFocus
+      child: _focused
           ? _LdDataTableFocusRing(
               key: widget.indicatorKey,
               borderRadius: widget.borderRadius,
@@ -3761,6 +4327,143 @@ class _LdDataTableRowFocusState extends State<_LdDataTableRowFocus> {
           : widget.child,
     );
   }
+}
+
+/// Paints the Row focus ring only while the Row itself holds primary focus.
+///
+/// A Row's [FocusNode.hasFocus] is also true when a descendant (for example its
+/// checkbox) is focused, which would light the whole Row up on every check.
+/// [FocusNode.hasPrimaryFocus] narrows it to keyboard navigation of the Row, and
+/// listening to [FocusManager] keeps the ring in sync when a descendant takes
+/// primary focus without the Row losing `hasFocus`.
+class _LdDataTableFocusRingProbe extends StatefulWidget {
+  const _LdDataTableFocusRingProbe({
+    required this.focusNode,
+    required this.indicatorKey,
+    required this.child,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final FocusNode? focusNode;
+  final Key indicatorKey;
+  final Widget child;
+  final BorderRadius borderRadius;
+
+  @override
+  State<_LdDataTableFocusRingProbe> createState() => _LdDataTableFocusRingProbeState();
+}
+
+class _LdDataTableFocusRingProbeState extends State<_LdDataTableFocusRingProbe> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focused = widget.focusNode?.hasPrimaryFocus ?? false;
+    widget.focusNode?.addListener(_onFocusChanged);
+    FocusManager.instance.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LdDataTableFocusRingProbe oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode?.removeListener(_onFocusChanged);
+      widget.focusNode?.addListener(_onFocusChanged);
+    }
+    _focused = widget.focusNode?.hasPrimaryFocus ?? false;
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode?.removeListener(_onFocusChanged);
+    FocusManager.instance.removeListener(_onFocusChanged);
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!mounted) return;
+    final focused = widget.focusNode?.hasPrimaryFocus ?? false;
+    if (focused == _focused) return;
+    setState(() => _focused = focused);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_focused) return widget.child;
+    return _LdDataTableFocusRing(
+      key: widget.indicatorKey,
+      borderRadius: widget.borderRadius,
+      child: widget.child,
+    );
+  }
+}
+
+/// The leading selection cell of a table Row, tappable over the whole Row height.
+class _LdDataTableRowSelectionCell extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _LdDataTableRowSelectionCell({
+    required this.child,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _LdDataTableLeadingCell(child: child),
+      ),
+    );
+  }
+}
+
+/// The leading selection cell of a Compact Row, tappable over the card height.
+class _LdDataTableCompactSelectionCell extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  /// Distance from the top of the card to the title line's content.
+  final double topPadding;
+
+  const _LdDataTableCompactSelectionCell({
+    required this.child,
+    required this.onTap,
+    required this.topPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final size = _selectionControlSize(theme);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: size, height: size, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Base colour of a selected Row: a subtle primary tint over [base].
+///
+/// It keeps the hover and press colours from [neutralGhostColor] visible while
+/// making the selection readable in light and dark themes.
+Color _selectedRowBackground(LdTheme theme, Color base) {
+  final tint = theme.primaryColor.withAlpha(theme.isDark ? 46 : 20);
+  return Color.alphaBlend(tint, base);
 }
 
 /// Pads a leading control (selection control or reorder grip) inside its cell.
