@@ -456,9 +456,10 @@ void main() {
         debounceTime: Duration.zero,
         fetchListFunction: (parameters) async {
           await gated.future;
+          final end = math.min(parameters.offset + parameters.pageSize, _people.length);
           return LdListPage<_Person>(
-            newItems: _people.sublist(parameters.offset, 10),
-            hasMore: true,
+            newItems: _people.sublist(parameters.offset, end),
+            hasMore: end < _people.length,
             total: _people.length,
           );
         },

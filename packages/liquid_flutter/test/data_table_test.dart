@@ -311,6 +311,32 @@ void main() {
       expect(pressed?.id, 2);
     });
 
+    testWidgets('trims line-height leading around cell and header text', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const trimmed = TextHeightBehavior(
+        applyHeightToFirstAscent: false,
+        applyHeightToLastDescent: false,
+      );
+
+      final cellStyle = tester.widget<DefaultTextStyle>(
+        find.ancestor(of: find.text('Alice'), matching: find.byType(DefaultTextStyle)).first,
+      );
+      final headerStyle = tester.widget<DefaultTextStyle>(
+        find.ancestor(of: find.text('Name'), matching: find.byType(DefaultTextStyle)).first,
+      );
+
+      // Leading above the first ascent makes glyphs sit low inside a centred
+      // Row, so table text trims it like LdText does.
+      expect(cellStyle.textHeightBehavior, trimmed);
+      expect(headerStyle.textHeightBehavior, trimmed);
+    });
+
     testWidgets('density drives the row spacing', (tester) async {
       Future<double> rowHeight(LdTableDensity density) async {
         await tester.pumpWidget(

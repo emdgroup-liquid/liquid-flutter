@@ -19,6 +19,17 @@ import 'package:provider/provider.dart';
 /// a floor, so the very first frame already looks like a table.
 const double _minimumUnmeasuredColumnWidth = 96;
 
+/// Trims the line-height leading above the first ascent and below the last
+/// descent of table text.
+///
+/// Without it a multi-line-height paragraph carries extra leading at the top
+/// that makes glyphs sit low inside a vertically centred Row or header. This is
+/// the same height behaviour [LdText] applies, so table text matches body copy.
+const TextHeightBehavior _tableTextHeightBehavior = TextHeightBehavior(
+  applyHeightToFirstAscent: false,
+  applyHeightToLastDescent: false,
+);
+
 /// The layout an `LdDataTable` uses to render its rows.
 ///
 /// [auto] follows the theme's platform and honours
@@ -2627,6 +2638,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             children: [
               DefaultTextStyle(
                 style: headerStyle,
+                textHeightBehavior: _tableTextHeightBehavior,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 child: column.header(context),
@@ -2655,6 +2667,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               onWidth: (width) => _onCellMeasured(row, column.name, width),
               child: DefaultTextStyle(
                 style: cellStyle,
+                textHeightBehavior: _tableTextHeightBehavior,
                 maxLines: column.maxLines,
                 overflow: TextOverflow.ellipsis,
                 softWrap: column.maxLines > 1,
@@ -3339,6 +3352,7 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
           Flexible(
             child: DefaultTextStyle(
               style: textStyle,
+              textHeightBehavior: _tableTextHeightBehavior,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               child: column.header(context),
@@ -3609,6 +3623,7 @@ class _LdDataTableCell<T> extends StatelessWidget {
     final theme = LdTheme.of(context, listen: true);
     final content = DefaultTextStyle(
       style: textStyle,
+      textHeightBehavior: _tableTextHeightBehavior,
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       softWrap: maxLines > 1,
@@ -4002,6 +4017,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
                 Expanded(
                   child: DefaultTextStyle(
                     style: titleStyle,
+                    textHeightBehavior: _tableTextHeightBehavior,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
@@ -4159,6 +4175,7 @@ class _LdDataTableCompactLine extends StatelessWidget {
         Expanded(
           child: DefaultTextStyle(
             style: labelStyle,
+            textHeightBehavior: _tableTextHeightBehavior,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             child: label,
@@ -4171,6 +4188,7 @@ class _LdDataTableCompactLine extends StatelessWidget {
             alignment: alignment,
             child: DefaultTextStyle(
               style: valueStyle,
+              textHeightBehavior: _tableTextHeightBehavior,
               maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
               softWrap: maxLines > 1,
