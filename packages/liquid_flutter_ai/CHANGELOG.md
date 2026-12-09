@@ -1,3 +1,71 @@
+## 0.0.1-7
+Released on: 12/9/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdAgentMarkdownReply** ([lib/src/bubbles/agent_markdown.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-ad2929379b12ae71f91e697b38ebf598d159a36b445b8b2b8cf90d9c8c4de552))
+- ❇️ Param added in default constructor: `animateAppear` (named, optional, default: true)
+- ❇️ Property added: `animateAppear`
+
+**`class` LdApprovalCard** ([lib/src/bubbles/approval.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-9d4423e73b2197bb06c50b3e0b39cdcc27332d1f6f7f32d5a5afb47cc6a2d449))
+- ❇️ Param added in default constructor: `animateAppear` (named, optional, default: true)
+- ❇️ Property added: `animateAppear`
+
+**`class` LdConversationEntrance** ([lib/src/conversation/appear.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-2eb9b52d7434a6aa8b298876a40241946ef003462b7bfe4331b142f439df7f89))
+- ❇️ Class added: `LdConversationEntrance`
+
+**`enum` LdMessageDelivery** ([lib/src/models/outgoing.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-748e619b29a2beaa11ebcabc0c5182a976836a66558dd19ecef2316abbd0cf8f))
+- ❇️ Property added: `queued`
+
+**`class` LdOutgoingMessage** ([lib/src/models/outgoing.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-748e619b29a2beaa11ebcabc0c5182a976836a66558dd19ecef2316abbd0cf8f))
+- ❇️ Param added in default constructor: `intent` (named, optional, default: LdSendIntent.steer)
+- ❇️ Property added: `intent`
+
+**`class` LdOutgoingScope** ([lib/src/send/outgoing_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-be161b18dfb059256b1c0c2e92a3e4c9b7dcd9d6fa1e29099a295fc6dd6691cb))
+- ❇️ Param added in default constructor: `sendNow` (named, optional)
+- ❇️ Property added: `sendNow`
+
+**`class` LdOutgoingScopeState** ([lib/src/send/outgoing_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-be161b18dfb059256b1c0c2e92a3e4c9b7dcd9d6fa1e29099a295fc6dd6691cb))
+- ❇️ Param added in default constructor: `sendNow` (named, optional)
+- ❇️ Param added in method `updateHost`: `sendNow` (named, optional)
+- ❇️ Params added in method `submit`: `intent` (named, optional, default: LdSendIntent.steer), `queue` (named, optional, default: false)
+- ❇️ Method added: `sendQueuedNow`
+
+**`enum` LdSendIntent** ([lib/src/models/outgoing.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-748e619b29a2beaa11ebcabc0c5182a976836a66558dd19ecef2316abbd0cf8f))
+- ❇️ Enum added: `LdSendIntent`
+
+**`class` LdSystemPromptCard** ([lib/src/bubbles/system_prompt.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-43035594631b3fb78c305d29d36a5d0f463e79285afd6a82a12b687845cf38c3))
+- ❇️ Param added in default constructor: `animateAppear` (named, optional, default: true)
+- ❇️ Property added: `animateAppear`
+
+**`class` LdUserBubble** ([lib/src/bubbles/user_bubble.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-71d988565bbff9775ee880b42a6c650f781e298b75c7ced6736b75da406c0c70))
+- ❇️ Param added in default constructor: `onSendNow` (named, optional)
+- ❇️ Property added: `onSendNow`
+
+#### 👀 Patch changes
+
+**`class` LdOutgoingScopeState** ([lib/src/send/outgoing_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-be161b18dfb059256b1c0c2e92a3e4c9b7dcd9d6fa1e29099a295fc6dd6691cb))
+- ❇️ Properties added: `_sendNow`, `_intents`, `_queued`
+- ❇️ Method added: `_outgoingMessage`
+
+**`class` LdUserBubble** ([lib/src/bubbles/user_bubble.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-71d988565bbff9775ee880b42a6c650f781e298b75c7ced6736b75da406c0c70))
+- ❇️ Method added: `_buildQueued`
+
+**`class` _LdComposeBarState** ([lib/src/compose/compose_bar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-d04104682d6247ded49e232303bb5e9ed61a8e52d7545c7c140134d40f87781a))
+- ❇️ Param added in method `_handleSend`: `intent` (named, optional, default: LdSendIntent.steer)
+- ❇️ Methods added: `_handleSendNow`, `_buildSendControl`
+
+**`class` _LdConversationState** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Properties added: `_newItemIds`, `_itemsSeeded`
+- ➖ Methods annotation removed: `initState` (@protected), `initState` (@mustCallSuper)
+- ➕ Method annotation added: `initState` (@override)
+- ❇️ Method added: `_trackNewItems`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-6..liquid_flutter_ai/v0.0.1-7#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-8` to `^23.0.0-18`
+
 ## 0.0.1-6
 Released on: 11/25/2026, changelog automatically generated.
 
