@@ -9,6 +9,7 @@ export 'monkey_route_tree.dart';
 
 export 'monkey_detail_modal.dart';
 export 'monkey_master_page.dart';
+export 'ld_monkey_data_table.dart';
 export 'monkey_detail_state.dart';
 export 'monkey_shell.dart';
 export 'monkey_selection.dart';
