@@ -41,6 +41,7 @@
   },
   "edit": "Edit",
   "select": "Select",
+  "reorderRow": "Reorder row",
   "filter": "Filter",
   "apply": "Apply",
   "activeFilters": "Active Filters",

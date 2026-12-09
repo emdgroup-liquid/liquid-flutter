@@ -358,5 +358,6 @@
   "sortDescending": "absteigend",
   "paginationRange": "{start}–{end} von {total}",
   "previousPage": "Vorherige Seite",
-  "nextPage": "Nächste Seite"
+  "nextPage": "Nächste Seite",
+  "reorderRow": "Zeile verschieben"
 }

@@ -318,6 +318,12 @@ abstract class LiquidLocalizations {
   /// **'Select'**
   String get select;
 
+  /// No description provided for @reorderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder row'**
+  String get reorderRow;
+
   /// No description provided for @filter.
   ///
   /// In en, this message translates to:

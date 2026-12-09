@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show setEquals;
@@ -163,6 +164,14 @@ typedef LdDataTableRowContextMenuBuilder<T> = Widget Function(
 /// [onRowPressed]. [rowContextMenuBuilder] wraps every Row so callers can attach
 /// a context menu. Both work in the table layout and in Compact Rows.
 ///
+/// Reordering is opt-in through [reorderable] and [onReorder]. When enabled, a
+/// leading grip Column is injected into the header and every Row (and every
+/// Compact Row), and dragging a Row by its grip reports the Row together with
+/// the global paginator indices it moved between. Dragging only starts on the
+/// grip, so it never fights a Row tap or horizontal scrolling, and only loaded
+/// Rows participate: the drop indicator and edge auto-scroll are clamped to the
+/// loaded Rows the user can see.
+///
 /// Column widths are content-driven: each Column is as wide as the widest of its
 /// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
 /// When the Columns are narrower than the pane a trailing filler absorbs the
@@ -245,6 +254,47 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// the Row, so an adapter can inject per-item context actions. The table does
   /// not provide a context menu itself and never imports such a library.
   final LdDataTableRowContextMenuBuilder<T>? rowContextMenuBuilder;
+
+  /// Whether Rows can be reordered by dragging a leading grip.
+  ///
+  /// Defaults to `false`. Reordering is only available when [onReorder] is also
+  /// provided; a `reorderable` table without a callback renders like a plain
+  /// table, because there is nowhere to report the new order.
+  ///
+  /// While enabled, a leading grip Column is added to the header, to every Row
+  /// and to every Compact Row. It participates in width measurement, so the
+  /// other Columns stay aligned. A drag starts on the grip only (never on the
+  /// Row body), so it cannot fight [onRowPressed], selection controls or
+  /// horizontal scrolling. A drop indicator shows where the Row will land and
+  /// edge auto-scroll walks the loaded Rows only; a drop always targets a
+  /// loaded Row, never an unloaded slot or a position outside the table.
+  ///
+  /// Dragging happens within the Rows the table currently shows: every loaded
+  /// Row in [LdDataTablePaginationMode.scroll], the current page in
+  /// [LdDataTablePaginationMode.paged]. Use [onReorder] to persist the move;
+  /// the table never reorders its own rows, because the paginator owns the
+  /// order.
+  ///
+  /// Reordering and local sorting are mutually exclusive: while reordering is
+  /// enabled the table does not sort loaded Rows itself, even when the active
+  /// sort Column declares an [LdDataTableColumn.comparator]. A local sort would
+  /// contradict the global indices reported to [onReorder]. Sort through
+  /// [onSortChange] (a server- or route-owned order) instead, which is how
+  /// manual order is usually reached in the first place.
+  final bool reorderable;
+
+  /// Called when a Row was dropped at a new position.
+  ///
+  /// [row] is the dragged Row. [fromIndex] and [toIndex] are **global**
+  /// paginator indices, so a paginated source can persist the move across
+  /// pages: the index already includes the page offset (in
+  /// [LdDataTablePaginationMode.paged]) and the paginator's position of the Row
+  /// (in [LdDataTablePaginationMode.scroll]).
+  ///
+  /// [toIndex] is the index of the Row the dragged Row takes the place of. Drop
+  /// the Row after the last loaded Row and [toIndex] is that last Row's index.
+  /// The callback is not invoked when the Row is dropped where it started.
+  final void Function(T row, int fromIndex, int toIndex)? onReorder;
 
   /// How many rows can be selected at once.
   ///
@@ -341,6 +391,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.rowActions,
     this.actionsColumnWidth,
     this.rowContextMenuBuilder,
+    this.reorderable = false,
+    this.onReorder,
     this.selectionMode = LdDataTableSelectionMode.multi,
     this.selectedIds,
     this.onSelectionChange,
@@ -380,6 +432,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     LdDataTableRowActions<T>? rowActions,
     double? actionsColumnWidth,
     LdDataTableRowContextMenuBuilder<T>? rowContextMenuBuilder,
+    bool reorderable = false,
+    void Function(T row, int fromIndex, int toIndex)? onReorder,
     LdDataTableSelectionMode selectionMode = LdDataTableSelectionMode.multi,
     Set<IdType>? selectedIds,
     ValueChanged<Set<IdType>>? onSelectionChange,
@@ -407,6 +461,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       rowActions: rowActions,
       actionsColumnWidth: actionsColumnWidth,
       rowContextMenuBuilder: rowContextMenuBuilder,
+      reorderable: reorderable,
+      onReorder: onReorder,
       selectionMode: selectionMode,
       selectedIds: selectedIds,
       onSelectionChange: onSelectionChange,
@@ -533,6 +589,38 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     }
     widget.onSelectionChange?.call(Set<IdType>.unmodifiable(next));
   }
+
+  /// Whether the reorder grip Column is rendered and dragging is wired up.
+  ///
+  /// Reordering needs both the opt-in flag and a callback: without a callback
+  /// there is nowhere to report the new order, so the grip stays hidden.
+  bool get _reorderEnabled => widget.reorderable && widget.onReorder != null;
+
+  /// The id of the Row currently being dragged, or `null`.
+  IdType? _reorderDragId;
+
+  /// The local insertion index the drop indicator currently shows, or `null`.
+  ///
+  /// `0` is above the first loaded Row, `rowCount` is below the last one.
+  int? _reorderDropIndex;
+
+  /// The last global pointer position seen during a reorder drag.
+  ///
+  /// The drop index is derived from this instead of the drag feedback's
+  /// position, so the pointer (and not the feedback's anchor) decides the drop.
+  Offset? _reorderPointer;
+
+  /// Auto-scrolls the body while a dragged Row is held near its top or bottom
+  /// edge. `null` while no drag is active.
+  EdgeDraggingAutoScroller? _reorderAutoScroller;
+
+  /// One key per Row id, used to measure Row bounds for the drop indicator.
+  final Map<IdType, GlobalKey> _reorderRowKeys = {};
+
+  GlobalKey _reorderRowKey(IdType id) => _reorderRowKeys.putIfAbsent(
+        id,
+        () => GlobalKey(debugLabel: 'ld_data_table_reorder_row_$id'),
+      );
 
   /// Whether an initial fetch was attempted or the paginator arrived with data.
   ///
@@ -663,6 +751,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       // A different action builder can produce different action widths.
       _invalidateMeasurements();
     }
+    if ((!widget.reorderable || widget.onReorder == null || !identical(oldWidget.paginator, widget.paginator)) &&
+        _reorderDragId != null) {
+      // Reordering disappeared mid-drag: forget the drag instead of reporting
+      // indices the new widget tree no longer supports.
+      _abortReorder();
+    }
     if (!_sameSort(oldWidget.sort, widget.sort)) {
       // A new sort means a new result set, so paging has to start over.
       _resetPageIndex();
@@ -710,6 +804,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   @override
   void dispose() {
+    _reorderAutoScroller?.stopAutoScroll();
     _retryController.dispose();
     widget.paginator.removeListener(_onPaginatorChanged);
     super.dispose();
@@ -824,7 +919,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   List<T> _loadedRows() {
     final rows = widget.paginator.items.whereType<T>().toList(growable: false);
     final sort = _effectiveSort;
-    if (sort == null || !sort.isOn || widget.onSortChange != null) return rows;
+    // Reordering suppresses local sorting: the global indices reported to
+    // onReorder follow the displayed order, and a local sort would contradict
+    // them.
+    if (sort == null || !sort.isOn || widget.onSortChange != null || _reorderEnabled) return rows;
 
     final comparator = _columnForSort(sort)?.comparator;
     if (comparator == null) return rows;
@@ -849,6 +947,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   /// Whether rows are reordered locally instead of by a sort callback.
   bool get _sortsLocally {
+    // Reordering and local sorting contradict each other: see [reorderable].
+    if (_reorderEnabled) return false;
     final sort = _effectiveSort;
     return sort != null && sort.isOn && widget.onSortChange == null && _columnForSort(sort)?.comparator != null;
   }
@@ -881,6 +981,246 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return _stableSort(rows, comparator, sort.direction);
     }
     return rows;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reordering
+  // ---------------------------------------------------------------------------
+
+  /// Width of the leading grip Column.
+  ///
+  /// The grip has a fixed icon size, so the width comes from the theme instead
+  /// of a measurement pass, but it is part of the table width, the header, the
+  /// Rows and the skeletons so every other Column stays aligned.
+  double _reorderColumnWidth(LdTheme theme) {
+    return _selectionControlSize(theme) + theme.paddingSize(size: LdSize.s) * 2;
+  }
+
+  /// Builds the drag grip of [row] for the table and the Compact Row layout.
+  Widget? _buildReorderGrip(T row, int localIndex) {
+    if (!_reorderEnabled) return null;
+    return _LdDataTableReorderGrip<T, IdType>(
+      key: ValueKey('ld-data-table-reorder-grip-${row.id}'),
+      row: row,
+      fromIndex: localIndex,
+      onDragStarted: _startReorder,
+      onDragUpdate: _updateReorderPointer,
+      onDragEnd: _finishReorder,
+    );
+  }
+
+  /// Global paginator indices of the Rows the user can currently reorder.
+  ///
+  /// In scroll mode that is every loaded Row; in paged mode the current page.
+  /// Unloaded slots are never part of it, so a drop can never address them.
+  List<int> _reorderPositions() {
+    return [
+      for (final row in _displayRows()) widget.paginator.getItemIndexById(row.id) ?? -1,
+    ];
+  }
+
+  /// The insertion index (between displayed Rows) closest to [globalY].
+  ///
+  /// Only Rows that are laid out contribute a boundary, so the result can never
+  /// point past the loaded Rows: `0` is the top of the first, `rowCount` the
+  /// bottom of the last loaded Row.
+  int _nearestDropIndex(double globalY) {
+    final rows = _displayRows();
+    if (rows.isEmpty) return 0;
+
+    final bounds = <int, Rect>{};
+    for (var index = 0; index < rows.length; index++) {
+      final box = _reorderRowKeys[rows[index].id]?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) continue;
+      bounds[index] = box.localToGlobal(Offset.zero) & box.size;
+    }
+    if (bounds.isEmpty) return _reorderDropIndex ?? 0;
+
+    final indices = bounds.keys.toList()..sort();
+    final boundaries = <({int index, double y})>[];
+    for (var position = 0; position < indices.length; position++) {
+      final index = indices[position];
+      final rect = bounds[index]!;
+      if (position == 0) {
+        boundaries.add((index: index, y: rect.top));
+      }
+      if (position + 1 == indices.length) {
+        boundaries.add((index: index + 1, y: rect.bottom));
+      } else {
+        final next = indices[position + 1];
+        boundaries.add((index: next, y: (rect.bottom + bounds[next]!.top) / 2));
+      }
+    }
+
+    var best = boundaries.first;
+    for (final boundary in boundaries.skip(1)) {
+      if ((boundary.y - globalY).abs() < (best.y - globalY).abs()) best = boundary;
+    }
+    return best.index.clamp(0, rows.length);
+  }
+
+  /// The rect used by [EdgeDraggingAutoScroller] to decide whether the pointer
+  /// is close enough to a viewport edge to keep scrolling.
+  Rect _reorderDragRect(Offset globalPosition) {
+    final height = math.max(100.0, MediaQuery.paddingOf(context).vertical);
+    return Rect.fromCenter(center: globalPosition, width: 1, height: height);
+  }
+
+  /// Starts dragging [row], which sits at [localIndex] in the displayed order.
+  void _startReorder(T row, int localIndex) {
+    if (_reorderDragId != null) return;
+    unawaited(HapticFeedback.mediumImpact());
+
+    final scrollable = _reorderRowKey(row.id).currentContext?.findAncestorStateOfType<ScrollableState>();
+    // An unbounded table (inside a scrolling page) has nothing to auto-scroll.
+    final canAutoScroll = scrollable != null &&
+        scrollable.position.hasContentDimensions &&
+        scrollable.position.maxScrollExtent > scrollable.position.minScrollExtent;
+    _reorderAutoScroller?.stopAutoScroll();
+    _reorderAutoScroller = canAutoScroll
+        ? EdgeDraggingAutoScroller(
+            scrollable,
+            onScrollViewScrolled: _onReorderAutoScroll,
+            velocityScalar: 50,
+          )
+        : null;
+
+    setState(() {
+      _reorderDragId = row.id;
+      _reorderDropIndex = localIndex;
+      _reorderPointer = null;
+    });
+  }
+
+  /// Tracks the pointer and moves the drop indicator to the nearest boundary.
+  ///
+  /// The first update after the drag is accepted reports the pointer-down
+  /// position in [DragUpdateDetails.globalPosition] together with the movement
+  /// that triggered acceptance in [DragUpdateDetails.delta], so the pointer is
+  /// tracked by accumulating deltas instead of reading `globalPosition`.
+  void _updateReorderPointer(DragUpdateDetails details) {
+    if (_reorderDragId == null) return;
+
+    final position = (_reorderPointer ?? details.globalPosition) + details.delta;
+    _reorderPointer = position;
+
+    final next = _nearestDropIndex(position.dy);
+    if (next != _reorderDropIndex) {
+      setState(() => _reorderDropIndex = next);
+    }
+    _reorderAutoScroller?.startAutoScrollIfNecessary(_reorderDragRect(position));
+  }
+
+  /// Keeps the drop indicator in sync while the body auto-scrolls under the
+  /// pointer.
+  void _onReorderAutoScroll() {
+    final pointer = _reorderPointer;
+    if (!mounted || _reorderDragId == null || pointer == null) return;
+
+    final next = _nearestDropIndex(pointer.dy);
+    if (next != _reorderDropIndex) {
+      setState(() => _reorderDropIndex = next);
+    }
+    _reorderAutoScroller?.startAutoScrollIfNecessary(_reorderDragRect(pointer));
+  }
+
+  /// Finishes a drag: maps the displayed insertion index to a global paginator
+  /// index and reports the move.
+  void _finishReorder() {
+    final id = _reorderDragId;
+    if (id == null) return;
+    final pointer = _reorderPointer;
+    final rows = _displayRows();
+    final positions = _reorderPositions();
+
+    final from = widget.paginator.getItemIndexById(id);
+
+    int? to;
+    if (pointer != null && positions.isNotEmpty) {
+      // Clamp the insertion index onto a loaded Row: dropping below the last
+      // loaded Row reports that Row's index instead of an unloaded slot.
+      final drop = _nearestDropIndex(pointer.dy).clamp(0, positions.length - 1);
+      to = positions[drop];
+    }
+
+    _abortReorder();
+
+    if (from == null || to == null || from == to) return;
+
+    T? dragged;
+    for (final row in rows) {
+      if (row.id == id) {
+        dragged = row;
+        break;
+      }
+    }
+    dragged ??= widget.paginator.getItemById(id)?.value;
+    if (dragged == null) return;
+
+    widget.onReorder!(dragged, from, to);
+  }
+
+  /// Clears every trace of the drag without reporting anything.
+  void _abortReorder() {
+    _reorderAutoScroller?.stopAutoScroll();
+    _reorderAutoScroller = null;
+    if (!mounted) return;
+    setState(() {
+      _reorderDragId = null;
+      _reorderDropIndex = null;
+      _reorderPointer = null;
+    });
+  }
+
+  /// Wraps a rendered Row in a drop target and, while a drag is active, in the
+  /// drop indicator at its top or bottom edge.
+  Widget _wrapReorderTarget(
+    Widget child,
+    _LdDataTableSlot<T> slot, {
+    required Map<IdType, int> reorderIndexById,
+    required int reorderRowCount,
+  }) {
+    final row = slot.item?.value;
+    if (!_reorderEnabled || row == null) return child;
+
+    final localIndex = reorderIndexById[row.id];
+    if (localIndex == null) return child;
+
+    final dropIndex = _reorderDropIndex;
+    final showAbove = dropIndex == localIndex;
+    final showBelow = dropIndex == reorderRowCount && localIndex == reorderRowCount - 1;
+
+    final target = DragTarget<int>(
+      key: ValueKey('ld-data-table-drop-target-${row.id}'),
+      onWillAcceptWithDetails: (_) => _reorderDragId != null,
+      onAcceptWithDetails: (_) {},
+      builder: (context, candidateData, rejectedData) => KeyedSubtree(
+        key: _reorderRowKey(row.id),
+        child: child,
+      ),
+    );
+
+    if (!showAbove && !showBelow) return target;
+
+    return Stack(
+      children: [
+        target,
+        if (showAbove)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _LdDataTableDropIndicator(),
+          ),
+        if (showBelow)
+          const Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: _LdDataTableDropIndicator(),
+          ),
+      ],
+    );
   }
 
   /// The page slots the body renders, including not-yet-loaded gaps.
@@ -1126,8 +1466,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           final hasBoundedHeight = constraints.hasBoundedHeight;
           final viewportWidth = constraints.maxWidth;
           final widths = _resolveColumnWidths(theme, viewportWidth);
+          final reorderWidth = _reorderEnabled ? _reorderColumnWidth(theme) : 0.0;
           final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
-          final contentWidth = selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
+          final contentWidth =
+              reorderWidth + selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
           // Append a trailing filler when the table is narrower than the
           // pane instead of stretching honest content widths.
           final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
@@ -1150,6 +1492,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                         columns: widget.columns,
                         density: widget.density,
                         widths: widths,
+                        reorderWidth: reorderWidth,
                         selectionWidth: selectionWidth,
                         actionsWidth: actionsWidth,
                         allSelected: _allLoadedSelected,
@@ -1167,6 +1510,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                             context,
                             bounded: true,
                             widths: widths,
+                            reorderWidth: reorderWidth,
                             selectionWidth: selectionWidth,
                             actionsWidth: actionsWidth,
                             actionsByRow: actionsByRow,
@@ -1178,6 +1522,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                           context,
                           bounded: false,
                           widths: widths,
+                          reorderWidth: reorderWidth,
                           selectionWidth: selectionWidth,
                           actionsWidth: actionsWidth,
                           actionsByRow: actionsByRow,
@@ -1285,6 +1630,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final loadedCount = slots.where((slot) => slot.item?.value != null).length;
     final showEndLoader = !_isPaged && widget.paginator.busy && loadedCount < widget.paginator.totalItems;
     final gap = theme.paddingSize(size: LdSize.s);
+
+    final reorderRows = _reorderEnabled ? _displayRows() : <T>[];
+    final reorderIndexById = <IdType, int>{
+      for (var index = 0; index < reorderRows.length; index++) reorderRows[index].id: index,
+    };
+
     return [
       if (_showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi)
         SliverPadding(
@@ -1324,6 +1675,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             }
 
             _scrollTrigger.requestPendingRefresh(context, slot.position, slot.item!.state);
+            final reorderIndex = reorderIndexById[row.id];
             final rowWidget = _LdDataTableCompactRow<T, IdType>(
               key: ValueKey<IdType>(row.id),
               row: row,
@@ -1337,10 +1689,17 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               selectionMode: widget.selectionMode,
               isSelected: _selection.contains(row.id),
               onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
+              reorderGrip: reorderIndex == null ? null : _buildReorderGrip(row, reorderIndex),
             );
-            return Padding(
+            final padded = Padding(
               padding: padding,
               child: widget.rowContextMenuBuilder?.call(context, row, rowWidget) ?? rowWidget,
+            );
+            return _wrapReorderTarget(
+              padded,
+              slot,
+              reorderIndexById: reorderIndexById,
+              reorderRowCount: reorderRows.length,
             );
           },
         ),
@@ -1539,6 +1898,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     BuildContext context, {
     required bool bounded,
     required List<double> widths,
+    required double reorderWidth,
     required double selectionWidth,
     required double actionsWidth,
     required Map<IdType, List<Widget>> actionsByRow,
@@ -1550,6 +1910,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       slivers: _buildBodySlivers(
         context,
         widths: widths,
+        reorderWidth: reorderWidth,
         selectionWidth: selectionWidth,
         actionsWidth: actionsWidth,
         actionsByRow: actionsByRow,
@@ -1561,6 +1922,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   List<Widget> _buildBodySlivers(
     BuildContext context, {
     required List<double> widths,
+    required double reorderWidth,
     required double selectionWidth,
     required double actionsWidth,
     required Map<IdType, List<Widget>> actionsByRow,
@@ -1577,6 +1939,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         return _buildLoadingSlivers(
           context,
           widths: widths,
+          reorderWidth: reorderWidth,
           selectionWidth: selectionWidth,
           actionsWidth: actionsWidth,
         );
@@ -1589,6 +1952,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return _buildLoadingSlivers(
         context,
         widths: widths,
+        reorderWidth: reorderWidth,
         selectionWidth: selectionWidth,
         actionsWidth: actionsWidth,
       );
@@ -1597,19 +1961,38 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final loadedCount = slots.where((slot) => slot.item?.value != null).length;
     final showEndLoader = !_isPaged && widget.paginator.busy && loadedCount < widget.paginator.totalItems;
 
+    // Reordering addresses the displayed Rows, so every slot needs to know
+    // which local index its Row has. Only computed while reordering is enabled.
+    final reorderRows = _reorderEnabled ? _displayRows() : <T>[];
+    final reorderIndexById = <IdType, int>{
+      for (var index = 0; index < reorderRows.length; index++) reorderRows[index].id: index,
+    };
+
     return [
       SliverList.builder(
         itemCount: slots.length,
-        itemBuilder: (context, index) => _buildSlot(
-          context,
-          slots[index],
-          index,
-          widths: widths,
-          selectionWidth: selectionWidth,
-          actionsWidth: actionsWidth,
-          actionsByRow: actionsByRow,
-          hasFiller: hasFiller,
-        ),
+        itemBuilder: (context, index) {
+          final slot = slots[index];
+          final reorderIndex = reorderIndexById[slot.item?.value?.id];
+          final row = _buildSlot(
+            context,
+            slot,
+            index,
+            widths: widths,
+            reorderWidth: reorderWidth,
+            selectionWidth: selectionWidth,
+            actionsWidth: actionsWidth,
+            actionsByRow: actionsByRow,
+            hasFiller: hasFiller,
+            reorderIndex: reorderIndex,
+          );
+          return _wrapReorderTarget(
+            row,
+            slot,
+            reorderIndexById: reorderIndexById,
+            reorderRowCount: reorderRows.length,
+          );
+        },
       ),
       if (showEndLoader)
         const SliverToBoxAdapter(
@@ -1626,10 +2009,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     _LdDataTableSlot<T> slot,
     int index, {
     required List<double> widths,
+    required double reorderWidth,
     required double selectionWidth,
     required double actionsWidth,
     required Map<IdType, List<Widget>> actionsByRow,
     required bool hasFiller,
+    int? reorderIndex,
   }) {
     final item = slot.item;
     final row = item?.value;
@@ -1648,6 +2033,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             columns: widget.columns,
             density: widget.density,
             widths: widths,
+            reorderWidth: reorderWidth,
             selectionWidth: selectionWidth,
             actionsWidth: actionsWidth,
           ),
@@ -1673,6 +2059,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       selectionMode: widget.selectionMode,
       isSelected: _selection.contains(row.id),
       onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
+      reorderWidth: reorderIndex == null ? 0 : reorderWidth,
+      reorderGrip: reorderIndex == null ? null : _buildReorderGrip(row, reorderIndex),
     );
 
     return Column(
@@ -1695,6 +2083,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   List<Widget> _buildLoadingSlivers(
     BuildContext context, {
     required List<double> widths,
+    required double reorderWidth,
     required double selectionWidth,
     required double actionsWidth,
   }) {
@@ -1708,6 +2097,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         columns: widget.columns,
         density: widget.density,
         widths: widths,
+        reorderWidth: reorderWidth,
         selectionWidth: selectionWidth,
         actionsWidth: actionsWidth,
         rowCount: widget.loadingRowCount,
@@ -1904,6 +2294,9 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   final LdTableDensity density;
   final List<double> widths;
 
+  /// Width of the leading reorder grip Column, or `0` when reordering is off.
+  final double reorderWidth;
+
   /// Width of the leading selection column, or `0` when selection is hidden.
   final double selectionWidth;
 
@@ -1925,6 +2318,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
     required this.columns,
     required this.density,
     required this.widths,
+    required this.reorderWidth,
     required this.selectionWidth,
     required this.actionsWidth,
     required this.allSelected,
@@ -1950,6 +2344,12 @@ class _LdDataTableHeader<T> extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (reorderWidth > 0)
+            SizedBox(
+              key: const ValueKey('ld-data-table-reorder-header'),
+              width: reorderWidth,
+              child: const SizedBox.shrink(),
+            ),
           if (selectionWidth > 0) _buildSelectionCell(context),
           for (var index = 0; index < columns.length; index++)
             SizedBox(
@@ -2112,6 +2512,12 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final bool isSelected;
   final ValueChanged<bool> onSelectionChanged;
 
+  /// Width of the leading reorder grip cell, or `0` when reordering is off.
+  final double reorderWidth;
+
+  /// The drag grip rendered in the leading reorder cell, or `null`.
+  final Widget? reorderGrip;
+
   const _LdDataTableRow({
     super.key,
     required this.row,
@@ -2128,6 +2534,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.selectionMode,
     required this.isSelected,
     required this.onSelectionChanged,
+    this.reorderWidth = 0,
+    this.reorderGrip,
   });
 
   @override
@@ -2143,6 +2551,11 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if (reorderGrip != null)
+              SizedBox(
+                width: reorderWidth,
+                child: _LdDataTableReorderCell(child: reorderGrip!),
+              ),
             if (showSelectionControl)
               SizedBox(
                 width: selectionWidth,
@@ -2340,6 +2753,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+  final double reorderWidth;
   final double selectionWidth;
   final double actionsWidth;
   final int rowCount;
@@ -2349,6 +2763,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
     required this.columns,
     required this.density,
     required this.widths,
+    required this.reorderWidth,
     required this.selectionWidth,
     required this.actionsWidth,
     required this.rowCount,
@@ -2369,6 +2784,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
               columns: columns,
               density: density,
               widths: widths,
+              reorderWidth: reorderWidth,
               selectionWidth: selectionWidth,
               actionsWidth: actionsWidth,
             ),
@@ -2383,6 +2799,7 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+  final double reorderWidth;
   final double selectionWidth;
   final double actionsWidth;
 
@@ -2390,6 +2807,7 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
     required this.columns,
     required this.density,
     required this.widths,
+    required this.reorderWidth,
     required this.selectionWidth,
     required this.actionsWidth,
   });
@@ -2405,6 +2823,20 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (reorderWidth > 0)
+            SizedBox(
+              width: reorderWidth,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: padding),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: LdAnimatedLoadingGradient(
+                    height: _selectionControlSize(theme),
+                    width: _selectionControlSize(theme),
+                  ),
+                ),
+              ),
+            ),
           if (selectionWidth > 0)
             SizedBox(
               width: selectionWidth,
@@ -2511,6 +2943,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final bool isSelected;
   final ValueChanged<bool> onSelectionChanged;
 
+  /// The drag grip rendered at the start of the title line, or `null`.
+  final Widget? reorderGrip;
+
   const _LdDataTableCompactRow({
     super.key,
     required this.row,
@@ -2524,6 +2959,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.selectionMode,
     required this.isSelected,
     required this.onSelectionChanged,
+    this.reorderGrip,
   });
 
   @override
@@ -2557,6 +2993,10 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (reorderGrip != null) ...[
+                  reorderGrip!,
+                  SizedBox(width: theme.paddingSize(size: spacing)),
+                ],
                 if (showSelectionControl) ...[
                   _LdDataTableSelectionControl(
                     controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
@@ -2741,6 +3181,121 @@ class _LdDataTableSelectionCell extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
       child: Align(alignment: Alignment.centerLeft, child: child),
+    );
+  }
+}
+
+/// Pads the drag grip inside its leading table cell.
+class _LdDataTableReorderCell extends StatelessWidget {
+  final Widget child;
+
+  const _LdDataTableReorderCell({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+      child: Align(alignment: Alignment.centerLeft, child: child),
+    );
+  }
+}
+
+/// The line that shows where a dragged Row will land.
+///
+/// It is painted on top of the edge of the Row at the insertion point, so it
+/// never changes Row heights (and therefore never moves the Rows under the
+/// pointer while a drag is in progress).
+class _LdDataTableDropIndicator extends StatelessWidget {
+  const _LdDataTableDropIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Container(
+      key: const ValueKey('ld-data-table-drop-indicator'),
+      height: 2,
+      color: theme.primaryColor,
+    );
+  }
+}
+
+/// The grip that starts a Row reorder drag.
+///
+/// Only the grip is draggable, never the Row body, so a drag cannot be
+/// confused with a Row tap, a selection control or horizontal scrolling.
+class _LdDataTableReorderGrip<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+  final T row;
+  final int fromIndex;
+  final void Function(T row, int fromIndex) onDragStarted;
+  final ValueChanged<DragUpdateDetails> onDragUpdate;
+  final VoidCallback onDragEnd;
+
+  const _LdDataTableReorderGrip({
+    super.key,
+    required this.row,
+    required this.fromIndex,
+    required this.onDragStarted,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final iconSize = _selectionControlSize(theme);
+    final grip = Icon(LucideIcons.gripVertical, size: iconSize, color: theme.textMuted);
+
+    return Draggable<int>(
+      data: fromIndex,
+      maxSimultaneousDrags: 1,
+      // The ghost follows the pointer, so the pointer (not the ghost's
+      // top-left corner) decides the drop position.
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _LdDataTableDragFeedback(iconSize: iconSize),
+      childWhenDragging: Opacity(opacity: 0.4, child: grip),
+      onDragStarted: () => onDragStarted(row, fromIndex),
+      onDragUpdate: onDragUpdate,
+      onDragEnd: (_) => onDragEnd(),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: LiquidLocalizations.of(context).reorderRow,
+          child: ExcludeSemantics(child: grip),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small grip ghost that follows the pointer while a Row is dragged.
+class _LdDataTableDragFeedback extends StatelessWidget {
+  final double iconSize;
+
+  const _LdDataTableDragFeedback({required this.iconSize});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: theme.pad(size: LdSize.xs),
+        decoration: BoxDecoration(
+          color: theme.surface,
+          borderRadius: theme.radius(LdSize.xs),
+          border: Border.all(color: theme.border, width: theme.borderWidth),
+          boxShadow: [
+            BoxShadow(
+              color: theme.neutralShade(2),
+              blurRadius: theme.paddingSize(size: LdSize.s),
+            ),
+          ],
+        ),
+        child: Icon(LucideIcons.gripVertical, size: iconSize, color: theme.text),
+      ),
     );
   }
 }
