@@ -64,7 +64,8 @@ class LdDataTableColumn<T> {
 
   /// Optional compact-row cell override.
   ///
-  /// Defaults to [cell].
+  /// Defaults to [cell]. When this Column provides the Compact Row title, the
+  /// override supplies the title content too.
   final LdDataTableCellBuilder<T>? compactCell;
 
   const LdDataTableColumn({

@@ -42,12 +42,15 @@ Widget _wrap(
   LdTheme? theme,
 }) {
   ldDisableAnimations = true;
+  // These tests exercise the table layout, which is the desktop default.
+  final resolvedTheme = theme ?? LdTheme();
+  resolvedTheme.platform = LdPlatform.macos;
   return MaterialApp(
     localizationsDelegates: const [LiquidLocalizations.delegate],
     home: Scaffold(
       body: LdThemeProvider(
-        theme: theme ?? LdTheme(),
-        size: themeSize,
+        theme: resolvedTheme,
+        size: themeSize ?? LdThemeSize.m,
         child: MediaQuery(
           data: MediaQueryData(
             size: Size(width, height),

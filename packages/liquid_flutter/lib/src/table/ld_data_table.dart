@@ -11,6 +11,23 @@ import 'package:liquid_flutter/src/size_reporting_widget.dart';
 /// a floor, so the very first frame already looks like a table.
 const double _minimumUnmeasuredColumnWidth = 96;
 
+/// The layout an `LdDataTable` uses to render its rows.
+///
+/// [auto] follows the theme's platform and honours
+/// [LdDataTable.minTableWidth]. [table] and [cards] force one form regardless
+/// of platform or pane width, for previews, tests and special screens.
+enum LdDataTableLayout {
+  /// Compact Rows on mobile platforms, a table elsewhere, and Compact Rows on
+  /// desktop panes narrower than [LdDataTable.minTableWidth].
+  auto,
+
+  /// Always render the table.
+  table,
+
+  /// Always render Compact Rows.
+  cards,
+}
+
 /// Builds the empty state of an `LdDataTable`.
 typedef LdDataTableEmptyBuilder = Widget Function(
   BuildContext context,
@@ -35,6 +52,11 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 
 /// A themed table that renders rows of [Identifiable] items from declarative
 /// [LdDataTableColumn] declarations.
+///
+/// On mobile platforms rows render as **Compact Rows** instead of a table: one
+/// card per row, where the first non-hidden Column provides the title and every
+/// remaining non-hidden Column renders a label/value line. [layout] forces one
+/// form, and [minTableWidth] degrades a narrow desktop pane to Compact Rows.
 ///
 /// The primary constructor consumes an [LdPaginator], so both paginated data
 /// sources and an existing `LdListController` can drive the table. Use
@@ -83,6 +105,19 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// Whether a separator is drawn between rows.
   final bool showSeparators;
 
+  /// Overrides the layout derived from the theme's platform.
+  ///
+  /// Defaults to [LdDataTableLayout.auto], which renders Compact Rows on mobile
+  /// platforms and a table on desktop.
+  final LdDataTableLayout layout;
+
+  /// Minimum pane width at which the table is still rendered on desktop.
+  ///
+  /// When the available width is narrower than this value the table falls back
+  /// to Compact Rows instead of squeezing Columns. Mobile platforms always
+  /// render Compact Rows in [LdDataTableLayout.auto], regardless of this value.
+  final double? minTableWidth;
+
   const LdDataTable({
     super.key,
     required this.paginator,
@@ -95,7 +130,13 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.retryConfig,
     this.loadingRowCount = 5,
     this.showSeparators = true,
-  }) : assert(loadingRowCount >= 0, 'loadingRowCount must not be negative.');
+    this.layout = LdDataTableLayout.auto,
+    this.minTableWidth,
+  })  : assert(loadingRowCount >= 0, 'loadingRowCount must not be negative.'),
+        assert(
+          minTableWidth == null || minTableWidth > 0,
+          'minTableWidth must be greater than 0 when provided.',
+        );
 
   /// Creates a table backed by an in-memory row list.
   ///
@@ -112,6 +153,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     LdRetryConfig? retryConfig,
     int loadingRowCount = 5,
     bool showSeparators = true,
+    LdDataTableLayout layout = LdDataTableLayout.auto,
+    double? minTableWidth,
   }) {
     return LdDataTable<T, IdType>(
       key: key,
@@ -125,6 +168,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       retryConfig: retryConfig,
       loadingRowCount: loadingRowCount,
       showSeparators: showSeparators,
+      layout: layout,
+      minTableWidth: minTableWidth,
     );
   }
 
@@ -337,26 +382,32 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       _invalidateMeasurements();
     }
 
-    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
-
     return LdAutoBackground(
-      child: Stack(
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final hasBoundedHeight = constraints.hasBoundedHeight;
-              final viewportWidth = constraints.maxWidth;
-              final widths = _resolveColumnWidths(theme, viewportWidth);
-              final contentWidth = widths.fold<double>(0, (sum, width) => sum + width);
-              // Append a trailing filler when the table is narrower than the
-              // pane instead of stretching honest content widths.
-              final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
-              final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (_useCompactLayout(theme, constraints.maxWidth)) {
+            return _buildCompactLayout(
+              context,
+              bounded: constraints.hasBoundedHeight,
+            );
+          }
 
+          final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+          final hasBoundedHeight = constraints.hasBoundedHeight;
+          final viewportWidth = constraints.maxWidth;
+          final widths = _resolveColumnWidths(theme, viewportWidth);
+          final contentWidth = widths.fold<double>(0, (sum, width) => sum + width);
+          // Append a trailing filler when the table is narrower than the
+          // pane instead of stretching honest content widths.
+          final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
+          final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+
+          return Stack(
+            children: [
               // Header and body live in a single horizontal viewport, so their
               // horizontal offsets can never drift apart. Only the body scrolls
               // vertically, which keeps the header pinned.
-              return SingleChildScrollView(
+              SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
                   width: tableWidth,
@@ -389,13 +440,118 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-          _buildMeasurementTree(context, theme, rows),
-        ],
+              ),
+              _buildMeasurementTree(context, theme, rows),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// Whether rows are rendered as Compact Rows instead of a table.
+  ///
+  /// [LdDataTableLayout.auto] follows the theme's platform: mobile renders
+  /// Compact Rows, desktop renders a table unless the pane is narrower than
+  /// [LdDataTable.minTableWidth]. An explicit [LdDataTableLayout] always wins.
+  bool _useCompactLayout(LdTheme theme, double viewportWidth) {
+    switch (widget.layout) {
+      case LdDataTableLayout.cards:
+        return true;
+      case LdDataTableLayout.table:
+        return false;
+      case LdDataTableLayout.auto:
+        if (theme.platform.isMobile) return true;
+        if (!theme.platform.isDesktop) return false;
+        final minWidth = widget.minTableWidth;
+        return minWidth != null && viewportWidth.isFinite && viewportWidth < minWidth;
+    }
+  }
+
+  /// Builds the Compact Row body: a scrolling list of themed cards.
+  ///
+  /// [bounded] tells whether the parent supplies a finite height, mirroring
+  /// the table body so a Compact Row list works both as a pane and inside a
+  /// scrolling page.
+  Widget _buildCompactLayout(BuildContext context, {required bool bounded}) {
+    return CustomScrollView(
+      shrinkWrap: !bounded,
+      physics: bounded ? null : const NeverScrollableScrollPhysics(),
+      slivers: _buildCompactSlivers(context),
+    );
+  }
+
+  List<Widget> _buildCompactSlivers(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+
+    if (widget.paginator.hasError) {
+      return [
+        SliverToBoxAdapter(child: _buildError(context, widget.paginator.error!)),
+      ];
+    }
+
+    if (widget.paginator.totalItems == 0) {
+      if (widget.paginator.busy || !_didAttemptInitialFetch) {
+        return _buildCompactLoadingSlivers(theme);
+      }
+      return [SliverToBoxAdapter(child: _buildEmpty(context))];
+    }
+
+    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+    if (rows.isEmpty) {
+      return _buildCompactLoadingSlivers(theme);
+    }
+
+    final gap = theme.paddingSize(size: LdSize.s);
+    return [
+      SliverPadding(
+        padding: theme.pad(size: LdSize.m),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final row = rows[index];
+            return Padding(
+              padding: EdgeInsets.only(top: index == 0 ? 0 : gap),
+              child: _LdDataTableCompactRow<T, IdType>(
+                key: ValueKey<IdType>(row.id),
+                row: row,
+                columns: widget.columns,
+                density: widget.density,
+                isOdd: index.isOdd,
+                onRowPressed: widget.onRowPressed,
+              ),
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
+  /// Skeleton Compact Rows shaped like the derived cards while loading.
+  List<Widget> _buildCompactLoadingSlivers(LdTheme theme) {
+    if (widget.loadingBuilder != null) {
+      return [
+        SliverToBoxAdapter(child: widget.loadingBuilder!(context, widget.columns)),
+      ];
+    }
+
+    final visibleColumns = _compactColumns(widget.columns);
+    final gap = theme.paddingSize(size: LdSize.s);
+    return [
+      SliverPadding(
+        padding: theme.pad(size: LdSize.m),
+        sliver: SliverList.builder(
+          itemCount: widget.loadingRowCount,
+          itemBuilder: (context, index) => Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : gap),
+            child: _LdDataTableCompactSkeleton(
+              density: widget.density,
+              lineCount: math.max(visibleColumns.length - 1, 0),
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// Column widths for the current frame, content-driven and clamped.
@@ -848,4 +1004,213 @@ double _rowVerticalPadding(LdTableDensity density) {
     LdTableDensity.normal => 6,
     LdTableDensity.relaxed => 8,
   };
+}
+
+/// The Columns that participate in Compact Rows, in declaration order.
+List<LdDataTableColumn<T>> _compactColumns<T>(List<LdDataTableColumn<T>> columns) {
+  return [
+    for (final column in columns)
+      if (!column.hideInCompact) column,
+  ];
+}
+
+/// Spacing between the title and the label/value lines of a Compact Row.
+LdSize _compactSpacing(LdTableDensity density) {
+  return switch (density) {
+    LdTableDensity.squeezed => LdSize.xs,
+    LdTableDensity.compact => LdSize.s,
+    LdTableDensity.normal => LdSize.s,
+    LdTableDensity.relaxed => LdSize.m,
+  };
+}
+
+/// Inner padding of a Compact Row, derived from [density].
+EdgeInsets _compactPadding(LdTheme theme, LdTableDensity density) {
+  return theme.pad(
+    size: switch (density) {
+      LdTableDensity.squeezed => LdSize.xs,
+      LdTableDensity.compact => LdSize.s,
+      LdTableDensity.normal => LdSize.m,
+      LdTableDensity.relaxed => LdSize.l,
+    },
+  );
+}
+
+/// One Compact Row: a card derived from the same Columns as the table.
+///
+/// The first non-hidden Column provides the title. Every remaining non-hidden
+/// Column renders a label/value line, using the Column's [compactLabel]
+/// override (falling back to its header) and [compactCell] override (falling
+/// back to its cell).
+class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+  final T row;
+  final List<LdDataTableColumn<T>> columns;
+  final LdTableDensity density;
+  final bool isOdd;
+  final LdDataTableRowPressed<T>? onRowPressed;
+
+  const _LdDataTableCompactRow({
+    super.key,
+    required this.row,
+    required this.columns,
+    required this.density,
+    required this.isOdd,
+    required this.onRowPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final visibleColumns = _compactColumns(columns);
+    if (visibleColumns.isEmpty) return const SizedBox.shrink();
+
+    final titleColumn = visibleColumns.first;
+    final detailColumns = visibleColumns.skip(1);
+    final spacing = _compactSpacing(density);
+    final padding = _compactPadding(theme, density);
+    final titleStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.m);
+    final labelStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s, color: theme.textMuted);
+    final valueStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+
+    // The title keeps its own line so a leading selection control (#215),
+    // reorder grip (#218) and trailing actions (#217) can join it later. The
+    // touchable surface below owns the row's focus node, which #219 can lift.
+    final content = LdAutoSpace(
+      defaultSpacing: spacing,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DefaultTextStyle(
+          style: titleStyle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
+        ),
+        for (final column in detailColumns)
+          _LdDataTableCompactLine(
+            label: (column.compactLabel ?? column.header)(context),
+            value: (column.compactCell ?? column.cell)(context, row),
+            alignment: column.alignment,
+            maxLines: column.maxLines,
+            labelStyle: labelStyle,
+            valueStyle: valueStyle,
+            spacing: theme.paddingSize(size: spacing),
+          ),
+      ],
+    );
+
+    final onPressed = onRowPressed;
+    return LdCard(
+      padding: EdgeInsets.zero,
+      child: onPressed == null
+          ? Padding(padding: padding, child: content)
+          : LdTouchableSurface(
+              isOdd: isOdd,
+              onPressed: () => onPressed(context, row),
+              builder: (context, status, child) {
+                return Container(
+                  color: neutralGhostColor(theme, status).surface,
+                  padding: padding,
+                  child: content,
+                );
+              },
+            ),
+    );
+  }
+}
+
+/// A label/value line of a Compact Row.
+class _LdDataTableCompactLine extends StatelessWidget {
+  final Widget label;
+  final Widget value;
+  final Alignment alignment;
+  final int maxLines;
+  final TextStyle labelStyle;
+  final TextStyle valueStyle;
+  final double spacing;
+
+  const _LdDataTableCompactLine({
+    required this.label,
+    required this.value,
+    required this.alignment,
+    required this.maxLines,
+    required this.labelStyle,
+    required this.valueStyle,
+    required this.spacing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: DefaultTextStyle(
+            style: labelStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: label,
+          ),
+        ),
+        SizedBox(width: spacing),
+        Flexible(
+          flex: 2,
+          child: Align(
+            alignment: alignment,
+            child: DefaultTextStyle(
+              style: valueStyle,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              softWrap: maxLines > 1,
+              child: value,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Skeleton Compact Row shown while rows are loading.
+class _LdDataTableCompactSkeleton extends StatelessWidget {
+  final LdTableDensity density;
+  final int lineCount;
+
+  const _LdDataTableCompactSkeleton({
+    required this.density,
+    required this.lineCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final spacing = _compactSpacing(density);
+    final padding = _compactPadding(theme, density);
+    final titleHeight = theme.labelSize(LdSize.m);
+    final lineHeight = theme.paragraphSize(LdSize.s);
+
+    return LdCard(
+      padding: EdgeInsets.zero,
+      child: Padding(
+        padding: padding,
+        child: LdAutoSpace(
+          defaultSpacing: spacing,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LdAnimatedLoadingGradient(height: titleHeight, width: 140),
+            ),
+            for (var index = 0; index < lineCount; index++)
+              Row(
+                children: [
+                  LdAnimatedLoadingGradient(height: lineHeight, width: 60),
+                  const Spacer(),
+                  LdAnimatedLoadingGradient(height: lineHeight, width: 40),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
