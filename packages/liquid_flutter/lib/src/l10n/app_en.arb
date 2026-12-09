@@ -48,6 +48,13 @@
   "sort": "Sort",
   "sortAscending": "ascending",
   "sortDescending": "descending",
+  "notSorted": "not sorted",
+  "rowMoved": "Row moved to position {position}",
+  "@rowMoved": {
+    "placeholders": {
+      "position": {}
+    }
+  },
   "paginationRange": "{start}–{end} of {total}",
   "@paginationRange": {
     "placeholders": {
