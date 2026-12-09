@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -22,7 +23,7 @@ const _emptySpace = Offset(600, 400);
 class _Harness {
   _Harness({LdTheme? theme}) : theme = theme ?? LdTheme();
 
-  final LdTheme theme;
+  LdTheme theme;
 
   DateTime _now = DateTime.utc(2026);
 
@@ -30,13 +31,39 @@ class _Harness {
     now: () => _now,
   );
 
-  Widget build(Widget child) {
-    return withLiquidTheme(
-      ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
-        value: registry,
-        child: child,
-      ),
+  /// Builds the tooltip target tree.
+  ///
+  /// [materialTheme] lets a test pin the [ThemeData] snapshot separately from
+  /// the live [theme], e.g. to prove runtime theme changes still win over a
+  /// stale [ThemeData].
+  Widget build(Widget child, {ThemeData? materialTheme}) {
+    if (materialTheme == null) {
+      return withLiquidTheme(
+        ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+          value: registry,
+          child: child,
+        ),
+        theme: theme,
+      );
+    }
+    ldDisableAnimations = true;
+    return LdThemeProvider(
       theme: theme,
+      child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+        value: registry,
+        child: MaterialApp(
+          theme: materialTheme,
+          home: Scaffold(
+            body: Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: const MediaQueryData(size: Size(800, 1200)),
+                child: SingleChildScrollView(child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -285,6 +312,88 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.text('Tooltip c'), findsOneWidget);
     });
+
+    testWidgets('a custom warm delay is used while warm', (tester) async {
+      final harness = _Harness(
+        theme: LdTheme()..tooltipWarmDelay = const Duration(milliseconds: 250),
+      );
+      addTearDown(harness.registry.dispose);
+      await tester.pumpWidget(harness.build(_targets()));
+      final gesture = await _mouse(tester);
+
+      await _hover(tester, gesture, 'a');
+      await harness.advance(tester, const Duration(milliseconds: 500));
+      expect(find.text('Tooltip a'), findsOneWidget);
+      await _dismiss(tester, harness, gesture, 'a');
+
+      // Warm: the next tooltip waits the configured warm delay, not 500 ms.
+      await _hover(tester, gesture, 'b');
+      await harness.advance(tester, const Duration(milliseconds: 200));
+      expect(find.text('Tooltip b'), findsNothing);
+
+      await harness.advance(tester, const Duration(milliseconds: 50));
+      expect(find.text('Tooltip b'), findsOneWidget);
+    });
+
+    testWidgets('a brush while warm does not refresh a non-zero warm delay', (
+      tester,
+    ) async {
+      final harness = _Harness(
+        theme: LdTheme()..tooltipWarmDelay = const Duration(milliseconds: 250),
+      );
+      addTearDown(harness.registry.dispose);
+      await tester.pumpWidget(harness.build(_targets()));
+      final gesture = await _mouse(tester);
+
+      await _hover(tester, gesture, 'a');
+      await harness.advance(tester, const Duration(milliseconds: 500));
+      expect(find.text('Tooltip a'), findsOneWidget);
+      await _dismiss(tester, harness, gesture, 'a');
+
+      // Warm hover on B that ends before the warm delay: nothing was shown, so
+      // the original warm window must not be refreshed.
+      await _hover(tester, gesture, 'b');
+      await harness.advance(tester, const Duration(milliseconds: 100));
+      expect(find.text('Tooltip b'), findsNothing);
+      await _hoverEmptySpace(tester, gesture);
+
+      await harness.advance(tester, const Duration(milliseconds: 400));
+      expect(
+        harness.registry.isWarm(),
+        isFalse,
+        reason: 'a hover shorter than the warm delay must not extend warmth',
+      );
+
+      await _hover(tester, gesture, 'c');
+      await harness.advance(tester, const Duration(milliseconds: 400));
+      expect(find.text('Tooltip c'), findsNothing);
+      await harness.advance(tester, const Duration(milliseconds: 100));
+      expect(find.text('Tooltip c'), findsOneWidget);
+    });
+
+    testWidgets('a custom warm window bounds the warm state', (tester) async {
+      final harness = _Harness(
+        theme: LdTheme()..tooltipWarmWindow = const Duration(milliseconds: 100),
+      );
+      addTearDown(harness.registry.dispose);
+      await tester.pumpWidget(harness.build(_targets()));
+      final gesture = await _mouse(tester);
+
+      await _hover(tester, gesture, 'a');
+      await harness.advance(tester, const Duration(milliseconds: 500));
+      expect(find.text('Tooltip a'), findsOneWidget);
+      await _dismiss(tester, harness, gesture, 'a');
+
+      // The 500 ms default would still be warm here; the 100 ms window is not.
+      await harness.advance(tester, const Duration(milliseconds: 150));
+      expect(harness.registry.isWarm(), isFalse);
+
+      await _hover(tester, gesture, 'b');
+      await harness.advance(tester, const Duration(milliseconds: 400));
+      expect(find.text('Tooltip b'), findsNothing);
+      await harness.advance(tester, const Duration(milliseconds: 100));
+      expect(find.text('Tooltip b'), findsOneWidget);
+    });
   });
 
   group('LdTooltip fallbacks', () {
@@ -364,6 +473,64 @@ void main() {
 
       await harness.advance(tester, const Duration(milliseconds: 500));
       expect(find.text('Tooltip b'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a live tooltipInitialDelay wins over an earlier Material theme snapshot',
+      (tester) async {
+        final theme = LdTheme();
+        final harness = _Harness(theme: theme);
+        addTearDown(harness.registry.dispose);
+
+        // Apps that build the Material theme once get a frozen
+        // TooltipThemeData.waitDuration derived from the initial 500 ms.
+        final snapshot = getMaterialTheme(LdTheme());
+        await tester.pumpWidget(
+          harness.build(_targets(), materialTheme: snapshot),
+        );
+        final gesture = await _mouse(tester);
+
+        theme.tooltipInitialDelay = const Duration(seconds: 1);
+        await tester.pump();
+
+        await _hover(tester, gesture, 'a');
+        await harness.advance(tester, const Duration(milliseconds: 500));
+        expect(
+          find.text('Tooltip a'),
+          findsNothing,
+          reason: 'the stale TooltipThemeData must not beat the live theme',
+        );
+
+        await harness.advance(tester, const Duration(milliseconds: 500));
+        expect(find.text('Tooltip a'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a replaced LdTheme instance applies to the next hover', (
+      tester,
+    ) async {
+      final harness = _Harness(
+        theme: LdTheme()..tooltipInitialDelay = const Duration(milliseconds: 100),
+      );
+      addTearDown(harness.registry.dispose);
+      await tester.pumpWidget(harness.build(_targets()));
+      final gesture = await _mouse(tester);
+
+      // LdThemeProvider is documented to accept a new theme instance.
+      harness.theme = LdTheme()..tooltipInitialDelay = const Duration(seconds: 1);
+      await tester.pumpWidget(harness.build(_targets()));
+      await tester.pump();
+
+      await _hover(tester, gesture, 'a');
+      await harness.advance(tester, const Duration(milliseconds: 500));
+      expect(
+        find.text('Tooltip a'),
+        findsNothing,
+        reason: 'the replaced theme must be picked up, not the 100 ms one',
+      );
+
+      await harness.advance(tester, const Duration(milliseconds: 500));
+      expect(find.text('Tooltip a'), findsOneWidget);
     });
   });
 
@@ -605,6 +772,77 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(harness.registry.isWarm(), isFalse);
       expect(find.text('Collapsing'), findsNothing);
+    });
+  });
+
+  group('LdSpeedReader transport controls', () {
+    testWidgets('a collapsing transport control cannot warm the registry', (
+      tester,
+    ) async {
+      // [withLiquidTheme] disables animations globally; enable them so the
+      // collapse takes several frames.
+      ldDisableAnimations = false;
+      addTearDown(() => ldDisableAnimations = true);
+
+      final harness = _Harness(
+        theme: LdTheme()..tooltipInitialDelay = const Duration(milliseconds: 10),
+      );
+      addTearDown(harness.registry.dispose);
+      final controller = LdSpeedReaderController(
+        text: 'One two three. Four five six.',
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        LdThemeProvider(
+          theme: harness.theme,
+          child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+            value: harness.registry,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 600,
+                    child: LdSpeedReader(controller: controller),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // Let the initial reveal animation settle at full size.
+      await tester.pump(const Duration(seconds: 1));
+
+      final gesture = await _mouse(tester);
+
+      // Start reading: the Start transport control collapses while it still
+      // occupies space. Hovering it mid-collapse must not show its tooltip.
+      controller.start();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveTo(tester.getCenter(find.byIcon(LucideIcons.play)));
+      await harness.advance(tester, const Duration(milliseconds: 20));
+
+      expect(
+        find.text('Start'),
+        findsNothing,
+        reason: 'a control that is collapsing must not show its tooltip',
+      );
+
+      await _hoverEmptySpace(tester, gesture);
+      await harness.advance(tester, const Duration(milliseconds: 20));
+      expect(
+        harness.registry.isWarm(),
+        isFalse,
+        reason: 'the collapsing Start control must not warm the shared registry',
+      );
+
+      // Let the controller's start delay fire, then stop its word timer so the
+      // test leaves no pending timers behind.
+      await tester.pump(const Duration(seconds: 1));
+      controller.pause();
+      await tester.pump();
     });
   });
 }

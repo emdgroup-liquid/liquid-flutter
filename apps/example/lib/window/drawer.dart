@@ -92,7 +92,6 @@ const components = [
   _Component("Action Runner", "/components/action-runner", LucideIcons.tableOfContents, ComponentCategory.interaction),
   _Component("Breadcrumb", "/components/breadcrumb", LucideIcons.arrowRight, ComponentCategory.interaction),
   _Component("Button", "/components/button", LucideIcons.pointer, ComponentCategory.interaction),
-  _Component("Tooltip", "/components/tooltip", LucideIcons.messageSquare, ComponentCategory.interaction),
   _Component("Context Menu", "/components/context-menu", LucideIcons.squareMousePointer, ComponentCategory.interaction),
   _Component("Conversation", "/components/conversation", LucideIcons.messagesSquare, ComponentCategory.interaction),
   _Component("Outgoing pipeline", "/components/outgoing-pipeline", LucideIcons.send, ComponentCategory.interaction),
@@ -102,6 +101,7 @@ const components = [
   _Component("Speed Reader", "/components/speed-reader", LucideIcons.bookOpen, ComponentCategory.interaction),
   _Component("Tab Navigation", "/components/tab", LucideIcons.betweenVerticalEnd, ComponentCategory.interaction),
   _Component("Tab + PageView", "/components/tab-pageview", LucideIcons.panelsTopLeft, ComponentCategory.interaction),
+  _Component("Tooltip", "/components/tooltip", LucideIcons.messageSquare, ComponentCategory.interaction),
   _Component("Navigation Rail", "/components/navigation-rail", LucideIcons.panelLeft, ComponentCategory.interaction),
 
   // Data Display

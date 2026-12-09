@@ -62,7 +62,9 @@ class LdTooltipWarmthRegistry extends ChangeNotifier {
 
   /// Forgets the warm window and cancels the expiry timer.
   ///
-  /// Listeners are notified when this turns a warm state cold.
+  /// Listeners are notified when this turns a warm state cold. Useful for
+  /// tests and for callers that want to end a warm browsing session early;
+  /// [LdTooltip] never calls it.
   void reset() {
     final wasWarm = isWarm();
     _cancelExpiry();

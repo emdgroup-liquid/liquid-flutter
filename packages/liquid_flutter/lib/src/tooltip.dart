@@ -12,8 +12,8 @@ const Duration _defaultWarmDelay = Duration.zero;
 /// Default duration tooltips stay warm after being dismissed.
 const Duration _defaultWarmWindow = Duration(milliseconds: 500);
 
-/// Material's default dismiss delay for [Tooltip]: the exit animation starts
-/// this long after the pointer leaves.
+/// Material's default dismiss delay for [Tooltip]: the tooltip starts fading
+/// out this long after the pointer leaves, then fades for the same duration.
 const Duration _defaultExitDuration = Duration(milliseconds: 100);
 
 /// A [Tooltip] with app-wide warm-up hover delays.
@@ -52,7 +52,7 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// | [waitDuration] | Overridden while the app is warm — see below. |
 ///
 /// Deliberately not exposed (no usages in this repository): the deprecated
-/// [Tooltip.height] and [Tooltip.enableFeedback], [Tooltip.mouseCursor],
+/// [Tooltip.height], plus [Tooltip.enableFeedback], [Tooltip.mouseCursor],
 /// [Tooltip.ignorePointer] and [Tooltip.positionDelegate]. They keep their
 /// [Tooltip] / [TooltipThemeData] defaults.
 ///
@@ -61,11 +61,16 @@ const Duration _defaultExitDuration = Duration(milliseconds: 100);
 /// - Warm state wins over an explicit [waitDuration]: while the app is warm a
 ///   tooltip appears after [LdTheme.tooltipWarmDelay], not after the delay the
 ///   caller asked for.
-/// - The cold delay is resolved from [TooltipThemeData.waitDuration] (set from
-///   [LdTheme.tooltipInitialDelay] by [getMaterialTheme]), then from
-///   [LdTheme.tooltipInitialDelay], then 500 ms. It is passed to [Tooltip]
-///   explicitly, so tooltips are polite even under a bare `MaterialApp` whose
-///   theme was not built by [getMaterialTheme].
+/// - The cold delay is resolved from [LdTheme.tooltipInitialDelay], then from
+///   [TooltipThemeData.waitDuration], then 500 ms. The theme is read first
+///   because [getMaterialTheme] derives [TooltipThemeData.waitDuration] from
+///   the same value: that keeps runtime theme changes live even when the
+///   [ThemeData] above this widget was built from an earlier snapshot. The
+///   resolved delay is passed to [Tooltip] explicitly, so tooltips are polite
+///   even under a bare `MaterialApp` whose theme was not built by
+///   [getMaterialTheme].
+/// - [LdTheme] is subscribed with `listen: true`, so theme notifications and a
+///   replaced [LdTheme] instance both rebuild the tooltip with fresh timings.
 /// - Hover tracking covers the child only. Moving onto a hoverable tooltip body
 ///   (`ignorePointer: false`, i.e. `richMessage`) counts as leaving the child.
 /// - [onTriggered] is forwarded unchanged, so callers keep their trigger
@@ -169,8 +174,11 @@ class LdTooltip extends StatefulWidget {
 }
 
 class _LdTooltipState extends State<LdTooltip> {
-  /// Theme cached without an inherited dependency; its timings are re-read
-  /// whenever the tooltip builder runs.
+  /// Theme above this widget, or `null` under a bare `MaterialApp`.
+  ///
+  /// Subscribed with `listen: true` in [didChangeDependencies], so both a
+  /// theme notification and a replaced [LdTheme] instance rebuild this tooltip
+  /// with fresh timings.
   LdTheme? _theme;
 
   /// Registry provided by [LdThemeProvider], if any.
@@ -182,37 +190,26 @@ class _LdTooltipState extends State<LdTooltip> {
 
   LdTooltipWarmthRegistry? get _registry => _providedRegistry ?? _ownRegistry;
 
-  /// Drives the tooltip builder: the registry for warm/cold transitions, plus
-  /// the theme for runtime timing changes.
-  ///
-  /// Cached instead of recreating `Listenable.merge` in [build], so rebuilds
-  /// caused by a parent do not resubscribe the builder.
-  Listenable? _timings;
-
   DateTime? _enteredAt;
   Duration _delayAtEnter = Duration.zero;
   Duration _dismissDelayAtEnter = _defaultExitDuration;
   Duration _warmWindowAtEnter = _defaultWarmWindow;
-  bool _warmAtEnter = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _theme = LdTheme.maybeOf(context);
+    _theme = LdTheme.maybeOf(context, listen: true);
 
     final provided = LdTooltipWarmthRegistry.maybeOf(context);
-    if (provided != _providedRegistry) {
-      _providedRegistry = provided;
+    if (provided != null) {
+      // [LdThemeProvider] owns the registry, so a widget that moves under one
+      // must drop its private fallback.
       _ownRegistry?.dispose();
       _ownRegistry = null;
-    }
-    if (_providedRegistry == null) {
+    } else {
       _ownRegistry ??= LdTooltipWarmthRegistry();
     }
-
-    final registry = _registry!;
-    final theme = _theme;
-    _timings = theme == null ? registry : Listenable.merge([registry, theme]);
+    _providedRegistry = provided;
   }
 
   @override
@@ -224,10 +221,15 @@ class _LdTooltipState extends State<LdTooltip> {
   DateTime _now() => _registry?.now() ?? DateTime.now();
 
   /// The hover delay used while the app is cold.
+  ///
+  /// [LdTheme.tooltipInitialDelay] wins over [TooltipThemeData.waitDuration]
+  /// because [getMaterialTheme] derives that value from the same theme. Reading
+  /// the live theme first keeps runtime changes working even when the
+  /// [ThemeData] above this widget was built from an earlier snapshot.
   Duration _coldDelay(BuildContext context) {
     return widget.waitDuration ??
-        TooltipTheme.of(context).waitDuration ??
         _theme?.tooltipInitialDelay ??
+        TooltipTheme.of(context).waitDuration ??
         _defaultInitialDelay;
   }
 
@@ -247,8 +249,6 @@ class _LdTooltipState extends State<LdTooltip> {
     _delayAtEnter = delay;
     _dismissDelayAtEnter = dismissDelay;
     _warmWindowAtEnter = warmWindow;
-    // Read at event time so a warm window that expired this frame counts.
-    _warmAtEnter = _registry?.isWarm(now) ?? false;
   }
 
   void _handleMouseExit(PointerExitEvent event) {
@@ -263,10 +263,10 @@ class _LdTooltipState extends State<LdTooltip> {
 
     final now = _now();
     final elapsed = now.difference(enteredAt);
-    final wasShown = _warmAtEnter || elapsed >= _delayAtEnter;
-    if (!wasShown) {
-      // A brush across the child never showed the tooltip, so it must not warm
-      // the next hover.
+    // A hover that ended before the delay in force at enter elapsed never
+    // showed the tooltip, so it must not warm the next hover. This applies
+    // while warm too: a brush through does not refresh the window.
+    if (elapsed < _delayAtEnter) {
       return;
     }
     _registry?.markDismissed(
@@ -286,26 +286,22 @@ class _LdTooltipState extends State<LdTooltip> {
     }
 
     final registry = _registry!;
-    final theme = _theme;
-    final timings = _timings!;
 
     // [AnimatedBuilder] is used as a plain listener instead of
     // [ListenableBuilder] because the widget-tree golden serializer strips it,
     // so wrapping [Tooltip] in it does not add a node to goldens.
     //
-    // [timings] merges the registry (warm/cold transitions) with the theme, so
-    // that changing [LdTheme.tooltipInitialDelay], [LdTheme.tooltipWarmDelay]
-    // or [LdTheme.tooltipWarmWindow] at runtime reaches the next hover after
-    // the frame that applies it: [Tooltip] reads its wait duration from its
-    // widget, so the new timing has to be built before the pointer enters.
-    // [LdTheme] is still cached in [didChangeDependencies] without an inherited
-    // dependency, so unrelated rebuilds do not have to traverse this widget.
+    // The registry drives warm/cold transitions. Theme changes do not need to
+    // be merged in: [didChangeDependencies] subscribes to [LdTheme], so a theme
+    // notification or a replaced theme instance rebuilds this widget, and
+    // [Tooltip] then gets the new wait duration before the next hover.
     return AnimatedBuilder(
-      animation: timings,
+      animation: registry,
       builder: (context, _) {
         // Timings are resolved inside the builder, against the current theme
-        // and tooltip theme, so a rebuild triggered by either listener always
-        // uses the latest values.
+        // and tooltip theme, so a rebuild caused by either always uses the
+        // latest values.
+        final theme = _theme;
         final coldDelay = _coldDelay(context);
         final warmDelay = theme?.tooltipWarmDelay ?? _defaultWarmDelay;
         final warmWindow = theme?.tooltipWarmWindow ?? _defaultWarmWindow;

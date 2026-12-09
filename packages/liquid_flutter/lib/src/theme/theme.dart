@@ -280,9 +280,12 @@ class LdTheme extends ChangeNotifier {
   ///
   /// Unlike [of], this never throws, so widgets can fall back to their defaults
   /// under a bare `MaterialApp`.
-  static LdTheme? maybeOf(BuildContext context) {
+  ///
+  /// Set [listen] to true to rebuild [context] when the theme notifies or when
+  /// the provider is given a new [LdTheme] instance.
+  static LdTheme? maybeOf(BuildContext context, {bool listen = false}) {
     try {
-      return Provider.of<LdTheme>(context, listen: false);
+      return Provider.of<LdTheme>(context, listen: listen);
     } on ProviderNotFoundException {
       return null;
     }

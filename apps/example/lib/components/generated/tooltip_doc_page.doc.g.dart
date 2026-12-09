@@ -52,14 +52,16 @@ Timings are read when they are needed rather than cached at mount time: changing
 | `triggerMode`, `enableTapToDismiss`, `onTriggered` | Behaviour. |
 | `waitDuration` | Overridden while the app is warm — see below. |
 
-Deliberately not exposed (no usages in this repository): the deprecated `Tooltip.height` and `Tooltip.enableFeedback`, `Tooltip.mouseCursor`, `Tooltip.ignorePointer` and `Tooltip.positionDelegate`. They keep their `Tooltip` / `TooltipThemeData` defaults.
+Deliberately not exposed (no usages in this repository): the deprecated `Tooltip.height`, plus `Tooltip.enableFeedback`, `Tooltip.mouseCursor`, `Tooltip.ignorePointer` and `Tooltip.positionDelegate`. They keep their `Tooltip` / `TooltipThemeData` defaults.
 
 ## Behaviour notes
 
 - Warm state wins over an explicit `waitDuration`: while the app is warm a
   tooltip appears after `LdTheme.tooltipWarmDelay`, not after the delay the   caller asked for.
-- The cold delay is resolved from `TooltipThemeData.waitDuration` (set from
-  `LdTheme.tooltipInitialDelay` by `getMaterialTheme`), then from   `LdTheme.tooltipInitialDelay`, then 500 ms. It is passed to `Tooltip`   explicitly, so tooltips are polite even under a bare `MaterialApp` whose   theme was not built by `getMaterialTheme`.
+- The cold delay is resolved from `LdTheme.tooltipInitialDelay`, then from
+  `TooltipThemeData.waitDuration`, then 500 ms. The theme is read first   because `getMaterialTheme` derives `TooltipThemeData.waitDuration` from   the same value: that keeps runtime theme changes live even when the   `ThemeData` above this widget was built from an earlier snapshot. The   resolved delay is passed to `Tooltip` explicitly, so tooltips are polite   even under a bare `MaterialApp` whose theme was not built by   `getMaterialTheme`.
+- `LdTheme` is subscribed with `listen: true`, so theme notifications and a
+  replaced `LdTheme` instance both rebuild the tooltip with fresh timings.
 - Hover tracking covers the child only. Moving onto a hoverable tooltip body
   (`ignorePointer: false`, i.e. `richMessage`) counts as leaving the child.
 - `onTriggered` is forwarded unchanged, so callers keep their trigger
