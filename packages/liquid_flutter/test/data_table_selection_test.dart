@@ -321,6 +321,9 @@ void main() {
           LdDataTable<_Person, int>(
             paginator: paginator,
             columns: _columns(),
+            // Paged mode keeps later pages out of the loaded set, which is what
+            // this test is about. Scroll mode intentionally prefetches gaps.
+            pagination: LdDataTablePaginationMode.paged,
             onSelectionChange: reported.add,
           ),
         ),

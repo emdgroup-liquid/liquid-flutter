@@ -355,5 +355,8 @@
   "logConsoleExportConfirm": "Exportieren",
   "sort": "Sortieren",
   "sortAscending": "aufsteigend",
-  "sortDescending": "absteigend"
+  "sortDescending": "absteigend",
+  "paginationRange": "{start}–{end} von {total}",
+  "previousPage": "Vorherige Seite",
+  "nextPage": "Nächste Seite"
 }

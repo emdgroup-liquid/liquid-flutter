@@ -47,6 +47,16 @@
   "sort": "Sort",
   "sortAscending": "ascending",
   "sortDescending": "descending",
+  "paginationRange": "{start}–{end} of {total}",
+  "@paginationRange": {
+    "placeholders": {
+      "start": {},
+      "end": {},
+      "total": {}
+    }
+  },
+  "previousPage": "Previous page",
+  "nextPage": "Next page",
   "minimize": "Minimize",
   "maximize": "Maximize",
   "showDrawer": "Show Sidebar",

@@ -354,6 +354,24 @@ abstract class LiquidLocalizations {
   /// **'descending'**
   String get sortDescending;
 
+  /// No description provided for @paginationRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start}–{end} of {total}'**
+  String paginationRange(Object start, Object end, Object total);
+
+  /// No description provided for @previousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get previousPage;
+
+  /// No description provided for @nextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get nextPage;
+
   /// No description provided for @minimize.
   ///
   /// In en, this message translates to:

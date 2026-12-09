@@ -89,10 +89,12 @@ Widget _table(
 void main() {
   group('LdDataTable column widths', () {
     testWidgets('a long cell widens its column and a later page widens it further', (tester) async {
-      final all = const [
-        _Row(1, 'Al', 1),
-        _Row(2, 'Bo', 2),
-        _Row(3, _longName, 3),
+      // The long Row sits far enough down that scroll mode does not prefetch it
+      // during the first frame; loading its page must still widen the Column.
+      const longIndex = 40;
+      final all = [
+        for (var index = 0; index < 60; index++)
+          _Row(index + 1, index == longIndex ? _longName : 'Short $index', index),
       ];
       final paginator = LdPaginator<_Row, int>(
         pageSize: 2,
@@ -117,17 +119,17 @@ void main() {
       await tester.pumpAndSettle();
 
       final shortColumnWidth = _secondColumnLeft(tester);
-      expect(find.text(_longName), findsNothing);
+      expect(find.text(_longName, skipOffstage: false), findsNothing);
 
       final context = tester.element(find.byType(LdDataTable<_Row, int>));
-      await paginator.fetchPageAtOffset(context, 2);
+      await paginator.fetchPageAtOffset(context, longIndex);
       await tester.pumpAndSettle();
 
-      expect(find.text(_longName), findsOneWidget);
+      expect(paginator.getItemAt(longIndex)?.value?.name, _longName);
       expect(
         _secondColumnLeft(tester),
         greaterThan(shortColumnWidth),
-        reason: 'the long value from the second page widens the first column',
+        reason: 'the long value measured from a later page widens the first column',
       );
     });
 
