@@ -1,3 +1,44 @@
+## 23.0.0-20
+Released on: 12/9/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** keep tooltip timings live and cover warm knobs ([6d20564](commit/6d20564))
+### Features
+
+- **liquid_flutter:** migrate tooltips to LdTooltip ([#167](issues/167)) ([6fdaa6e](commit/6fdaa6e))
+- **liquid_flutter:** add LdTooltip with warm-up hover delays ([#166](issues/166)) ([9296699](commit/9296699))
+- **liquid_flutter:** add tooltip warmth registry and theme timings ([#165](issues/165)) ([80ddd48](commit/80ddd48))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Properties added: `tooltipInitialDelay`, `tooltipWarmDelay`, `tooltipWarmWindow`
+- ❇️ Method added: `maybeOf`
+
+**`class` LdTooltip** ([lib/src/tooltip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-53c14dc4d178c362331c052c7bbcf21a520bebc1f54dc0c708e1796736973adf))
+- ❇️ Class added: `LdTooltip`
+
+**`class` LdTooltipWarmthRegistry** ([lib/src/tooltip_warmth.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-ba6e0633989e84b94c440cb7194678e022c8e485971773a99111bf691be02569))
+- ❇️ Class added: `LdTooltipWarmthRegistry`
+
+#### 👀 Patch changes
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Properties added: `_tooltipInitialDelay`, `_tooltipWarmDelay`, `_tooltipWarmWindow`
+
+**`class` _LdSpeedReaderState** ([lib/src/speed_reader.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-98a3cffa784a371ca850e8838ab43d691a0cda4d0e96f5129839c1b777cd73e9))
+- ❇️ Method added: `_revealedTooltip`
+
+**`class` _LdThemeProviderState** ([lib/src/theme/theme_provider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-bb56e3df14103825a8edc59aa7689986b2bface5596870727b1ab28297f86e57))
+- ❇️ Property added: `_tooltipWarmthRegistry`
+
+**`class` _LdTooltipState** ([lib/src/tooltip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-53c14dc4d178c362331c052c7bbcf21a520bebc1f54dc0c708e1796736973adf))
+- ❇️ Class added: `_LdTooltipState`
+
 ## 23.0.0-19
 Released on: 12/9/2026, changelog automatically generated.
 
