@@ -3,14 +3,17 @@ import 'package:liquid/components/component_page.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_emd_theme/liquid_flutter_emd_theme.dart';
 
-class _Person {
+class _Person with Identifiable<String> {
   final String name;
   final int age;
   final String email;
   const _Person({required this.name, required this.age, required this.email});
+
+  @override
+  String get id => email;
 }
 
-var people = const [
+const people = [
   _Person(name: "John", age: 20, email: "john.appleseed@example.com"),
   _Person(name: "Amy", age: 30, email: "amy.pear@example.com"),
   _Person(name: "Charles", age: 50, email: "charles.orange@example.com"),
@@ -26,56 +29,71 @@ class TableDemo extends StatefulWidget {
 class _TableDemoState extends State<TableDemo> {
   LdTableDensity _density = LdTableDensity.normal;
 
-  final Set<_Person> _selectedRows = {};
+  Set<String> _selectedIds = {};
 
   @override
   Widget build(BuildContext context) {
+    final selectedPeople =
+        people.where((person) => _selectedIds.contains(person.id)).toList();
+
     return ComponentPage(
       path: "lib/components/data_display/table.dart",
-      title: "LdTable",
+      title: "LdDataTable",
       demo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LdCard(
             padding: EdgeInsets.zero,
-            child: LdTable<_Person>(
-              selectedRows: _selectedRows,
-              density: _density,
-              rows: people,
-              header: Row(children: [
-                LdButton(
-                  leading: const Icon(LdIcons.filter),
-                  size: LdSize.m,
-                  onPressed: () {},
-                  child: const Text("Filter"),
-                )
-              ]),
-              columns: [
-                LdCol(
-                  title: "Name",
-                  sort: (a, b) => a.name.compareTo(b.name),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      LdButton(
+                        leading: const Icon(LdIcons.filter),
+                        size: LdSize.m,
+                        onPressed: () {},
+                        child: const Text("Filter"),
+                      ),
+                    ],
+                  ),
                 ),
-                LdCol(title: "Age", sort: (a, b) => a.age.compareTo(b.age)),
-                LdCol(
-                    title: "Email", sort: (a, b) => a.email.compareTo(b.email))
+                LdDataTable<_Person, String>.fromList(
+                  selectedIds: _selectedIds,
+                  density: _density,
+                  rows: people,
+                  onSelectionChange: (selectedIds) {
+                    setState(() {
+                      _selectedIds = selectedIds;
+                    });
+                  },
+                  columns: [
+                    LdDataTableColumn<_Person>(
+                      name: "name",
+                      header: (context) => const Text("Name"),
+                      cell: (context, row) => Text(row.name),
+                      comparator: (a, b) => a.name.compareTo(b.name),
+                      semanticsLabel: "Name",
+                    ),
+                    LdDataTableColumn<_Person>(
+                      name: "age",
+                      header: (context) => const Text("Age"),
+                      cell: (context, row) => Text(row.age.toString()),
+                      comparator: (a, b) => a.age.compareTo(b.age),
+                      semanticsLabel: "Age",
+                    ),
+                    LdDataTableColumn<_Person>(
+                      name: "email",
+                      header: (context) => const Text("Email"),
+                      cell: (context, row) => Text(row.email),
+                      comparator: (a, b) => a.email.compareTo(b.email),
+                      semanticsLabel: "Email",
+                    ),
+                  ],
+                ),
               ],
-              rowCount: 3,
-              onSelectionChanged: (item, selected) {
-                setState(() {
-                  if (selected) {
-                    _selectedRows.add(item);
-                  } else {
-                    _selectedRows.remove(item);
-                  }
-                });
-              },
-              buildRow: (row) {
-                return [
-                  Text(row.name),
-                  Text(row.age.toString()),
-                  Text(row.email)
-                ];
-              },
             ),
           ),
           ldSpacerL,
@@ -104,8 +122,9 @@ class _TableDemoState extends State<TableDemo> {
           ldSpacerM,
           Wrap(
             spacing: 8,
-            children:
-                _selectedRows.map((e) => LdTag(child: Text(e.name))).toList(),
+            children: selectedPeople
+                .map((person) => LdTag(child: Text(person.name)))
+                .toList(),
           )
         ],
       ),

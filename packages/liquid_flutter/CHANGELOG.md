@@ -1,3 +1,41 @@
+## Unreleased
+
+> Hand-written entry. `melos run api_guard` normally generates this file; fold
+> these notes into the next generated release instead of keeping a separate
+> `Unreleased` section.
+
+### Features
+
+- **liquid_flutter:** add the `LdDataTable` data table and `LdDataTableColumn`
+  column type: content-measured columns with a pinned header, responsive Compact
+  Rows on mobile, tri-state single-column sorting, multi/single selection,
+  scroll and paged pagination, drag reordering, per-row actions, context-menu
+  hooks and keyboard/screen-reader support. `LdTableDensity` is reused.
+- **liquid_flutter:** add `LdMonkeyDataTable`, a Monkey adapter that renders the
+  Data Table in the master pane through `LdMonkeyMasterPage.buildList` while
+  keeping selection, sort and filters in the URL.
+- **liquid_flutter:** move `Identifiable` and the sort option vocabulary
+  (`LdSortOption`, `LdSortOptionDirection`, `LdAffectedByUpdate`) into neutral
+  core modules and re-export them from their previous locations.
+
+### Deprecations
+
+- **liquid_flutter:** deprecate `LdTable` and `LdCol` in favour of `LdDataTable`
+  and `LdDataTableColumn`. See
+  [MIGRATION_DATA_TABLE.md](MIGRATION_DATA_TABLE.md) for the API mapping.
+  `LdTableDensity` is kept and `LdTableRow` is unchanged.
+
+| Legacy | Replacement |
+| --- | --- |
+| `LdTable` | `LdDataTable` (or `LdDataTable.fromList` for in-memory rows) |
+| `LdCol` | `LdDataTableColumn` |
+| `buildRow` | per-column `cell` builders |
+| `sort` | `sortKey`/`comparator` + `onSortChange` |
+| `selectedRows` / `onSelectionChanged` | `selectedIds` / `onSelectionChange` |
+| `rowCount` / `header` | `paginator` / `columns` (render the header above the table) |
+| `density` | `density` (same `LdTableDensity`) |
+| Monkey list | `LdMonkeyDataTable` via `LdMonkeyMasterPage.buildList` |
+
 ## 23.0.0-19
 Released on: 12/9/2026, changelog automatically generated.
 

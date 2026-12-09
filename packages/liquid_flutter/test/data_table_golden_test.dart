@@ -61,24 +61,45 @@ List<LdDataTableColumn<_Ticket>> _columns() {
   ];
 }
 
-Widget _table(List<_Ticket> rows) {
+Widget _table(
+  List<_Ticket> rows, {
+  required LdDataTableLayout layout,
+}) {
   return Padding(
     padding: const EdgeInsets.all(16),
     child: LdDataTable<_Ticket, int>.fromList(
       rows: rows,
       columns: _columns(),
+      layout: layout,
     ),
   );
+}
+
+/// Roots the captured tree at the visible layout so the offstage measurement
+/// tree does not leak into the golden.
+Finder _visibleTableRoot(WidgetTester tester, Widget widget) {
+  return find.byType(SingleChildScrollView);
+}
+
+/// Compact Rows have no horizontal scroll view; their visible root is the body.
+Finder _visibleCompactRoot(WidgetTester tester, Widget widget) {
+  return find.byType(CustomScrollView);
 }
 
 void main() {
   testGoldens("LdDataTable Golden", (WidgetTester tester) async {
     await multiGolden(tester, "LdDataTable", {
-      "Short Content": (tester, place) async {
-        await place(_table(_shortRows));
+      "Table Short": (tester, place) async {
+        await place(_table(_shortRows, layout: LdDataTableLayout.table));
       },
-      "Long Content": (tester, place) async {
-        await place(_table(_longRows));
+      "Table Long": (tester, place) async {
+        await place(_table(_longRows, layout: LdDataTableLayout.table));
+      },
+      "Compact Rows Short": (tester, place) async {
+        await place(_table(_shortRows, layout: LdDataTableLayout.cards));
+      },
+      "Compact Rows Long": (tester, place) async {
+        await place(_table(_longRows, layout: LdDataTableLayout.cards));
       },
     }, frameScenarios: const [
       LdFrameOptions(
@@ -87,14 +108,17 @@ void main() {
         width: 500,
         height: 700,
       ),
+      LdFrameOptions(
+        label: 'mobile',
+        platform: LdPlatform.ios,
+        width: 390,
+        height: 700,
+      ),
     ], widgetTreeOptionsOverrides: {
-      // The table measures Columns in an offstage tree that is a sibling of the
-      // visible layout. Root the golden at the visible horizontal scroll view so
-      // the measurement widgets do not leak into the captured tree.
-      for (final scenario in const ["Short Content", "Long Content"])
-        scenario: WidgetTreeOptions(
-          findWidget: (tester, _) => find.byType(SingleChildScrollView),
-        ),
+      "Table Short": WidgetTreeOptions(findWidget: _visibleTableRoot),
+      "Table Long": WidgetTreeOptions(findWidget: _visibleTableRoot),
+      "Compact Rows Short": WidgetTreeOptions(findWidget: _visibleCompactRoot),
+      "Compact Rows Long": WidgetTreeOptions(findWidget: _visibleCompactRoot),
     });
   });
 }
