@@ -1,5 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+
+/// Narrowest width the table lays itself out at.
+///
+/// Column widths are equal/flexible in this iteration, so this floor only
+/// guarantees that a very narrow pane scrolls horizontally instead of
+/// squeezing every Column to nothing. Content-driven widths replace this
+/// floor in a later iteration.
+const double _minimumTableWidth = 320;
 
 /// Builds the empty state of an `LdDataTable`.
 typedef LdDataTableEmptyBuilder = Widget Function(
@@ -31,8 +41,8 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// [LdDataTable.fromList] for an in-memory list.
 ///
 /// The header is rendered above the body in every state (rows, empty, loading,
-/// error) and lives in its own widget so it can be pinned while the body
-/// scrolls in a later iteration.
+/// error). Header and body share one horizontal scroll context and the header
+/// stays pinned while the body scrolls vertically.
 class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   /// The paginator that supplies the rows.
   final LdPaginator<T, IdType> paginator;
@@ -224,44 +234,97 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
 
     return LdAutoBackground(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _LdDataTableHeader<T>(
-            columns: widget.columns,
-            density: widget.density,
-          ),
-          _buildBody(context),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final hasBoundedHeight = constraints.hasBoundedHeight;
+          final viewportWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : _minimumTableWidth;
+          // At minimum fill the viewport so the header and the body stay
+          // aligned; a table wider than the pane scrolls horizontally.
+          final tableWidth = math.max(viewportWidth, _minimumTableWidth);
+
+          // Header and body live in a single horizontal viewport, so their
+          // horizontal offsets can never drift apart. Only the body scrolls
+          // vertically, which keeps the header pinned.
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: tableWidth,
+              child: Column(
+                mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _LdDataTableHeader<T>(
+                    columns: widget.columns,
+                    density: widget.density,
+                  ),
+                  if (hasBoundedHeight)
+                    Expanded(child: _buildBody(context, bounded: true))
+                  else
+                    _buildBody(context, bounded: false),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  /// Builds the vertically scrolling body below the pinned header.
+  ///
+  /// [bounded] tells whether the parent supplies a finite height. A bounded
+  /// parent fills the available height and scrolls; an unbounded parent (for
+  /// example a table inside a `Column`) shrink-wraps instead of asserting.
+  Widget _buildBody(BuildContext context, {required bool bounded}) {
+    return CustomScrollView(
+      shrinkWrap: !bounded,
+      physics: bounded ? null : const NeverScrollableScrollPhysics(),
+      slivers: _buildBodySlivers(context),
+    );
+  }
+
+  List<Widget> _buildBodySlivers(BuildContext context) {
     if (widget.paginator.hasError) {
-      return _buildError(context, widget.paginator.error!);
+      return [
+        SliverToBoxAdapter(child: _buildError(context, widget.paginator.error!)),
+      ];
     }
 
     if (widget.paginator.totalItems == 0) {
       if (widget.paginator.busy || !_didAttemptInitialFetch) {
-        return _buildLoading(context);
+        return _buildLoadingSlivers(context);
       }
-      return _buildEmpty(context);
+      return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
     final rows = widget.paginator.items.whereType<T>().toList(growable: false);
     if (rows.isEmpty) {
-      return _buildLoading(context);
+      return _buildLoadingSlivers(context);
     }
 
-    return _LdDataTableBody<T, IdType>(
-      rows: rows,
-      columns: widget.columns,
-      density: widget.density,
-      showSeparators: widget.showSeparators,
-      onRowPressed: widget.onRowPressed,
-    );
+    return [
+      SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (context, index) {
+          final row = rows[index];
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.showSeparators && index > 0) const LdDivider(),
+              _LdDataTableRow<T, IdType>(
+                key: ValueKey<IdType>(row.id),
+                row: row,
+                columns: widget.columns,
+                density: widget.density,
+                isOdd: index.isOdd,
+                onRowPressed: widget.onRowPressed,
+              ),
+            ],
+          );
+        },
+      ),
+    ];
   }
 
   Widget _buildEmpty(BuildContext context) {
@@ -271,16 +334,20 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     return LdListEmpty(onRefresh: _onRefresh).padL();
   }
 
-  Widget _buildLoading(BuildContext context) {
+  List<Widget> _buildLoadingSlivers(BuildContext context) {
     if (widget.loadingBuilder != null) {
-      return widget.loadingBuilder!(context, widget.columns);
+      return [
+        SliverToBoxAdapter(child: widget.loadingBuilder!(context, widget.columns)),
+      ];
     }
-    return _LdDataTableLoading<T>(
-      columns: widget.columns,
-      density: widget.density,
-      rowCount: widget.loadingRowCount,
-      showSeparators: widget.showSeparators,
-    );
+    return [
+      _LdDataTableLoading<T>(
+        columns: widget.columns,
+        density: widget.density,
+        rowCount: widget.loadingRowCount,
+        showSeparators: widget.showSeparators,
+      ),
+    ];
   }
 
   Widget _buildError(BuildContext context, LdException error) {
@@ -299,8 +366,9 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
 /// The header row of an [LdDataTable].
 ///
-/// Kept as a separate widget so a later iteration can pin it while the body
-/// scrolls without changing the public table API.
+/// Rendered above the vertically scrolling body inside the table's single
+/// horizontal scroll context, so it stays pinned while rows scroll and can
+/// never drift horizontally from them.
 class _LdDataTableHeader<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
@@ -336,43 +404,6 @@ class _LdDataTableHeader<T> extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _LdDataTableBody<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
-  final List<T> rows;
-  final List<LdDataTableColumn<T>> columns;
-  final LdTableDensity density;
-  final bool showSeparators;
-  final LdDataTableRowPressed<T>? onRowPressed;
-
-  const _LdDataTableBody({
-    required this.rows,
-    required this.columns,
-    required this.density,
-    required this.showSeparators,
-    required this.onRowPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var index = 0; index < rows.length; index++) ...[
-          if (showSeparators && index > 0) const LdDivider(),
-          _LdDataTableRow<T, IdType>(
-            key: ValueKey<IdType>(rows[index].id),
-            row: rows[index],
-            columns: columns,
-            density: density,
-            isOdd: index.isOdd,
-            onRowPressed: onRowPressed,
-          ),
-        ],
-      ],
     );
   }
 }
@@ -487,18 +518,21 @@ class _LdDataTableLoading<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var index = 0; index < rowCount; index++) ...[
-          if (showSeparators && index > 0) const LdDivider(),
-          _LdDataTableSkeletonRow<T>(
-            columns: columns,
-            density: density,
-          ),
-        ],
-      ],
+    return SliverList.builder(
+      itemCount: rowCount,
+      itemBuilder: (context, index) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showSeparators && index > 0) const LdDivider(),
+            _LdDataTableSkeletonRow<T>(
+              columns: columns,
+              density: density,
+            ),
+          ],
+        );
+      },
     );
   }
 }
