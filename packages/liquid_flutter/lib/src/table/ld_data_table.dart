@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/size_reporting_widget.dart';
 
-/// Narrowest width the table lays itself out at.
+/// Width given to a Column that has not been measured yet.
 ///
-/// Column widths are equal/flexible in this iteration, so this floor only
-/// guarantees that a very narrow pane scrolls horizontally instead of
-/// squeezing every Column to nothing. Content-driven widths replace this
-/// floor in a later iteration.
-const double _minimumTableWidth = 320;
+/// Column widths are content-driven and measured after the first frame. Until a
+/// Column's content is known it shares the viewport equally, with this value as
+/// a floor, so the very first frame already looks like a table.
+const double _minimumUnmeasuredColumnWidth = 96;
 
 /// Builds the empty state of an `LdDataTable`.
 typedef LdDataTableEmptyBuilder = Widget Function(
@@ -43,6 +43,12 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// The header is rendered above the body in every state (rows, empty, loading,
 /// error). Header and body share one horizontal scroll context and the header
 /// stays pinned while the body scrolls vertically.
+///
+/// Column widths are content-driven: each Column is as wide as the widest of its
+/// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
+/// When the Columns are narrower than the pane a trailing filler absorbs the
+/// remaining space, so real Columns keep their honest content width. When they
+/// are wider, the table scrolls horizontally.
 class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   /// The paginator that supplies the rows.
   final LdPaginator<T, IdType> paginator;
@@ -136,6 +142,32 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   bool _didAttemptInitialFetch = false;
   bool _initialFetchScheduled = false;
 
+  /// Running maximum intrinsic content width per Column name.
+  ///
+  /// Excludes the horizontal Cell padding that the table adds around content.
+  final Map<String, double> _contentWidths = {};
+
+  /// Rows whose Cells were already measured, together with the measured value.
+  ///
+  /// Keyed by row id so a page that is loaded later only measures its own rows.
+  /// The value identity also catches a row that was updated in place.
+  final Map<IdType, T> _measuredRows = {};
+
+  /// Bumped whenever the measurement cache is invalidated.
+  ///
+  /// Becomes part of the measurement widgets' keys, which forces
+  /// [SizeReportingWidget] to report a size again after an invalidation.
+  int _measurementGeneration = 0;
+
+  /// Signature of everything that makes previously measured widths invalid.
+  Object? _measurementSignature;
+
+  /// [LdPaginator.totalItems] at the last measurement sync.
+  ///
+  /// A change means the data set was replaced or reset, so widths have to be
+  /// measured from scratch.
+  int? _measuredTotalItems;
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +176,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       config: widget.retryConfig ?? LdRetryConfig.unlimitedManualRetries(),
     );
     _didAttemptInitialFetch = _paginatorHasData;
+    _measuredTotalItems = widget.paginator.totalItems;
     widget.paginator.addListener(_onPaginatorChanged);
   }
 
@@ -161,6 +194,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       widget.paginator.addListener(_onPaginatorChanged);
       _initialFetchScheduled = false;
       _didAttemptInitialFetch = _paginatorHasData;
+      _measuredTotalItems = widget.paginator.totalItems;
+      _invalidateMeasurements();
       _scheduleInitialFetch();
     }
   }
@@ -178,6 +213,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   void _onPaginatorChanged() {
     if (!mounted) return;
+    if (_measuredTotalItems != widget.paginator.totalItems) {
+      _measuredTotalItems = widget.paginator.totalItems;
+      _invalidateMeasurements();
+    }
     _updateRetryState();
     setState(() {});
   }
@@ -222,6 +261,64 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
   }
 
+  /// Drops every measured width so the next frame measures from scratch.
+  ///
+  /// Safe to call from `build`: it only mutates the cache and invalidates the
+  /// measurement widgets' keys, it never calls `setState`.
+  void _invalidateMeasurements() {
+    _contentWidths.clear();
+    _measuredRows.clear();
+    _measurementGeneration++;
+  }
+
+  /// Everything that changes the intrinsic width of a header or Cell.
+  ///
+  /// Column builders are called with the table's context, so a change of theme
+  /// metrics, density, text scale or the Column declaration itself makes
+  /// previously measured widths stale.
+  Object _computeMeasurementSignature(LdTheme theme, BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    return Object.hash(
+      widget.density,
+      theme.themeSize,
+      theme.paddingSize(size: LdSize.s),
+      theme.labelSize(LdSize.s),
+      theme.paragraphSize(LdSize.s),
+      theme.fontFamily,
+      theme.fontFamilyPackage,
+      theme.headlineFontFamily,
+      textScaler.scale(100),
+      Object.hashAll(
+        widget.columns.map(
+          (column) => Object.hash(column.name, column.maxWidth, column.maxLines),
+        ),
+      ),
+    );
+  }
+
+  /// Records the measured width of a Column's header label.
+  void _onHeaderMeasured(String columnName, double width) {
+    if (!mounted) return;
+    final current = _contentWidths[columnName];
+    if (current != null && width <= current) return;
+    setState(() => _contentWidths[columnName] = width);
+  }
+
+  /// Records the measured width of one Cell and marks its row as measured.
+  void _onCellMeasured(T row, String columnName, double width) {
+    if (!mounted) return;
+    final alreadyMeasured = identical(_measuredRows[row.id], row);
+    final current = _contentWidths[columnName];
+    final grew = current == null || width > current;
+    if (alreadyMeasured && !grew) return;
+    setState(() {
+      _measuredRows[row.id] = row;
+      if (grew) {
+        _contentWidths[columnName] = width;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     assert(
@@ -233,39 +330,150 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       'LdDataTableColumn names must be unique.',
     );
 
-    return LdAutoBackground(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final hasBoundedHeight = constraints.hasBoundedHeight;
-          final viewportWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : _minimumTableWidth;
-          // At minimum fill the viewport so the header and the body stay
-          // aligned; a table wider than the pane scrolls horizontally.
-          final tableWidth = math.max(viewportWidth, _minimumTableWidth);
+    final theme = LdTheme.of(context, listen: true);
+    final signature = _computeMeasurementSignature(theme, context);
+    if (signature != _measurementSignature) {
+      _measurementSignature = signature;
+      _invalidateMeasurements();
+    }
 
-          // Header and body live in a single horizontal viewport, so their
-          // horizontal offsets can never drift apart. Only the body scrolls
-          // vertically, which keeps the header pinned.
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: tableWidth,
-              child: Column(
-                mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _LdDataTableHeader<T>(
-                    columns: widget.columns,
-                    density: widget.density,
+    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+
+    return LdAutoBackground(
+      child: Stack(
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final hasBoundedHeight = constraints.hasBoundedHeight;
+              final viewportWidth = constraints.maxWidth;
+              final widths = _resolveColumnWidths(theme, viewportWidth);
+              final contentWidth = widths.fold<double>(0, (sum, width) => sum + width);
+              // Append a trailing filler when the table is narrower than the
+              // pane instead of stretching honest content widths.
+              final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
+              final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+
+              // Header and body live in a single horizontal viewport, so their
+              // horizontal offsets can never drift apart. Only the body scrolls
+              // vertically, which keeps the header pinned.
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: tableWidth,
+                  child: Column(
+                    mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _LdDataTableHeader<T>(
+                        columns: widget.columns,
+                        density: widget.density,
+                        widths: widths,
+                        hasFiller: hasFiller,
+                      ),
+                      if (hasBoundedHeight)
+                        Expanded(
+                          child: _buildBody(
+                            context,
+                            bounded: true,
+                            widths: widths,
+                            hasFiller: hasFiller,
+                          ),
+                        )
+                      else
+                        _buildBody(
+                          context,
+                          bounded: false,
+                          widths: widths,
+                          hasFiller: hasFiller,
+                        ),
+                    ],
                   ),
-                  if (hasBoundedHeight)
-                    Expanded(child: _buildBody(context, bounded: true))
-                  else
-                    _buildBody(context, bounded: false),
-                ],
-              ),
+                ),
+              );
+            },
+          ),
+          _buildMeasurementTree(context, theme, rows),
+        ],
+      ),
+    );
+  }
+
+  /// Column widths for the current frame, content-driven and clamped.
+  ///
+  /// Unmeasured Columns share the viewport equally (with a floor) so the very
+  /// first frame already renders a sensible table. Their horizontal Cell
+  /// padding is included so real Cells are never clipped.
+  List<double> _resolveColumnWidths(LdTheme theme, double viewportWidth) {
+    final padding = theme.paddingSize(size: LdSize.s) * 2;
+    final fallback = viewportWidth.isFinite && viewportWidth > 0
+        ? math.max(viewportWidth / widget.columns.length, _minimumUnmeasuredColumnWidth)
+        : _minimumUnmeasuredColumnWidth;
+
+    return [
+      for (final column in widget.columns) _columnWidth(column, fallback: fallback, padding: padding),
+    ];
+  }
+
+  double _columnWidth(
+    LdDataTableColumn<T> column, {
+    required double fallback,
+    required double padding,
+  }) {
+    final content = _contentWidths[column.name] ?? fallback;
+    final maxWidth = column.maxWidth;
+    return (maxWidth == null ? content : math.min(content, maxWidth)) + padding;
+  }
+
+  /// Lays out header labels and the Cells of not-yet-measured rows at unbounded
+  /// width and reports per-Column maxima.
+  ///
+  /// The tree is offstage: it is laid out (so widgets report a real size) but
+  /// never painted. A [Row] gives its non-flex child unbounded main-axis
+  /// constraints, which is exactly the intrinsic width we want.
+  Widget _buildMeasurementTree(BuildContext context, LdTheme theme, List<T> rows) {
+    final headerStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s);
+    final cellStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+
+    final children = <Widget>[
+      for (final column in widget.columns)
+        _MeasuredWidget(
+          key: ValueKey('ld-data-table-header-${column.name}-$_measurementGeneration'),
+          onWidth: (width) => _onHeaderMeasured(column.name, width),
+          child: DefaultTextStyle(
+            style: headerStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: column.header(context),
+          ),
+        ),
+    ];
+
+    for (final row in rows) {
+      final measured = _measuredRows[row.id];
+      if (measured != null && identical(measured, row)) continue;
+      for (final column in widget.columns) {
+        children.add(
+          _MeasuredWidget(
+            key: ValueKey('ld-data-table-cell-${column.name}-${row.id}-$_measurementGeneration'),
+            onWidth: (width) => _onCellMeasured(row, column.name, width),
+            child: DefaultTextStyle(
+              style: cellStyle,
+              maxLines: column.maxLines,
+              overflow: TextOverflow.ellipsis,
+              softWrap: column.maxLines > 1,
+              child: column.cell(context, row),
             ),
-          );
-        },
+          ),
+        );
+      }
+    }
+
+    return Offstage(
+      offstage: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
       ),
     );
   }
@@ -275,15 +483,24 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// [bounded] tells whether the parent supplies a finite height. A bounded
   /// parent fills the available height and scrolls; an unbounded parent (for
   /// example a table inside a `Column`) shrink-wraps instead of asserting.
-  Widget _buildBody(BuildContext context, {required bool bounded}) {
+  Widget _buildBody(
+    BuildContext context, {
+    required bool bounded,
+    required List<double> widths,
+    required bool hasFiller,
+  }) {
     return CustomScrollView(
       shrinkWrap: !bounded,
       physics: bounded ? null : const NeverScrollableScrollPhysics(),
-      slivers: _buildBodySlivers(context),
+      slivers: _buildBodySlivers(context, widths: widths, hasFiller: hasFiller),
     );
   }
 
-  List<Widget> _buildBodySlivers(BuildContext context) {
+  List<Widget> _buildBodySlivers(
+    BuildContext context, {
+    required List<double> widths,
+    required bool hasFiller,
+  }) {
     if (widget.paginator.hasError) {
       return [
         SliverToBoxAdapter(child: _buildError(context, widget.paginator.error!)),
@@ -292,14 +509,14 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
     if (widget.paginator.totalItems == 0) {
       if (widget.paginator.busy || !_didAttemptInitialFetch) {
-        return _buildLoadingSlivers(context);
+        return _buildLoadingSlivers(context, widths: widths);
       }
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
     final rows = widget.paginator.items.whereType<T>().toList(growable: false);
     if (rows.isEmpty) {
-      return _buildLoadingSlivers(context);
+      return _buildLoadingSlivers(context, widths: widths);
     }
 
     return [
@@ -317,6 +534,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                 row: row,
                 columns: widget.columns,
                 density: widget.density,
+                widths: widths,
+                hasFiller: hasFiller,
                 isOdd: index.isOdd,
                 onRowPressed: widget.onRowPressed,
               ),
@@ -334,7 +553,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     return LdListEmpty(onRefresh: _onRefresh).padL();
   }
 
-  List<Widget> _buildLoadingSlivers(BuildContext context) {
+  List<Widget> _buildLoadingSlivers(
+    BuildContext context, {
+    required List<double> widths,
+  }) {
     if (widget.loadingBuilder != null) {
       return [
         SliverToBoxAdapter(child: widget.loadingBuilder!(context, widget.columns)),
@@ -344,6 +566,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       _LdDataTableLoading<T>(
         columns: widget.columns,
         density: widget.density,
+        widths: widths,
         rowCount: widget.loadingRowCount,
         showSeparators: widget.showSeparators,
       ),
@@ -364,6 +587,30 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   }
 }
 
+/// Reports the intrinsic width of its [child] laid out with unbounded main-axis
+/// constraints.
+class _MeasuredWidget extends StatelessWidget {
+  final Widget child;
+  final ValueChanged<double> onWidth;
+
+  const _MeasuredWidget({
+    super.key,
+    required this.child,
+    required this.onWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizeReportingWidget(
+      onSizeChange: (size) => onWidth(size.width),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [child],
+      ),
+    );
+  }
+}
+
 /// The header row of an [LdDataTable].
 ///
 /// Rendered above the vertically scrolling body inside the table's single
@@ -372,10 +619,14 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 class _LdDataTableHeader<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
+  final List<double> widths;
+  final bool hasFiller;
 
   const _LdDataTableHeader({
     required this.columns,
     required this.density,
+    required this.widths,
+    required this.hasFiller,
   });
 
   @override
@@ -393,15 +644,17 @@ class _LdDataTableHeader<T> extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          for (final column in columns)
-            Expanded(
+          for (var index = 0; index < columns.length; index++)
+            SizedBox(
+              width: widths[index],
               child: _LdDataTableCell(
-                column: column,
+                column: columns[index],
                 maxLines: 1,
                 textStyle: ldBuildTextStyle(theme, LdTextType.label, LdSize.s),
-                child: column.header(context),
+                child: columns[index].header(context),
               ),
             ),
+          if (hasFiller) const Spacer(),
         ],
       ),
     );
@@ -412,6 +665,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final T row;
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
+  final List<double> widths;
+  final bool hasFiller;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
 
@@ -420,6 +675,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.row,
     required this.columns,
     required this.density,
+    required this.widths,
+    required this.hasFiller,
     required this.isOdd,
     required this.onRowPressed,
   });
@@ -437,15 +694,17 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            for (final column in columns)
-              Expanded(
+            for (var index = 0; index < columns.length; index++)
+              SizedBox(
+                width: widths[index],
                 child: _LdDataTableCell(
-                  column: column,
-                  maxLines: column.maxLines,
+                  column: columns[index],
+                  maxLines: columns[index].maxLines,
                   textStyle: textStyle,
-                  child: column.cell(context, row),
+                  child: columns[index].cell(context, row),
                 ),
               ),
+            if (hasFiller) const Spacer(),
           ],
         ),
       );
@@ -506,12 +765,14 @@ class _LdDataTableCell<T> extends StatelessWidget {
 class _LdDataTableLoading<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
+  final List<double> widths;
   final int rowCount;
   final bool showSeparators;
 
   const _LdDataTableLoading({
     required this.columns,
     required this.density,
+    required this.widths,
     required this.rowCount,
     required this.showSeparators,
   });
@@ -529,6 +790,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
             _LdDataTableSkeletonRow<T>(
               columns: columns,
               density: density,
+              widths: widths,
             ),
           ],
         );
@@ -540,31 +802,35 @@ class _LdDataTableLoading<T> extends StatelessWidget {
 class _LdDataTableSkeletonRow<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
+  final List<double> widths;
 
   const _LdDataTableSkeletonRow({
     required this.columns,
     required this.density,
+    required this.widths,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final barHeight = theme.labelSize(LdSize.s);
+    final padding = theme.paddingSize(size: LdSize.s);
 
     return Container(
       padding: EdgeInsets.symmetric(vertical: _rowVerticalPadding(density)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          for (final column in columns)
-            Expanded(
+          for (var index = 0; index < columns.length; index++)
+            SizedBox(
+              width: widths[index],
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+                padding: EdgeInsets.symmetric(horizontal: padding),
                 child: Align(
-                  alignment: column.alignment,
+                  alignment: columns[index].alignment,
                   child: LdAnimatedLoadingGradient(
                     height: barHeight,
-                    width: barHeight * 6,
+                    width: math.min(barHeight * 6, math.max(0, widths[index] - padding * 2)),
                   ),
                 ),
               ),

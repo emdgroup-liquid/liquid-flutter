@@ -24,6 +24,10 @@ class LdDataTableColumn<T> {
   final LdDataTableHeaderBuilder header;
 
   /// Builds the cell content for [row].
+  ///
+  /// Cells are measured at unbounded width to derive the Column width, so cell
+  /// content must be intrinsically sized. Avoid `Expanded` or `Flexible` inside
+  /// a Cell's `Row`.
   final LdDataTableCellBuilder<T> cell;
 
   /// Server-side sort key used when the data source performs sorting.
@@ -43,10 +47,11 @@ class LdDataTableColumn<T> {
   /// ellipsis overflow policy.
   final int maxLines;
 
-  /// Optional maximum measured width of the column.
+  /// Optional maximum measured width of the column content.
   ///
-  /// Content-driven widths land in a later iteration; the value is already
-  /// carried here so callers can declare the intent.
+  /// A Column is normally as wide as its widest header label or Cell. Setting
+  /// [maxWidth] clamps the measured content width, and Cells in the clamped
+  /// Column ellipsize instead of widening the Column further.
   final double? maxWidth;
 
   /// Whether the column is omitted from Compact Rows (mobile layout).
