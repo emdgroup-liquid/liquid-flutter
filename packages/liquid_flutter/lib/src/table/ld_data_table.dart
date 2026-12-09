@@ -7,6 +7,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 /// Width given to a Column that has not been measured yet.
 ///
@@ -88,6 +89,28 @@ typedef LdDataTableErrorBuilder = Widget Function(
 /// Called when the body of a row is activated (tapped, Enter or Space).
 typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 
+/// Builds the trailing action widgets of a Row.
+///
+/// The returned widgets render inside the reserved actions Column. Actions
+/// must be intrinsically sized interactive widgets (icon buttons, menu
+/// triggers): the table measures them at unbounded width and never wraps them.
+typedef LdDataTableRowActions<T> = List<Widget> Function(
+  BuildContext context,
+  T row,
+);
+
+/// Wraps the content of a Row so callers can attach a context menu.
+///
+/// [child] is the tappable Row content. Returning it unchanged is a no-op;
+/// returning a wrapper (for example `LdMonkeyContextMenu(item: ..., child:
+/// child)` in the Monkey adapter) lets the wrapper observe right-click and
+/// long-press gestures without the table depending on that library.
+typedef LdDataTableRowContextMenuBuilder<T> = Widget Function(
+  BuildContext context,
+  T row,
+  Widget child,
+);
+
 /// A themed table that renders rows of [Identifiable] items from declarative
 /// [LdDataTableColumn] declarations.
 ///
@@ -133,6 +156,13 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// choice. Sorting, filtering (through a paginator refresh) or changing the
 /// page size returns paging to the first page; selected ids are kept.
 ///
+/// Per-Row actions are declared with [rowActions] and render in a trailing
+/// Column that is reserved in the header and in every Row. Actions that do not
+/// fit the Column (see [actionsColumnWidth]) collapse into an ellipsis menu
+/// without changing the Row height, and tapping an action never runs
+/// [onRowPressed]. [rowContextMenuBuilder] wraps every Row so callers can attach
+/// a context menu. Both work in the table layout and in Compact Rows.
+///
 /// Column widths are content-driven: each Column is as wide as the widest of its
 /// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
 /// When the Columns are narrower than the pane a trailing filler absorbs the
@@ -177,6 +207,44 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// Called when a row body is activated. The row's [Identifiable.id] is
   /// available on the passed row.
   final LdDataTableRowPressed<T>? onRowPressed;
+
+  /// Builds the trailing action widgets of a Row.
+  ///
+  /// Actions render inside a trailing Column that is reserved in both the
+  /// header and every Row, so the actions of all Rows stay vertically aligned.
+  /// The Column is as wide as the widest Row's actions (measured like any
+  /// Column) unless [actionsColumnWidth] caps it.
+  ///
+  /// Actions are interactive widgets, not text. Taps on them are absorbed by
+  /// the action and never run [onRowPressed]. When the reserved Column is too
+  /// narrow for all actions of a Row, the actions that fit render inline and
+  /// the rest collapse into an ellipsis menu that opens on tap. The menu does
+  /// not change the Row height.
+  ///
+  /// Actions are rendered as given, so callers should provide intrinsically
+  /// sized widgets (for example icon [LdButton]s) rather than expanding ones.
+  /// An action that wants to close the overflow menu can call
+  /// `maybePopContextMenu(context)`; the table never closes it automatically
+  /// because it cannot know whether an action navigates somewhere else.
+  final LdDataTableRowActions<T>? rowActions;
+
+  /// Optional cap on the width available to the actions of a Row.
+  ///
+  /// In the table layout this is the content width inside the reserved actions
+  /// Column, excluding the Column's horizontal padding. Without it the Column
+  /// grows to the widest Row's actions. Capping it makes actions overflow into
+  /// the menu instead of widening the table.
+  ///
+  /// Compact Rows bound their inline actions to this width as well (or to 60%
+  /// of the card when it is not provided) and move the rest into the menu.
+  final double? actionsColumnWidth;
+
+  /// Wraps the content of every Row so callers can attach a context menu.
+  ///
+  /// The builder runs for the table layout and for Compact Rows and receives
+  /// the Row, so an adapter can inject per-item context actions. The table does
+  /// not provide a context menu itself and never imports such a library.
+  final LdDataTableRowContextMenuBuilder<T>? rowContextMenuBuilder;
 
   /// How many rows can be selected at once.
   ///
@@ -270,6 +338,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.onSortChange,
     this.density = LdTableDensity.normal,
     this.onRowPressed,
+    this.rowActions,
+    this.actionsColumnWidth,
+    this.rowContextMenuBuilder,
     this.selectionMode = LdDataTableSelectionMode.multi,
     this.selectedIds,
     this.onSelectionChange,
@@ -289,6 +360,10 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
         assert(
           minTableWidth == null || minTableWidth > 0,
           'minTableWidth must be greater than 0 when provided.',
+        ),
+        assert(
+          actionsColumnWidth == null || actionsColumnWidth > 0,
+          'actionsColumnWidth must be greater than 0 when provided.',
         );
 
   /// Creates a table backed by an in-memory row list.
@@ -302,6 +377,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     ValueChanged<LdSortOption<T, IdType>>? onSortChange,
     LdTableDensity density = LdTableDensity.normal,
     LdDataTableRowPressed<T>? onRowPressed,
+    LdDataTableRowActions<T>? rowActions,
+    double? actionsColumnWidth,
+    LdDataTableRowContextMenuBuilder<T>? rowContextMenuBuilder,
     LdDataTableSelectionMode selectionMode = LdDataTableSelectionMode.multi,
     Set<IdType>? selectedIds,
     ValueChanged<Set<IdType>>? onSelectionChange,
@@ -326,6 +404,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       onSortChange: onSortChange,
       density: density,
       onRowPressed: onRowPressed,
+      rowActions: rowActions,
+      actionsColumnWidth: actionsColumnWidth,
+      rowContextMenuBuilder: rowContextMenuBuilder,
       selectionMode: selectionMode,
       selectedIds: selectedIds,
       onSelectionChange: onSelectionChange,
@@ -372,8 +453,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   Set<IdType> get _selection => widget.selectedIds ?? _internalSelection;
 
   /// Whether per-row selection controls are rendered.
-  bool get _showSelectionControls =>
-      widget.onSelectionChange != null && widget.showSelectionControls;
+  bool get _showSelectionControls => widget.onSelectionChange != null && widget.showSelectionControls;
 
   /// Whether every Row the user can currently see is selected.
   bool get _allLoadedSelected {
@@ -472,6 +552,17 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// The value identity also catches a row that was updated in place.
   final Map<IdType, T> _measuredRows = {};
 
+  /// Running maximum intrinsic width of the actions of any Row.
+  ///
+  /// Excludes the horizontal padding of the reserved actions Column.
+  double? _actionsContentWidth;
+
+  /// Rows whose actions were already measured.
+  ///
+  /// Kept apart from [_measuredRows] because a caller may add actions while the
+  /// Cells of a row stay the same.
+  final Map<IdType, T> _measuredActionsRows = {};
+
   /// Bumped whenever the measurement cache is invalidated.
   ///
   /// Becomes part of the measurement widgets' keys, which forces
@@ -567,6 +658,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       // The parent released selection control: keep the last controlled ids as
       // the starting point for the table's own state.
       _internalSelection = {...oldWidget.selectedIds!};
+    }
+    if (!identical(oldWidget.rowActions, widget.rowActions)) {
+      // A different action builder can produce different action widths.
+      _invalidateMeasurements();
     }
     if (!_sameSort(oldWidget.sort, widget.sort)) {
       // A new sort means a new result set, so paging has to start over.
@@ -923,6 +1018,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   void _invalidateMeasurements() {
     _contentWidths.clear();
     _measuredRows.clear();
+    _actionsContentWidth = null;
+    _measuredActionsRows.clear();
     _measurementGeneration++;
   }
 
@@ -974,6 +1071,22 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     });
   }
 
+  /// Records the measured width of a Row's actions and marks the row as
+  /// measured for action purposes.
+  void _onActionsMeasured(T row, double width) {
+    if (!mounted) return;
+    final alreadyMeasured = identical(_measuredActionsRows[row.id], row);
+    final current = _actionsContentWidth;
+    final grew = current == null || width > current;
+    if (alreadyMeasured && !grew) return;
+    setState(() {
+      _measuredActionsRows[row.id] = row;
+      if (grew) {
+        _actionsContentWidth = width;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     assert(
@@ -995,20 +1108,26 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     return LdAutoBackground(
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final rows = _loadedRows();
+          final actionsByRow = _buildRowActions(context, rows);
+          final hasActions = actionsByRow.values.any((actions) => actions.isNotEmpty);
+          final actionsContentWidth = hasActions ? _resolveActionsContentWidth(theme) : 0.0;
+          final actionsPadding = theme.paddingSize(size: LdSize.s) * 2;
+          final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
+
           if (_useCompactLayout(theme, constraints.maxWidth)) {
             return _buildCompactLayout(
               context,
               bounded: constraints.hasBoundedHeight,
+              actionsByRow: actionsByRow,
             );
           }
 
-          final rows = _loadedRows();
           final hasBoundedHeight = constraints.hasBoundedHeight;
           final viewportWidth = constraints.maxWidth;
           final widths = _resolveColumnWidths(theme, viewportWidth);
           final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
-          final contentWidth =
-              selectionWidth + widths.fold<double>(0, (sum, width) => sum + width);
+          final contentWidth = selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
           // Append a trailing filler when the table is narrower than the
           // pane instead of stretching honest content widths.
           final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
@@ -1032,11 +1151,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                         density: widget.density,
                         widths: widths,
                         selectionWidth: selectionWidth,
+                        actionsWidth: actionsWidth,
                         allSelected: _allLoadedSelected,
-                        onSelectAllChanged: _showSelectionControls &&
-                                widget.selectionMode == LdDataTableSelectionMode.multi
-                            ? _onSelectAllChanged
-                            : null,
+                        onSelectAllChanged:
+                            _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi
+                                ? _onSelectAllChanged
+                                : null,
                         hasFiller: hasFiller,
                         sortDirectionFor: _sortDirectionFor,
                         onSortColumn: _cycleSort,
@@ -1048,6 +1168,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                             bounded: true,
                             widths: widths,
                             selectionWidth: selectionWidth,
+                            actionsWidth: actionsWidth,
+                            actionsByRow: actionsByRow,
                             hasFiller: hasFiller,
                           ),
                         )
@@ -1057,13 +1179,15 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                           bounded: false,
                           widths: widths,
                           selectionWidth: selectionWidth,
+                          actionsWidth: actionsWidth,
+                          actionsByRow: actionsByRow,
                           hasFiller: hasFiller,
                         ),
                     ],
                   ),
                 ),
               ),
-              _buildMeasurementTree(context, theme, rows),
+              _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
             ],
           );
 
@@ -1108,11 +1232,18 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// [bounded] tells whether the parent supplies a finite height, mirroring
   /// the table body so a Compact Row list works both as a pane and inside a
   /// scrolling page.
-  Widget _buildCompactLayout(BuildContext context, {required bool bounded}) {
+  Widget _buildCompactLayout(
+    BuildContext context, {
+    required bool bounded,
+    required Map<IdType, List<Widget>> actionsByRow,
+  }) {
     final scrollView = CustomScrollView(
       shrinkWrap: !bounded,
       physics: bounded ? null : const NeverScrollableScrollPhysics(),
-      slivers: _buildCompactSlivers(context),
+      slivers: _buildCompactSlivers(
+        context,
+        actionsByRow: actionsByRow,
+      ),
     );
 
     if (!_showPagedFooter) return scrollView;
@@ -1127,7 +1258,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
   }
 
-  List<Widget> _buildCompactSlivers(BuildContext context) {
+  List<Widget> _buildCompactSlivers(
+    BuildContext context, {
+    required Map<IdType, List<Widget>> actionsByRow,
+  }) {
     final theme = LdTheme.of(context, listen: true);
 
     if (widget.paginator.hasError) {
@@ -1190,20 +1324,23 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             }
 
             _scrollTrigger.requestPendingRefresh(context, slot.position, slot.item!.state);
+            final rowWidget = _LdDataTableCompactRow<T, IdType>(
+              key: ValueKey<IdType>(row.id),
+              row: row,
+              columns: widget.columns,
+              density: widget.density,
+              isOdd: index.isOdd,
+              onRowPressed: widget.onRowPressed,
+              actions: actionsByRow[row.id] ?? const [],
+              actionsWidthCap: widget.actionsColumnWidth,
+              showSelectionControl: _showSelectionControls,
+              selectionMode: widget.selectionMode,
+              isSelected: _selection.contains(row.id),
+              onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
+            );
             return Padding(
               padding: padding,
-              child: _LdDataTableCompactRow<T, IdType>(
-                key: ValueKey<IdType>(row.id),
-                row: row,
-                columns: widget.columns,
-                density: widget.density,
-                isOdd: index.isOdd,
-                onRowPressed: widget.onRowPressed,
-                showSelectionControl: _showSelectionControls,
-                selectionMode: widget.selectionMode,
-                isSelected: _selection.contains(row.id),
-                onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
-              ),
+              child: widget.rowContextMenuBuilder?.call(context, row, rowWidget) ?? rowWidget,
             );
           },
         ),
@@ -1279,15 +1416,44 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     return _selectionControlSize(theme) + theme.paddingSize(size: LdSize.s) * 2;
   }
 
+  /// Builds the trailing action widgets of every loaded Row, keyed by row id.
+  ///
+  /// Built once per build so the header, the Rows and the measurement pass all
+  /// agree on whether a Row has actions and how wide they are.
+  Map<IdType, List<Widget>> _buildRowActions(BuildContext context, List<T> rows) {
+    final builder = widget.rowActions;
+    if (builder == null) return <IdType, List<Widget>>{};
+    return <IdType, List<Widget>>{
+      for (final row in rows) row.id: builder(context, row),
+    };
+  }
+
+  /// Width available to the actions content inside the reserved Column.
+  ///
+  /// Measured like any Column, capped by [LdDataTable.actionsColumnWidth]. The
+  /// fallback keeps the first frame sensible before measurement ran.
+  double _resolveActionsContentWidth(LdTheme theme) {
+    final measured = _actionsContentWidth;
+    final cap = widget.actionsColumnWidth;
+    if (cap != null) return math.min(measured ?? cap, cap);
+    return measured ?? _actionSlotSize(theme);
+  }
+
   /// Lays out header labels and the Cells of not-yet-measured rows at unbounded
   /// width and reports per-Column maxima.
   ///
   /// The tree is offstage: it is laid out (so widgets report a real size) but
   /// never painted. A [Row] gives its non-flex child unbounded main-axis
   /// constraints, which is exactly the intrinsic width we want.
-  Widget _buildMeasurementTree(BuildContext context, LdTheme theme, List<T> rows) {
+  Widget _buildMeasurementTree(
+    BuildContext context,
+    LdTheme theme,
+    List<T> rows, {
+    required Map<IdType, List<Widget>> actionsByRow,
+  }) {
     final headerStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s);
     final cellStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+    final actionSpacing = theme.paddingSize(size: LdSize.xs);
 
     final children = <Widget>[
       for (final column in widget.columns)
@@ -1319,22 +1485,39 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
     for (final row in rows) {
       final measured = _measuredRows[row.id];
-      if (measured != null && identical(measured, row)) continue;
-      for (final column in widget.columns) {
-        children.add(
-          _MeasuredWidget(
-            key: ValueKey('ld-data-table-cell-${column.name}-${row.id}-$_measurementGeneration'),
-            onWidth: (width) => _onCellMeasured(row, column.name, width),
-            child: DefaultTextStyle(
-              style: cellStyle,
-              maxLines: column.maxLines,
-              overflow: TextOverflow.ellipsis,
-              softWrap: column.maxLines > 1,
-              child: column.cell(context, row),
+      if (measured == null || !identical(measured, row)) {
+        for (final column in widget.columns) {
+          children.add(
+            _MeasuredWidget(
+              key: ValueKey('ld-data-table-cell-${column.name}-${row.id}-$_measurementGeneration'),
+              onWidth: (width) => _onCellMeasured(row, column.name, width),
+              child: DefaultTextStyle(
+                style: cellStyle,
+                maxLines: column.maxLines,
+                overflow: TextOverflow.ellipsis,
+                softWrap: column.maxLines > 1,
+                child: column.cell(context, row),
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
+
+      final actions = actionsByRow[row.id];
+      if (actions == null || actions.isEmpty) continue;
+      final measuredActions = _measuredActionsRows[row.id];
+      if (measuredActions != null && identical(measuredActions, row)) continue;
+      children.add(
+        _MeasuredWidget(
+          key: ValueKey('ld-data-table-actions-${row.id}-$_measurementGeneration'),
+          onWidth: (width) => _onActionsMeasured(row, width),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: actionSpacing,
+            children: actions,
+          ),
+        ),
+      );
     }
 
     return Offstage(
@@ -1357,6 +1540,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     required bool bounded,
     required List<double> widths,
     required double selectionWidth,
+    required double actionsWidth,
+    required Map<IdType, List<Widget>> actionsByRow,
     required bool hasFiller,
   }) {
     return CustomScrollView(
@@ -1366,6 +1551,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         context,
         widths: widths,
         selectionWidth: selectionWidth,
+        actionsWidth: actionsWidth,
+        actionsByRow: actionsByRow,
         hasFiller: hasFiller,
       ),
     );
@@ -1375,6 +1562,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     BuildContext context, {
     required List<double> widths,
     required double selectionWidth,
+    required double actionsWidth,
+    required Map<IdType, List<Widget>> actionsByRow,
     required bool hasFiller,
   }) {
     if (widget.paginator.hasError) {
@@ -1389,6 +1578,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           context,
           widths: widths,
           selectionWidth: selectionWidth,
+          actionsWidth: actionsWidth,
         );
       }
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
@@ -1400,6 +1590,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         context,
         widths: widths,
         selectionWidth: selectionWidth,
+        actionsWidth: actionsWidth,
       );
     }
 
@@ -1415,6 +1606,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           index,
           widths: widths,
           selectionWidth: selectionWidth,
+          actionsWidth: actionsWidth,
+          actionsByRow: actionsByRow,
           hasFiller: hasFiller,
         ),
       ),
@@ -1434,6 +1627,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     int index, {
     required List<double> widths,
     required double selectionWidth,
+    required double actionsWidth,
+    required Map<IdType, List<Widget>> actionsByRow,
     required bool hasFiller,
   }) {
     final item = slot.item;
@@ -1454,6 +1649,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             density: widget.density,
             widths: widths,
             selectionWidth: selectionWidth,
+            actionsWidth: actionsWidth,
           ),
         ],
       );
@@ -1461,26 +1657,30 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
     _scrollTrigger.requestPendingRefresh(context, slot.position, item!.state);
 
+    final rowWidget = _LdDataTableRow<T, IdType>(
+      key: ValueKey<IdType>(row.id),
+      row: row,
+      columns: widget.columns,
+      density: widget.density,
+      widths: widths,
+      selectionWidth: selectionWidth,
+      actionsWidth: actionsWidth,
+      actions: actionsByRow[row.id] ?? const [],
+      hasFiller: hasFiller,
+      isOdd: index.isOdd,
+      onRowPressed: widget.onRowPressed,
+      showSelectionControl: _showSelectionControls,
+      selectionMode: widget.selectionMode,
+      isSelected: _selection.contains(row.id),
+      onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showSeparators && index > 0) const LdDivider(),
-        _LdDataTableRow<T, IdType>(
-          key: ValueKey<IdType>(row.id),
-          row: row,
-          columns: widget.columns,
-          density: widget.density,
-          widths: widths,
-          selectionWidth: selectionWidth,
-          hasFiller: hasFiller,
-          isOdd: index.isOdd,
-          onRowPressed: widget.onRowPressed,
-          showSelectionControl: _showSelectionControls,
-          selectionMode: widget.selectionMode,
-          isSelected: _selection.contains(row.id),
-          onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
-        ),
+        widget.rowContextMenuBuilder?.call(context, row, rowWidget) ?? rowWidget,
       ],
     );
   }
@@ -1496,6 +1696,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     BuildContext context, {
     required List<double> widths,
     required double selectionWidth,
+    required double actionsWidth,
   }) {
     if (widget.loadingBuilder != null) {
       return [
@@ -1508,6 +1709,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         density: widget.density,
         widths: widths,
         selectionWidth: selectionWidth,
+        actionsWidth: actionsWidth,
         rowCount: widget.loadingRowCount,
         showSeparators: widget.showSeparators,
       ),
@@ -1705,6 +1907,9 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   /// Width of the leading selection column, or `0` when selection is hidden.
   final double selectionWidth;
 
+  /// Width of the trailing actions Column, or `0` when no Row has actions.
+  final double actionsWidth;
+
   /// Whether every loaded Row is selected.
   final bool allSelected;
 
@@ -1721,6 +1926,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
     required this.density,
     required this.widths,
     required this.selectionWidth,
+    required this.actionsWidth,
     required this.allSelected,
     required this.onSelectAllChanged,
     required this.hasFiller,
@@ -1762,6 +1968,12 @@ class _LdDataTableHeader<T> extends StatelessWidget {
                       textStyle: textStyle,
                       child: columns[index].header(context),
                     ),
+            ),
+          if (actionsWidth > 0)
+            SizedBox(
+              key: const ValueKey('ld-data-table-actions-header'),
+              width: actionsWidth,
+              child: const SizedBox.shrink(),
             ),
           if (hasFiller) const Spacer(),
         ],
@@ -1890,6 +2102,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final LdTableDensity density;
   final List<double> widths;
   final double selectionWidth;
+  final double actionsWidth;
+  final List<Widget> actions;
   final bool hasFiller;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
@@ -1905,6 +2119,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.density,
     required this.widths,
     required this.selectionWidth,
+    required this.actionsWidth,
+    required this.actions,
     required this.hasFiller,
     required this.isOdd,
     required this.onRowPressed,
@@ -1948,6 +2164,15 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
                   maxLines: columns[index].maxLines,
                   textStyle: textStyle,
                   child: columns[index].cell(context, row),
+                ),
+              ),
+            if (actionsWidth > 0 && actions.isNotEmpty)
+              SizedBox(
+                key: ValueKey('ld-data-table-actions-${row.id}'),
+                width: actionsWidth,
+                child: _LdDataTableActionCell<T, IdType>(
+                  row: row,
+                  actions: actions,
                 ),
               ),
             if (hasFiller) const Spacer(),
@@ -2008,11 +2233,115 @@ class _LdDataTableCell<T> extends StatelessWidget {
   }
 }
 
+/// Pads and aligns a Row's actions inside the reserved trailing Column.
+class _LdDataTableActionCell<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+  final T row;
+  final List<Widget> actions;
+
+  const _LdDataTableActionCell({
+    required this.row,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: _LdDataTableActions<T, IdType>(row: row, actions: actions),
+      ),
+    );
+  }
+}
+
+/// Lays a Row's actions out on one line, moving the ones that do not fit into
+/// an ellipsis menu.
+///
+/// [LdOverflowView] keeps every action on the same line and reports which ones
+/// were moved off stage, so the Row height stays the height of a single action
+/// whether or not the menu is shown.
+class _LdDataTableActions<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+  final T row;
+  final List<Widget> actions;
+
+  const _LdDataTableActions({
+    required this.row,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final spacing = theme.paddingSize(size: LdSize.xs);
+
+    return LdOverflowView(
+      spacing: spacing,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      builder: (context, overflowedChildIndices) {
+        if (overflowedChildIndices.isEmpty) return const SizedBox.shrink();
+        return _LdDataTableActionOverflowMenu<T, IdType>(
+          key: ValueKey('ld-data-table-actions-overflow-${row.id}'),
+          actions: [for (final index in overflowedChildIndices) actions[index]],
+        );
+      },
+      children: actions,
+    );
+  }
+}
+
+/// The ellipsis trigger and menu that holds the actions that did not fit.
+class _LdDataTableActionOverflowMenu<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+  final List<Widget> actions;
+
+  const _LdDataTableActionOverflowMenu({
+    super.key,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LdContextMenu(
+      zoomMode: LdContextZoomMode.never,
+      scaleFromTrigger: true,
+      // The menu is a route above the table, so it needs the surface context
+      // that every Liquid control reads (buttons would throw without it).
+      menuProviders: (context) => [
+        Provider<LdSurfaceInfo>.value(value: LdSurfaceInfo.of(context)),
+      ],
+      builder: (context, isShuttle, open, isOpen, child) => LdButton.ghost(
+        size: LdSize.s,
+        active: isOpen,
+        onPressed: open,
+        child: const Icon(LucideIcons.ellipsis),
+      ),
+      menuBuilder: (context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 240),
+        child: LdButtonConfigProvider(
+          config: const LdButtonConfig(
+            mode: LdButtonMode.ghost,
+            disableSqueeze: true,
+            alignment: MainAxisAlignment.start,
+            width: double.infinity,
+            borderRadius: BorderRadius.zero,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: actions,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LdDataTableLoading<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
   final double selectionWidth;
+  final double actionsWidth;
   final int rowCount;
   final bool showSeparators;
 
@@ -2021,6 +2350,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
     required this.density,
     required this.widths,
     required this.selectionWidth,
+    required this.actionsWidth,
     required this.rowCount,
     required this.showSeparators,
   });
@@ -2040,6 +2370,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
               density: density,
               widths: widths,
               selectionWidth: selectionWidth,
+              actionsWidth: actionsWidth,
             ),
           ],
         );
@@ -2053,12 +2384,14 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
   final LdTableDensity density;
   final List<double> widths;
   final double selectionWidth;
+  final double actionsWidth;
 
   const _LdDataTableSkeletonRow({
     required this.columns,
     required this.density,
     required this.widths,
     required this.selectionWidth,
+    required this.actionsWidth,
   });
 
   @override
@@ -2096,6 +2429,20 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
                   child: LdAnimatedLoadingGradient(
                     height: barHeight,
                     width: math.min(barHeight * 6, math.max(0, widths[index] - padding * 2)),
+                  ),
+                ),
+              ),
+            ),
+          if (actionsWidth > 0)
+            SizedBox(
+              width: actionsWidth,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: padding),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: LdAnimatedLoadingGradient(
+                    height: _selectionControlSize(theme),
+                    width: _selectionControlSize(theme),
                   ),
                 ),
               ),
@@ -2157,6 +2504,8 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final LdTableDensity density;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
+  final List<Widget> actions;
+  final double? actionsWidthCap;
   final bool showSelectionControl;
   final LdDataTableSelectionMode selectionMode;
   final bool isSelected;
@@ -2169,6 +2518,8 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.density,
     required this.isOdd,
     required this.onRowPressed,
+    required this.actions,
+    required this.actionsWidthCap,
     required this.showSelectionControl,
     required this.selectionMode,
     required this.isSelected,
@@ -2196,28 +2547,51 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
       defaultSpacing: spacing,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showSelectionControl) ...[
-              _LdDataTableSelectionControl(
-                controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
-                mode: selectionMode,
-                checked: isSelected,
-                semanticsLabel: LiquidLocalizations.of(context).select,
-                onChanged: onSelectionChanged,
-              ),
-              SizedBox(width: theme.paddingSize(size: spacing)),
-            ],
-            Expanded(
-              child: DefaultTextStyle(
-                style: titleStyle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Reserve room for the trailing actions on the title line. Without
+            // an explicit cap actions get at most 60% of the card so the title
+            // stays readable; the rest overflows into the ellipsis menu.
+            final maxActions = constraints.maxWidth * 0.6;
+            final reserved = actions.isEmpty ? 0.0 : math.min(actionsWidthCap ?? maxActions, maxActions);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showSelectionControl) ...[
+                  _LdDataTableSelectionControl(
+                    controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
+                    mode: selectionMode,
+                    checked: isSelected,
+                    semanticsLabel: LiquidLocalizations.of(context).select,
+                    onChanged: onSelectionChanged,
+                  ),
+                  SizedBox(width: theme.paddingSize(size: spacing)),
+                ],
+                Expanded(
+                  child: DefaultTextStyle(
+                    style: titleStyle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
+                  ),
+                ),
+                if (actions.isNotEmpty) ...[
+                  SizedBox(width: theme.paddingSize(size: spacing)),
+                  SizedBox(
+                    key: ValueKey('ld-data-table-actions-${row.id}'),
+                    width: reserved,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _LdDataTableActions<T, IdType>(
+                        row: row,
+                        actions: actions,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
         for (final column in detailColumns)
           _LdDataTableCompactLine(
@@ -2351,6 +2725,9 @@ class _LdDataTableCompactSkeleton extends StatelessWidget {
 
 /// Size of the checkbox or radio used to select a Row.
 double _selectionControlSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
+
+/// Fallback width of a single action before the measurement pass ran.
+double _actionSlotSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
 
 /// Pads a selection control inside its leading table cell.
 class _LdDataTableSelectionCell extends StatelessWidget {
