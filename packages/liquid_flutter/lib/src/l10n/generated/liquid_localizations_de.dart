@@ -149,7 +149,13 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get activeFilters => 'Active Filters';
 
   @override
-  String get sort => 'Sort';
+  String get sort => 'Sortieren';
+
+  @override
+  String get sortAscending => 'aufsteigend';
+
+  @override
+  String get sortDescending => 'absteigend';
 
   @override
   String get minimize => 'Minimize';

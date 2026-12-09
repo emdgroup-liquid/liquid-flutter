@@ -152,6 +152,12 @@ class LiquidLocalizationsEn extends LiquidLocalizations {
   String get sort => 'Sort';
 
   @override
+  String get sortAscending => 'ascending';
+
+  @override
+  String get sortDescending => 'descending';
+
+  @override
   String get minimize => 'Minimize';
 
   @override

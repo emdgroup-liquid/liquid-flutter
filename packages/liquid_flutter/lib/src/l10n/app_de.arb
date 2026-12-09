@@ -352,5 +352,8 @@
   "logConsoleExportFormatLabel": "Format",
   "logConsoleExportFormatJson": "JSON",
   "logConsoleExportFormatText": "Klartext",
-  "logConsoleExportConfirm": "Exportieren"
+  "logConsoleExportConfirm": "Exportieren",
+  "sort": "Sortieren",
+  "sortAscending": "aufsteigend",
+  "sortDescending": "absteigend"
 }
