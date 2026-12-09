@@ -356,6 +356,8 @@
   "sort": "Sortieren",
   "sortAscending": "aufsteigend",
   "sortDescending": "absteigend",
+  "notSorted": "nicht sortiert",
+  "rowMoved": "Zeile an Position {position} verschoben",
   "paginationRange": "{start}–{end} von {total}",
   "previousPage": "Vorherige Seite",
   "nextPage": "Nächste Seite",

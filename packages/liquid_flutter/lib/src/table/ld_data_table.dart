@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/semantics.dart' show Assertiveness, SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -1271,6 +1272,19 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     if (dragged == null) return;
 
     widget.onReorder!(dragged, from, to);
+
+    // Announce the move for screen-reader users. A no-op drop returns above, so
+    // only a real change is spoken.
+    final localizations = LiquidLocalizations.of(context);
+    final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        localizations.rowMoved(to + 1),
+        direction,
+        assertiveness: Assertiveness.assertive,
+      ),
+    );
   }
 
   /// Clears every trace of the drag without reporting anything.
@@ -2473,46 +2487,57 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         horizontal: theme.paddingSize(size: LdSize.s),
         vertical: theme.paddingSize(size: LdSize.xs),
       ),
-      child: Row(
+      // The footer has to survive narrow panes and large text scales, so the
+      // range and the controls flow onto separate lines instead of forcing one
+      // wide Row that could overflow.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: theme.paddingSize(size: LdSize.m),
+        runSpacing: theme.paddingSize(size: LdSize.xs),
         children: [
           LdText.ls(
             localizations.paginationRange(start, end, total),
             key: const ValueKey('ld-data-table-range'),
           ),
-          const Spacer(),
-          if (pageSizeOptions != null && pageSizeOptions.isNotEmpty && widget.onPageSizeChanged != null) ...[
-            SizedBox(
-              width: 96,
-              child: LdSelect<int>(
-                key: const ValueKey('ld-data-table-page-size'),
-                size: LdSize.s,
-                value: _pageSize,
-                items: [
-                  for (final size in _pageSizeChoices(pageSizeOptions))
-                    LdSelectItem<int>(
-                      value: size,
-                      child: LdText.ps('$size'),
-                    ),
-                ],
-                onChanged: _onPageSizeChanged,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (pageSizeOptions != null && pageSizeOptions.isNotEmpty && widget.onPageSizeChanged != null) ...[
+                SizedBox(
+                  width: 96,
+                  child: LdSelect<int>(
+                    key: const ValueKey('ld-data-table-page-size'),
+                    size: LdSize.s,
+                    value: _pageSize,
+                    items: [
+                      for (final size in _pageSizeChoices(pageSizeOptions))
+                        LdSelectItem<int>(
+                          value: size,
+                          child: LdText.ps('$size'),
+                        ),
+                    ],
+                    onChanged: _onPageSizeChanged,
+                  ),
+                ),
+                ldSpacerM,
+              ],
+              _PaginationButton(
+                buttonKey: const ValueKey('ld-data-table-previous-page'),
+                icon: LucideIcons.chevronLeft,
+                semanticsLabel: localizations.previousPage,
+                enabled: canGoPrevious,
+                onPressed: canGoPrevious ? () => _goToPage(_pageIndex - 1) : null,
               ),
-            ),
-            ldSpacerM,
-          ],
-          _PaginationButton(
-            buttonKey: const ValueKey('ld-data-table-previous-page'),
-            icon: LucideIcons.chevronLeft,
-            semanticsLabel: localizations.previousPage,
-            enabled: canGoPrevious,
-            onPressed: canGoPrevious ? () => _goToPage(_pageIndex - 1) : null,
-          ),
-          ldSpacerS,
-          _PaginationButton(
-            buttonKey: const ValueKey('ld-data-table-next-page'),
-            icon: LucideIcons.chevronRight,
-            semanticsLabel: localizations.nextPage,
-            enabled: canGoNext,
-            onPressed: canGoNext ? () => _goToPage(_pageIndex + 1) : null,
+              ldSpacerS,
+              _PaginationButton(
+                buttonKey: const ValueKey('ld-data-table-next-page'),
+                icon: LucideIcons.chevronRight,
+                semanticsLabel: localizations.nextPage,
+                enabled: canGoNext,
+                onPressed: canGoNext ? () => _goToPage(_pageIndex + 1) : null,
+              ),
+            ],
           ),
         ],
       ),
@@ -2707,11 +2732,9 @@ class _LdDataTableHeader<T> extends StatelessWidget {
                       textStyle: textStyle,
                       onPressed: () => onSortColumn(columns[index]),
                     )
-                  : _LdDataTableCell(
+                  : _LdDataTableHeaderLabel<T>(
                       column: columns[index],
-                      maxLines: 1,
                       textStyle: textStyle,
-                      child: columns[index].header(context),
                     ),
             ),
           if (actionsWidth > 0)
@@ -2746,6 +2769,38 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   }
 }
 
+/// A non-sortable header cell, announced as a header.
+///
+/// A Column with an explicit [LdDataTableColumn.semanticsLabel] replaces the
+/// visible label for assistive technology; otherwise the rendered header (text,
+/// icon or rich label) is merged into the header node unchanged.
+class _LdDataTableHeaderLabel<T> extends StatelessWidget {
+  final LdDataTableColumn<T> column;
+  final TextStyle textStyle;
+
+  const _LdDataTableHeaderLabel({
+    required this.column,
+    required this.textStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = column.semanticsLabel;
+    return Semantics(
+      header: true,
+      container: true,
+      label: label,
+      excludeSemantics: label != null,
+      child: _LdDataTableCell<T>(
+        column: column,
+        maxLines: 1,
+        textStyle: textStyle,
+        child: column.header(context),
+      ),
+    );
+  }
+}
+
 /// A sortable header cell: the Column label plus a direction indicator.
 ///
 /// The whole cell is a focusable, button-like control. Unsorted sortable
@@ -2770,10 +2825,13 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
     final theme = LdTheme.of(context, listen: true);
     final localizations = LiquidLocalizations.of(context);
     final label = column.semanticsLabel ?? column.name;
+    // A screen reader has to hear the current direction even when the Column is
+    // not the active sort Column, so unsorted is an explicit value instead of a
+    // missing one.
     final directionValue = switch (direction) {
       LdSortOptionDirection.asc => localizations.sortAscending,
       LdSortOptionDirection.desc => localizations.sortDescending,
-      null => null,
+      null => localizations.notSorted,
     };
     final icon = switch (direction) {
       LdSortOptionDirection.asc => LucideIcons.arrowUp,
@@ -2811,6 +2869,7 @@ class _LdDataTableSortHeader<T> extends StatelessWidget {
         final highlighted = status.hovering || status.focus || status.pressed;
         return Semantics(
           container: true,
+          header: true,
           button: true,
           focused: status.focus,
           label: label,
@@ -2949,31 +3008,52 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
 
     if (onPressed == null) {
-      return _LdDataTableRowFocus(
-        key: rowKey,
-        focusNode: focusNode,
-        indicatorKey: indicatorKey,
-        child: buildRow(null),
+      return _wrapRowSemantics(
+        context,
+        _LdDataTableRowFocus(
+          key: rowKey,
+          focusNode: focusNode,
+          indicatorKey: indicatorKey,
+          child: buildRow(null),
+        ),
       );
     }
 
-    return LdTouchableSurface(
-      key: rowKey,
-      focusNode: focusNode,
-      isOdd: isOdd,
-      // Roving focus survives taps on other Rows' controls and on the header;
-      // a tap on an actual focusable widget still moves focus by itself.
-      allowTapOutside: true,
-      onPressedKeys: _rowActivationKeys,
-      onPressed: () => onPressed(context, row),
-      builder: (context, status, child) {
-        final content = buildRow(neutralGhostColor(theme, status));
-        if (!status.focus) return content;
-        return _LdDataTableFocusRing(
-          key: indicatorKey,
-          child: content,
-        );
-      },
+    return _wrapRowSemantics(
+      context,
+      LdTouchableSurface(
+        key: rowKey,
+        focusNode: focusNode,
+        isOdd: isOdd,
+        // Roving focus survives taps on other Rows' controls and on the header;
+        // a tap on an actual focusable widget still moves focus by itself.
+        allowTapOutside: true,
+        onPressedKeys: _rowActivationKeys,
+        onPressed: () => onPressed(context, row),
+        builder: (context, status, child) {
+          final content = buildRow(neutralGhostColor(theme, status));
+          if (!status.focus) return content;
+          return _LdDataTableFocusRing(
+            key: indicatorKey,
+            child: content,
+          );
+        },
+      ),
+    );
+  }
+
+  /// Exposes the Row's selected state and primary action to assistive
+  /// technology without replacing the semantics of the Cells and controls it
+  /// contains.
+  Widget _wrapRowSemantics(BuildContext context, Widget child) {
+    final onPressed = onRowPressed;
+    return Semantics(
+      key: ValueKey('ld-data-table-row-semantics-${row.id}'),
+      container: true,
+      selected: showSelectionControl ? isSelected : null,
+      button: onPressed != null,
+      onTap: onPressed == null ? null : () => onPressed(context, row),
+      child: child,
     );
   }
 }
@@ -3423,37 +3503,44 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     final rowKey = ValueKey('ld-data-table-row-${row.id}');
     final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
 
-    return LdCard(
-      padding: EdgeInsets.zero,
-      child: onPressed == null
-          ? _LdDataTableRowFocus(
-              key: rowKey,
-              focusNode: focusNode,
-              indicatorKey: indicatorKey,
-              borderRadius: theme.radius(LdSize.m),
-              child: Padding(padding: padding, child: content),
-            )
-          : LdTouchableSurface(
-              key: rowKey,
-              focusNode: focusNode,
-              isOdd: isOdd,
-              allowTapOutside: true,
-              onPressedKeys: _rowActivationKeys,
-              onPressed: () => onPressed(context, row),
-              builder: (context, status, child) {
-                final card = Container(
-                  color: neutralGhostColor(theme, status).surface,
-                  padding: padding,
-                  child: content,
-                );
-                if (!status.focus) return card;
-                return _LdDataTableFocusRing(
-                  key: indicatorKey,
-                  borderRadius: theme.radius(LdSize.m),
-                  child: card,
-                );
-              },
-            ),
+    return Semantics(
+      key: ValueKey('ld-data-table-row-semantics-${row.id}'),
+      container: true,
+      selected: showSelectionControl ? isSelected : null,
+      button: onPressed != null,
+      onTap: onPressed == null ? null : () => onPressed(context, row),
+      child: LdCard(
+        padding: EdgeInsets.zero,
+        child: onPressed == null
+            ? _LdDataTableRowFocus(
+                key: rowKey,
+                focusNode: focusNode,
+                indicatorKey: indicatorKey,
+                borderRadius: theme.radius(LdSize.m),
+                child: Padding(padding: padding, child: content),
+              )
+            : LdTouchableSurface(
+                key: rowKey,
+                focusNode: focusNode,
+                isOdd: isOdd,
+                allowTapOutside: true,
+                onPressedKeys: _rowActivationKeys,
+                onPressed: () => onPressed(context, row),
+                builder: (context, status, child) {
+                  final card = Container(
+                    color: neutralGhostColor(theme, status).surface,
+                    padding: padding,
+                    child: content,
+                  );
+                  if (!status.focus) return card;
+                  return _LdDataTableFocusRing(
+                    key: indicatorKey,
+                    borderRadius: theme.radius(LdSize.m),
+                    child: card,
+                  );
+                },
+              ),
+      ),
     );
   }
 }
