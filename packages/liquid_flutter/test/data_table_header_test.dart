@@ -41,7 +41,9 @@ Widget _wrap({required Widget child}) {
     localizationsDelegates: const [LiquidLocalizations.delegate],
     home: Scaffold(
       body: LdThemeProvider(
-        theme: LdTheme(),
+        // These tests exercise the table layout, which is the desktop default.
+        theme: LdTheme()..platform = LdPlatform.macos,
+        size: LdThemeSize.m,
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Align(alignment: Alignment.topLeft, child: child),
