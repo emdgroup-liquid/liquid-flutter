@@ -341,25 +341,23 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
         );
       }
 
-      body = Column(
-        children: [
-          _LiquidLogConsoleFilterBar(
-            searchController: _searchController,
-            levelFilter: _levelFilter,
-            sourceFilter: sourceFilter,
-            routeFilter: routeFilter,
-            componentFilter: componentFilter,
-            sources: sources,
-            routes: routes,
-            components: components,
-            onLevelChanged: (level) => setState(() => _levelFilter = level),
-            onSourceChanged: (source) => setState(() => _sourceFilter = source),
-            onRouteChanged: (route) => setState(() => _routeFilter = route),
-            onComponentChanged: (component) =>
-                setState(() => _componentFilter = component),
-          ),
-          Expanded(child: content),
-        ],
+      body = _LiquidLogConsolePinnedBody(
+        header: _LiquidLogConsoleFilterBar(
+          searchController: _searchController,
+          levelFilter: _levelFilter,
+          sourceFilter: sourceFilter,
+          routeFilter: routeFilter,
+          componentFilter: componentFilter,
+          sources: sources,
+          routes: routes,
+          components: components,
+          onLevelChanged: (level) => setState(() => _levelFilter = level),
+          onSourceChanged: (source) => setState(() => _sourceFilter = source),
+          onRouteChanged: (route) => setState(() => _routeFilter = route),
+          onComponentChanged: (component) =>
+              setState(() => _componentFilter = component),
+        ),
+        child: content,
       );
     }
 
@@ -386,6 +384,40 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
           ),
         ],
         child: body,
+      ),
+    );
+  }
+}
+
+/// Lays out a pinned [header] above a scrolling [child] inside the console's
+/// attached app bar.
+///
+/// The bar floats above its child and reports its height through
+/// [MediaQueryData.padding]. Without clearing that inset once above the pinned
+/// header, the header would slide underneath the bar and the scrolling list
+/// below it would reserve the same inset a second time as dead space.
+class _LiquidLogConsolePinnedBody extends StatelessWidget {
+  const _LiquidLogConsolePinnedBody({
+    required this.header,
+    required this.child,
+  });
+
+  final Widget header;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final topInset = mediaQuery.padding.top;
+
+    return MediaQuery(
+      data: mediaQuery.copyWith(padding: mediaQuery.padding.copyWith(top: 0)),
+      child: Column(
+        children: [
+          SizedBox(height: topInset),
+          header,
+          Expanded(child: child),
+        ],
       ),
     );
   }

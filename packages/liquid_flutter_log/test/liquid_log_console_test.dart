@@ -53,6 +53,31 @@ void main() {
     expect(find.text('2026-12-07 12:34:56.789'), findsOneWidget);
   });
 
+  testWidgets(
+      'the pinned filter bar clears the attached app bar instead of sliding under it',
+      (tester) async {
+    final controller = LiquidLogController();
+    addTearDown(controller.dispose);
+    controller.logger('checkout').info('Cart total changed');
+
+    await tester.pumpWidget(
+      _app(controller: controller, child: const LiquidLogConsole()),
+    );
+    await tester.pumpAndSettle();
+
+    final title = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('liquidLogConsole')),
+        matching: find.text('Log console'),
+      ),
+    );
+    final search = tester.getRect(
+      find.byKey(const ValueKey('liquidLogConsoleSearch')),
+    );
+
+    expect(search.top, greaterThanOrEqualTo(title.bottom));
+  });
+
   testWidgets('new entries appear live without reopening the console',
       (tester) async {
     final controller = LiquidLogController();
