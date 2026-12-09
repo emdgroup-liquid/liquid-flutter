@@ -394,6 +394,17 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// Whether a separator is drawn between rows.
   final bool showSeparators;
 
+  /// Whether odd Rows get a subtle neutral background, producing alternating
+  /// (zebra) stripes.
+  ///
+  /// Defaults to `false`. The stripe is drawn under the hover, press and
+  /// selection colours, so a selected odd Row keeps both the stripe and the
+  /// selection tint. It applies to the table layout and to Compact Rows.
+  ///
+  /// Stripes follow the displayed order and are stable while pages load, so
+  /// the pattern does not shift when more Rows arrive.
+  final bool striped;
+
   /// Overrides the layout derived from the theme's platform.
   ///
   /// Defaults to [LdDataTableLayout.auto], which renders Compact Rows on mobile
@@ -445,6 +456,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.onPageSizeChanged,
     this.loadingRowCount = 5,
     this.showSeparators = true,
+    this.striped = false,
     this.layout = LdDataTableLayout.auto,
     this.minTableWidth,
     this.widthCacheKey,
@@ -487,6 +499,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     ValueChanged<int>? onPageSizeChanged,
     int loadingRowCount = 5,
     bool showSeparators = true,
+    bool striped = false,
     LdDataTableLayout layout = LdDataTableLayout.auto,
     double? minTableWidth,
     Object? widthCacheKey,
@@ -517,6 +530,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       onPageSizeChanged: onPageSizeChanged,
       loadingRowCount: loadingRowCount,
       showSeparators: showSeparators,
+      striped: striped,
       layout: layout,
       minTableWidth: minTableWidth,
       widthCacheKey: widthCacheKey,
@@ -2477,6 +2491,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               columns: widget.columns,
               density: widget.density,
               isOdd: index.isOdd,
+              striped: widget.striped && index.isOdd,
               onRowPressed: widget.onRowPressed,
               onRowBodyActivated: _showSelectionControls ? () => _onRowBodyActivated(context, row) : null,
               focusNode: _rowFocus.nodeFor(row.id),
@@ -2842,6 +2857,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       actions: actionsByRow[row.id] ?? const [],
       hasFiller: hasFiller,
       isOdd: index.isOdd,
+      striped: widget.striped && index.isOdd,
       onRowPressed: widget.onRowPressed,
       onRowBodyActivated: _showSelectionControls ? () => _onRowBodyActivated(context, row) : null,
       focusNode: _rowFocus.nodeFor(row.id),
@@ -3386,6 +3402,9 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final List<Widget> actions;
   final bool hasFiller;
   final bool isOdd;
+
+  /// Whether this Row renders its striped (odd) background.
+  final bool striped;
   final LdDataTableRowPressed<T>? onRowPressed;
 
   /// Handles a tap on the Row body, including Shift and Cmd/Ctrl pathways.
@@ -3419,6 +3438,7 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.actions,
     required this.hasFiller,
     required this.isOdd,
+    required this.striped,
     required this.onRowPressed,
     this.onRowBodyActivated,
     required this.showSelectionControl,
@@ -3437,7 +3457,8 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     final textStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
 
     Widget buildRow(LdColorBundle? colors) {
-      final baseColor = colors?.surface ?? context.surfaceColor;
+      final rawBaseColor = colors?.surface ?? context.surfaceColor;
+      final baseColor = striped ? _stripedRowBackground(theme, rawBaseColor) : rawBaseColor;
       final rowContainer = Container(
         color: isSelected ? _selectedRowBackground(theme, baseColor) : baseColor,
         padding: EdgeInsets.symmetric(vertical: verticalPadding),
@@ -3896,6 +3917,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final bool isOdd;
+
+  /// Whether this Row renders its striped (odd) card background.
+  final bool striped;
   final LdDataTableRowPressed<T>? onRowPressed;
 
   /// Handles a tap on the card body, including Shift and Cmd/Ctrl pathways.
@@ -3919,6 +3943,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.columns,
     required this.density,
     required this.isOdd,
+    required this.striped,
     required this.onRowPressed,
     this.onRowBodyActivated,
     required this.actions,
@@ -4017,7 +4042,8 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     final onBodyTap = onRowBodyActivated ?? (onPressed == null ? null : () => onPressed(context, row));
     final rowKey = ValueKey('ld-data-table-row-${row.id}');
     final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
-    final cardColor = isSelected ? _selectedRowBackground(theme, context.surfaceColor) : null;
+    final stripeColor = striped ? _stripedRowBackground(theme, context.surfaceColor) : null;
+    final cardColor = isSelected ? _selectedRowBackground(theme, stripeColor ?? context.surfaceColor) : stripeColor;
 
     Widget cardBody() {
       final padded = cardColor == null
@@ -4086,8 +4112,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
                 onPressed: onBodyTap ?? () => onPressed(context, row),
                 builder: (context, status, child) {
                   final base = neutralGhostColor(theme, status).surface;
+                  final baseColor = striped ? _stripedRowBackground(theme, base) : base;
                   final card = Container(
-                    color: isSelected ? _selectedRowBackground(theme, base) : base,
+                    color: isSelected ? _selectedRowBackground(theme, baseColor) : baseColor,
                     padding: padding,
                     child: content,
                   );
@@ -4463,6 +4490,16 @@ class _LdDataTableCompactSelectionCell extends StatelessWidget {
 /// making the selection readable in light and dark themes.
 Color _selectedRowBackground(LdTheme theme, Color base) {
   final tint = theme.primaryColor.withAlpha(theme.isDark ? 46 : 20);
+  return Color.alphaBlend(tint, base);
+}
+
+/// Background of a striped (odd) Row: a barely-there neutral wash over [base].
+///
+/// The wash is a low-alpha black in light themes and white in dark themes, so
+/// it reads on both surfaces while staying under the hover, press and selection
+/// colours that are blended on top of it.
+Color _stripedRowBackground(LdTheme theme, Color base) {
+  final tint = (theme.isDark ? Colors.white : Colors.black).withAlpha(theme.isDark ? 16 : 8);
   return Color.alphaBlend(tint, base);
 }
 

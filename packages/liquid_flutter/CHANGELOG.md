@@ -11,6 +11,9 @@
   Rows on mobile, tri-state single-column sorting, multi/single selection,
   scroll and paged pagination, drag reordering, per-row actions, context-menu
   hooks and keyboard/screen-reader support. `LdTableDensity` is reused.
+- **liquid_flutter:** add the opt-in `striped` flag to `LdDataTable` and
+  `LdMonkeyDataTable` for alternating Row backgrounds that compose with hover,
+  press and selection colours.
 - **liquid_flutter:** add `LdMonkeyDataTable`, a Monkey adapter that renders the
   Data Table in the master pane through `LdMonkeyMasterPage.buildList` while
   keeping selection, sort and filters in the URL.

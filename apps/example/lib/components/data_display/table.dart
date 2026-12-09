@@ -42,6 +42,8 @@ class _TableDemoState extends State<TableDemo> {
 
   bool _manualOrder = false;
 
+  bool _striped = false;
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -136,6 +138,16 @@ class _TableDemoState extends State<TableDemo> {
                               });
                             },
                           ),
+                          ldSpacerM,
+                          LdToggle(
+                            label: "Striped",
+                            checked: _striped,
+                            onChanged: (value) {
+                              setState(() {
+                                _striped = value;
+                              });
+                            },
+                          ),
                           const Spacer(),
                           LdText.p("${visiblePeople.length} of ${_people.length} rows", color: theme.textMuted),
                         ],
@@ -154,6 +166,7 @@ class _TableDemoState extends State<TableDemo> {
                 LdDataTable<_Person, String>.fromList(
                   selectedIds: _selectedIds,
                   density: _density,
+                  striped: _striped,
                   rows: visiblePeople,
                   sort: _manualOrder ? _manualSort : null,
                   reorderable: _manualOrder,

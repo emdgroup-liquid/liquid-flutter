@@ -101,6 +101,11 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateful
   /// Whether a separator is drawn between rows.
   final bool showSeparators;
 
+  /// Whether odd rows get a subtle alternating background.
+  ///
+  /// Forwards [LdDataTable.striped]. Defaults to `false`.
+  final bool striped;
+
   /// Optional override for the empty state.
   final LdDataTableEmptyBuilder? emptyBuilder;
 
@@ -146,6 +151,7 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateful
     this.layout = LdDataTableLayout.auto,
     this.minTableWidth,
     this.showSeparators = true,
+    this.striped = false,
     this.emptyBuilder,
     this.loadingBuilder,
     this.errorBuilder,
@@ -370,6 +376,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
         minTableWidth: widget.minTableWidth,
         widthCacheKey: widget.widthCacheKey,
         showSeparators: widget.showSeparators,
+        striped: widget.striped,
         emptyBuilder: widget.emptyBuilder,
         loadingBuilder: widget.loadingBuilder,
         errorBuilder: widget.errorBuilder,
