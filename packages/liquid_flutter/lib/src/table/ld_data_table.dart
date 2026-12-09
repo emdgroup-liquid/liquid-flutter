@@ -243,6 +243,11 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// so a server-side sort can drive the data. Without it, loaded rows are
   /// sorted locally with the Column's [LdDataTableColumn.comparator] when one is
   /// declared.
+  ///
+  /// While a reorder-owned sort is active ([reorderable] with an active
+  /// [LdSortOption.supportsReorder] sort), header sort controls are disabled:
+  /// the manual order owns the Row order, so change the sort from your own UI
+  /// instead.
   final ValueChanged<LdSortOption<T, IdType>>? onSortChange;
 
   /// Spacing density of the header and rows.
@@ -2317,6 +2322,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                       ? _onSelectAllChanged
                       : null,
                   hasFiller: hasFiller,
+                  sortingEnabled: !_reorderEnabled,
                   sortDirectionFor: _sortDirectionFor,
                   onSortColumn: _cycleSort,
                 ),
@@ -3147,6 +3153,13 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   final ValueChanged<bool>? onSelectAllChanged;
 
   final bool hasFiller;
+
+  /// Whether sortable Columns render as sort controls.
+  ///
+  /// Disabled while a reorder-owned sort owns the Row order, so headers do not
+  /// offer a sort the table cannot apply.
+  final bool sortingEnabled;
+
   final LdSortOptionDirection? Function(LdDataTableColumn<T> column) sortDirectionFor;
   final ValueChanged<LdDataTableColumn<T>> onSortColumn;
 
@@ -3160,6 +3173,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
     required this.allSelected,
     required this.onSelectAllChanged,
     required this.hasFiller,
+    required this.sortingEnabled,
     required this.sortDirectionFor,
     required this.onSortColumn,
   });
@@ -3196,7 +3210,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
             for (var index = 0; index < columns.length; index++)
               SizedBox(
                 width: widths[index],
-                child: columns[index].isSortable
+                child: sortingEnabled && columns[index].isSortable
                     ? _LdDataTableSortHeader<T>(
                         key: ValueKey('ld-data-table-sort-${columns[index].name}'),
                         column: columns[index],

@@ -495,11 +495,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('ld-data-table-sort-name')));
+      // A reorder-owned sort renders headers as plain labels: there is no
+      // column sort the table could apply without contradicting the manual
+      // order it reports to `onReorder`.
+      expect(find.byKey(const ValueKey('ld-data-table-sort-name')), findsNothing);
+
+      await tester.tap(find.text('Name'));
       await tester.pumpAndSettle();
 
-      // The header reports the sort but the Rows keep the paginator order, so
-      // the global indices used by reordering stay truthful.
+      // The Rows keep the paginator order, so the global indices used by
+      // reordering stay truthful.
       expect(top('Person 3'), lessThan(top('Person 1')));
       expect(top('Person 1'), lessThan(top('Person 2')));
     });
