@@ -99,6 +99,7 @@ const components = [
   _Component("Speed Reader", "/components/speed-reader", LucideIcons.bookOpen, ComponentCategory.interaction),
   _Component("Tab Navigation", "/components/tab", LucideIcons.betweenVerticalEnd, ComponentCategory.interaction),
   _Component("Tab + PageView", "/components/tab-pageview", LucideIcons.panelsTopLeft, ComponentCategory.interaction),
+  _Component("Tooltip", "/components/tooltip", LucideIcons.messageSquare, ComponentCategory.interaction),
   _Component("Navigation Rail", "/components/navigation-rail", LucideIcons.panelLeft, ComponentCategory.interaction),
 
   // Data Display
