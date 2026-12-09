@@ -60,6 +60,7 @@ export 'src/list/list_empty.dart';
 export 'src/list/list_item.dart';
 export 'src/list/list_item_toggle.dart';
 export 'src/list/list_loading.dart';
+export 'src/list/loading_animation.dart';
 export 'src/list/list_page.dart';
 export 'src/list/list_paginator.dart';
 export 'src/list/list_seperator.dart';
@@ -113,6 +114,8 @@ export 'src/submit/submit_loading_indicator.dart';
 export 'src/surface.dart';
 export 'src/switch.dart';
 export 'src/table.dart';
+export 'src/table/ld_data_table.dart';
+export 'src/table/ld_data_table_column.dart';
 export 'src/list/table_row.dart';
 
 export 'src/tag.dart';
