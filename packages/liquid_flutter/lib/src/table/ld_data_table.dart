@@ -177,6 +177,18 @@ typedef LdDataTableRowContextMenuBuilder<T> = Widget Function(
 /// When the Columns are narrower than the pane a trailing filler absorbs the
 /// remaining space, so real Columns keep their honest content width. When they
 /// are wider, the table scrolls horizontally.
+///
+/// Rows support **roving keyboard focus** in both the table and the Compact Row
+/// layout. Exactly one Row holds focus at a time: Tab moves focus into the
+/// table, the arrow keys move it to the previous or next loaded Row, Home and
+/// End jump to the first or last loaded Row, and Enter or Space activates the
+/// focused Row through [onRowPressed]. Cmd+A (macOS) or Ctrl+A selects every
+/// loaded Row when selection is enabled, reusing the header select-all
+/// behaviour. The focused Row is highlighted with the theme's focus surface and
+/// a primary-coloured focus ring in both light and dark themes, and is scrolled
+/// into view when it moves off screen. Focus is remembered by Row id, so it
+/// survives selection and page changes; when the focused Row is no longer
+/// loaded the nearest loaded Row takes focus instead.
 class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   /// The paginator that supplies the rows.
   final LdPaginator<T, IdType> paginator;
@@ -485,8 +497,107 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   State<LdDataTable<T, IdType>> createState() => _LdDataTableState<T, IdType>();
 }
 
+/// Owns the roving focus of an [LdDataTable]'s Rows.
+///
+/// One [FocusNode] is kept per Row id so a Row that is rebuilt, re-sorted or
+/// carried over to a new page keeps the same node (and therefore its focus).
+/// The node of a Row that is no longer rendered is disposed by [prune].
+///
+/// Exactly one Row holds focus at a time because Flutter only ever has one
+/// primary focus; [focusedId] is the Row that last received it and is used as
+/// the anchor for arrow-key navigation.
+class _LdDataTableFocusController<IdType> {
+  _LdDataTableFocusController({this.onFocused});
+
+  /// Called whenever a Row gains focus, with that Row's id.
+  final void Function(IdType id)? onFocused;
+
+  final Map<IdType, FocusNode> _nodes = {};
+  final Map<IdType, VoidCallback> _listeners = {};
+  IdType? _focusedId;
+
+  /// The id of the Row that last held focus, or `null` before the first focus.
+  IdType? get focusedId => _focusedId;
+
+  /// Whether a Row (or one of its controls) currently holds primary focus.
+  bool get hasRowFocus {
+    final id = _focusedId;
+    return id != null && (_nodes[id]?.hasFocus ?? false);
+  }
+
+  /// The focus node of [id], created on first use.
+  FocusNode nodeFor(IdType id) {
+    final existing = _nodes[id];
+    if (existing != null) return existing;
+
+    final node = FocusNode(debugLabel: 'ld_data_table_row_$id');
+    void listener() {
+      if (!node.hasFocus || _focusedId == id) return;
+      _focusedId = id;
+      onFocused?.call(id);
+    }
+
+    node.addListener(listener);
+    _listeners[id] = listener;
+    _nodes[id] = node;
+    return node;
+  }
+
+  /// Disposes the nodes of every Row that is no longer in [liveIds].
+  void prune(Set<IdType> liveIds) {
+    final stale = _nodes.keys.where((id) => !liveIds.contains(id)).toList(growable: false);
+    for (final id in stale) {
+      _remove(id);
+    }
+  }
+
+  /// Disposes every node. Called when the table unmounts.
+  void dispose() {
+    for (final id in _nodes.keys.toList(growable: false)) {
+      _remove(id);
+    }
+  }
+
+  void _remove(IdType id) {
+    final node = _nodes.remove(id);
+    final listener = _listeners.remove(id);
+    if (node == null) return;
+    if (listener != null) node.removeListener(listener);
+    if (node.hasFocus) node.unfocus();
+    node.dispose();
+    if (_focusedId == id) _focusedId = null;
+  }
+}
+
 class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<LdDataTable<T, IdType>> {
   late final LdRetryController _retryController;
+
+  /// Roving focus of the Rows: one node per Row id plus the focused Row id.
+  late final _LdDataTableFocusController<IdType> _rowFocus =
+      _LdDataTableFocusController<IdType>(onFocused: _onRowFocused);
+
+  /// Focus node of the whole table.
+  ///
+  /// It never requests focus itself; it only receives key events bubbling up
+  /// from a focused Row and tells whether focus is still inside this table.
+  final FocusNode _tableFocusNode = FocusNode(debugLabel: 'ld_data_table');
+
+  /// Index of the Row that last held focus in the displayed order.
+  ///
+  /// Used to choose the nearest Row when the focused Row is no longer loaded
+  /// (for example after changing page or filtering).
+  int _lastFocusedRowIndex = 0;
+
+  /// A Row that should receive focus once it has been built, if any.
+  ///
+  /// Keyboard navigation can target a Row that the lazy list has not built
+  /// yet; the body is scrolled towards it and focus is retried next frame.
+  IdType? _pendingFocusId;
+  bool _pendingFocusForward = true;
+  int _pendingFocusAttempt = 0;
+
+  /// Whether a post-frame focus sync was already scheduled for this build.
+  bool _focusSyncScheduled = false;
 
   /// Sort state used when [LdDataTable.sort] is `null`.
   ///
@@ -806,6 +917,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   void dispose() {
     _reorderAutoScroller?.stopAutoScroll();
     _retryController.dispose();
+    _rowFocus.dispose();
+    _tableFocusNode.dispose();
     widget.paginator.removeListener(_onPaginatorChanged);
     super.dispose();
   }
@@ -1311,6 +1424,227 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     widget.onPageSizeChanged?.call(size);
   }
 
+  // ---------------------------------------------------------------------------
+  // Roving row focus and keyboard navigation
+  // ---------------------------------------------------------------------------
+
+  /// Remembers the position of the Row that just gained focus.
+  void _onRowFocused(IdType id) {
+    final index = _displayRows().indexWhere((row) => row.id == id);
+    if (index >= 0) _lastFocusedRowIndex = index;
+  }
+
+  /// Keeps the roving focus valid after a rebuild.
+  ///
+  /// Runs after the frame so Rows that disappeared (page change, filter, reset)
+  /// are already unmounted. Nodes of Rows that are no longer displayed are
+  /// disposed; when the anchor Row disappeared while focus was inside the
+  /// table, the nearest loaded Row takes focus so keyboard navigation does not
+  /// silently stop working.
+  void _scheduleFocusSync() {
+    if (_focusSyncScheduled) return;
+    _focusSyncScheduled = true;
+
+    final rows = _displayRows();
+    final ids = {for (final row in rows) row.id};
+    final anchor = _rowFocus.focusedId;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusSyncScheduled = false;
+      if (!mounted) return;
+
+      // A page request may be in flight, in which case the new Rows are not
+      // loaded yet. Keep the anchor node until they arrive so focus can fall
+      // back to the nearest Row afterwards.
+      if (rows.isEmpty) return;
+
+      _rowFocus.prune(ids);
+
+      if (anchor == null || ids.contains(anchor)) return;
+      if (_focusIsOutsideTable) return;
+
+      // The anchor is gone: continue on the Row nearest to where it was.
+      _focusRowAt(
+        _lastFocusedRowIndex.clamp(0, rows.length - 1),
+        forward: true,
+      );
+    });
+  }
+
+  /// Whether focus is on a widget that is not part of this table.
+  ///
+  /// Focus that fell back to a [FocusScopeNode] (for example after a paged
+  /// footer button was activated) does not represent the user working
+  /// elsewhere, so it still counts as "inside" the table for focus recovery.
+  bool get _focusIsOutsideTable {
+    if (_tableFocusNode.hasFocus || _rowFocus.hasRowFocus) return false;
+    final primary = FocusManager.instance.primaryFocus;
+    return primary != null && primary is! FocusScopeNode;
+  }
+
+  /// Whether a text field inside a Cell currently owns the keyboard input.
+  bool get _textInputHasFocus {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    return context.widget is EditableText || context.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// Handles the keys that move row focus and select every loaded Row.
+  ///
+  /// Only acts while a Row (or one of its controls) holds focus, so text input
+  /// in Cells, header controls and the paged footer keep their own behaviour.
+  KeyEventResult _onTableKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    // Never steal arrow keys or select-all from a text field inside a Cell.
+    if (_textInputHasFocus) return KeyEventResult.ignored;
+
+    final keyboard = HardwareKeyboard.instance;
+    final isSelectAll =
+        event.logicalKey == LogicalKeyboardKey.keyA && (keyboard.isMetaPressed || keyboard.isControlPressed);
+
+    if (isSelectAll) {
+      if (!_rowFocus.hasRowFocus) return KeyEventResult.ignored;
+      // Cmd/Ctrl+A mirrors the header select-all, which multi-select provides.
+      if (!_showSelectionControls || widget.selectionMode != LdDataTableSelectionMode.multi) {
+        return KeyEventResult.ignored;
+      }
+      _onSelectAllChanged(true);
+      return KeyEventResult.handled;
+    }
+
+    if (!_rowFocus.hasRowFocus) return KeyEventResult.ignored;
+
+    final rows = _displayRows();
+    if (rows.isEmpty) return KeyEventResult.ignored;
+
+    final focusedIndex = rows.indexWhere((row) => row.id == _rowFocus.focusedId);
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _focusRowAt(
+        focusedIndex < 0 ? 0 : math.min(focusedIndex + 1, rows.length - 1),
+        forward: true,
+      );
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _focusRowAt(
+        focusedIndex < 0 ? 0 : math.max(focusedIndex - 1, 0),
+        forward: false,
+      );
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.home) {
+      _focusRowAt(0, forward: false);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.end) {
+      _focusRowAt(rows.length - 1, forward: true);
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+
+  /// Moves focus to the Row at [index] of the displayed order.
+  void _focusRowAt(int index, {required bool forward}) {
+    final rows = _displayRows();
+    if (rows.isEmpty) return;
+    _focusRowId(rows[index.clamp(0, rows.length - 1)].id, forward: forward);
+  }
+
+  /// Gives focus to [id], scrolling it into view first when it is not built.
+  void _focusRowId(IdType id, {required bool forward}) {
+    final node = _rowFocus.nodeFor(id);
+    final rowContext = node.context;
+    if (rowContext != null) {
+      _pendingFocusId = null;
+      node.requestFocus();
+      _revealRow(rowContext, forward: forward);
+      return;
+    }
+
+    _pendingFocusId = id;
+    _pendingFocusForward = forward;
+    _pendingFocusAttempt = 0;
+    _scrollToPendingRow();
+  }
+
+  /// Scrolls towards a not-yet-built Row and retries focusing it next frame.
+  void _scrollToPendingRow() {
+    final id = _pendingFocusId;
+    if (!mounted || id == null) return;
+
+    final node = _rowFocus.nodeFor(id);
+    final rowContext = node.context;
+    if (rowContext != null) {
+      _pendingFocusId = null;
+      node.requestFocus();
+      _revealRow(rowContext, forward: _pendingFocusForward);
+      return;
+    }
+
+    if (_pendingFocusAttempt >= 5) {
+      // The Row could not be built (for example because the list has nothing
+      // laid out yet); drop the request instead of fighting the scroll view.
+      _pendingFocusId = null;
+      return;
+    }
+    _pendingFocusAttempt++;
+
+    _scrollTowardsRow(id);
+    WidgetsBinding.instance.ensureVisualUpdate();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPendingRow());
+  }
+
+  /// Jumps the body approximately to where [id] should be laid out.
+  ///
+  /// Rows have content-driven heights, so this uses the average slot extent of
+  /// the loaded range. It only runs for Rows that are not built, and the exact
+  /// position is corrected by [_revealRow] once the Row exists.
+  void _scrollTowardsRow(IdType id) {
+    final position = _bodyScrollPosition;
+    if (position == null || !position.hasContentDimensions) return;
+
+    final index = _displayRows().indexWhere((row) => row.id == id);
+    if (index < 0) return;
+
+    final slots = _slots().length;
+    if (slots <= 0) return;
+    final totalExtent = position.maxScrollExtent + position.viewportDimension;
+    final slotExtent = totalExtent / slots;
+    if (!slotExtent.isFinite || slotExtent <= 0) return;
+
+    final target = (index * slotExtent).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((target - position.pixels).abs() < 1) return;
+    position.jumpTo(target);
+  }
+
+  /// The scroll position of the Row body, resolved through a built Row.
+  ///
+  /// The table does not own a [ScrollController] on purpose: one would change
+  /// how the reorder drag recognises its gesture. A focused Row's context is
+  /// always inside the body while keyboard navigation is in progress.
+  ScrollPosition? get _bodyScrollPosition {
+    final id = _rowFocus.focusedId;
+    if (id == null) return null;
+    final context = _rowFocus.nodeFor(id).context;
+    if (context == null) return null;
+    return Scrollable.maybeOf(context)?.position;
+  }
+
+  /// Scrolls [rowContext] into view, keeping already visible Rows still.
+  void _revealRow(BuildContext rowContext, {required bool forward}) {
+    Scrollable.ensureVisible(
+      rowContext,
+      duration: Duration.zero,
+      alignmentPolicy:
+          forward ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
+  }
+
   void _updateRetryState() {
     if (widget.paginator.busy) {
       _retryController.notifyOperationStarted();
@@ -1445,70 +1779,90 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       _invalidateMeasurements();
     }
 
-    return LdAutoBackground(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final rows = _loadedRows();
-          final actionsByRow = _buildRowActions(context, rows);
-          final hasActions = actionsByRow.values.any((actions) => actions.isNotEmpty);
-          final actionsContentWidth = hasActions ? _resolveActionsContentWidth(theme) : 0.0;
-          final actionsPadding = theme.paddingSize(size: LdSize.s) * 2;
-          final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
+    _scheduleFocusSync();
 
-          if (_useCompactLayout(theme, constraints.maxWidth)) {
-            return _buildCompactLayout(
-              context,
-              bounded: constraints.hasBoundedHeight,
-              actionsByRow: actionsByRow,
-            );
-          }
+    return Focus(
+      focusNode: _tableFocusNode,
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _onTableKeyEvent,
+      child: LdAutoBackground(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final rows = _loadedRows();
+            final actionsByRow = _buildRowActions(context, rows);
+            final hasActions = actionsByRow.values.any((actions) => actions.isNotEmpty);
+            final actionsContentWidth = hasActions ? _resolveActionsContentWidth(theme) : 0.0;
+            final actionsPadding = theme.paddingSize(size: LdSize.s) * 2;
+            final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
 
-          final hasBoundedHeight = constraints.hasBoundedHeight;
-          final viewportWidth = constraints.maxWidth;
-          final widths = _resolveColumnWidths(theme, viewportWidth);
-          final reorderWidth = _reorderEnabled ? _reorderColumnWidth(theme) : 0.0;
-          final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
-          final contentWidth =
-              reorderWidth + selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
-          // Append a trailing filler when the table is narrower than the
-          // pane instead of stretching honest content widths.
-          final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
-          final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+            if (_useCompactLayout(theme, constraints.maxWidth)) {
+              return _buildCompactLayout(
+                context,
+                bounded: constraints.hasBoundedHeight,
+                actionsByRow: actionsByRow,
+              );
+            }
 
-          final table = Stack(
-            children: [
-              // Header and body live in a single horizontal viewport, so their
-              // horizontal offsets can never drift apart. Only the body scrolls
-              // vertically, which keeps the header pinned.
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: tableWidth,
-                  child: Column(
-                    mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _LdDataTableHeader<T>(
-                        columns: widget.columns,
-                        density: widget.density,
-                        widths: widths,
-                        reorderWidth: reorderWidth,
-                        selectionWidth: selectionWidth,
-                        actionsWidth: actionsWidth,
-                        allSelected: _allLoadedSelected,
-                        onSelectAllChanged:
-                            _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi
-                                ? _onSelectAllChanged
-                                : null,
-                        hasFiller: hasFiller,
-                        sortDirectionFor: _sortDirectionFor,
-                        onSortColumn: _cycleSort,
-                      ),
-                      if (hasBoundedHeight)
-                        Expanded(
-                          child: _buildBody(
+            final hasBoundedHeight = constraints.hasBoundedHeight;
+            final viewportWidth = constraints.maxWidth;
+            final widths = _resolveColumnWidths(theme, viewportWidth);
+            final reorderWidth = _reorderEnabled ? _reorderColumnWidth(theme) : 0.0;
+            final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
+            final contentWidth =
+                reorderWidth + selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
+            // Append a trailing filler when the table is narrower than the
+            // pane instead of stretching honest content widths.
+            final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
+            final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+
+            final table = Stack(
+              children: [
+                // Header and body live in a single horizontal viewport, so their
+                // horizontal offsets can never drift apart. Only the body scrolls
+                // vertically, which keeps the header pinned.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: Column(
+                      mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LdDataTableHeader<T>(
+                          columns: widget.columns,
+                          density: widget.density,
+                          widths: widths,
+                          reorderWidth: reorderWidth,
+                          selectionWidth: selectionWidth,
+                          actionsWidth: actionsWidth,
+                          allSelected: _allLoadedSelected,
+                          onSelectAllChanged:
+                              _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi
+                                  ? _onSelectAllChanged
+                                  : null,
+                          hasFiller: hasFiller,
+                          sortDirectionFor: _sortDirectionFor,
+                          onSortColumn: _cycleSort,
+                        ),
+                        if (hasBoundedHeight)
+                          Expanded(
+                            child: _buildBody(
+                              context,
+                              bounded: true,
+                              widths: widths,
+                              reorderWidth: reorderWidth,
+                              selectionWidth: selectionWidth,
+                              actionsWidth: actionsWidth,
+                              actionsByRow: actionsByRow,
+                              hasFiller: hasFiller,
+                            ),
+                          )
+                        else
+                          _buildBody(
                             context,
-                            bounded: true,
+                            bounded: false,
                             widths: widths,
                             reorderWidth: reorderWidth,
                             selectionWidth: selectionWidth,
@@ -1516,39 +1870,28 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                             actionsByRow: actionsByRow,
                             hasFiller: hasFiller,
                           ),
-                        )
-                      else
-                        _buildBody(
-                          context,
-                          bounded: false,
-                          widths: widths,
-                          reorderWidth: reorderWidth,
-                          selectionWidth: selectionWidth,
-                          actionsWidth: actionsWidth,
-                          actionsByRow: actionsByRow,
-                          hasFiller: hasFiller,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
-            ],
-          );
+                _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
+              ],
+            );
 
-          if (!_showPagedFooter) return table;
+            if (!_showPagedFooter) return table;
 
-          // The footer spans the viewport rather than the (possibly wider)
-          // table content, so it never drifts with horizontal scrolling.
-          return Column(
-            mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hasBoundedHeight) Expanded(child: table) else table,
-              _buildPaginationFooter(context),
-            ],
-          );
-        },
+            // The footer spans the viewport rather than the (possibly wider)
+            // table content, so it never drifts with horizontal scrolling.
+            return Column(
+              mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hasBoundedHeight) Expanded(child: table) else table,
+                _buildPaginationFooter(context),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -1683,6 +2026,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               density: widget.density,
               isOdd: index.isOdd,
               onRowPressed: widget.onRowPressed,
+              focusNode: _rowFocus.nodeFor(row.id),
               actions: actionsByRow[row.id] ?? const [],
               actionsWidthCap: widget.actionsColumnWidth,
               showSelectionControl: _showSelectionControls,
@@ -2055,6 +2399,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       hasFiller: hasFiller,
       isOdd: index.isOdd,
       onRowPressed: widget.onRowPressed,
+      focusNode: _rowFocus.nodeFor(row.id),
       showSelectionControl: _showSelectionControls,
       selectionMode: widget.selectionMode,
       isSelected: _selection.contains(row.id),
@@ -2512,6 +2857,10 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final bool isSelected;
   final ValueChanged<bool> onSelectionChanged;
 
+  /// Roving focus node owned by the table, so arrow navigation can move focus
+  /// between Rows and remember it across rebuilds.
+  final FocusNode? focusNode;
+
   /// Width of the leading reorder grip cell, or `0` when reordering is off.
   final double reorderWidth;
 
@@ -2534,6 +2883,7 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.selectionMode,
     required this.isSelected,
     required this.onSelectionChanged,
+    this.focusNode,
     this.reorderWidth = 0,
     this.reorderGrip,
   });
@@ -2595,15 +2945,34 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     }
 
     final onPressed = onRowPressed;
+    final rowKey = ValueKey('ld-data-table-row-${row.id}');
+    final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
+
     if (onPressed == null) {
-      return buildRow(null);
+      return _LdDataTableRowFocus(
+        key: rowKey,
+        focusNode: focusNode,
+        indicatorKey: indicatorKey,
+        child: buildRow(null),
+      );
     }
 
     return LdTouchableSurface(
+      key: rowKey,
+      focusNode: focusNode,
       isOdd: isOdd,
+      // Roving focus survives taps on other Rows' controls and on the header;
+      // a tap on an actual focusable widget still moves focus by itself.
+      allowTapOutside: true,
+      onPressedKeys: _rowActivationKeys,
       onPressed: () => onPressed(context, row),
       builder: (context, status, child) {
-        return buildRow(neutralGhostColor(theme, status));
+        final content = buildRow(neutralGhostColor(theme, status));
+        if (!status.focus) return content;
+        return _LdDataTableFocusRing(
+          key: indicatorKey,
+          child: content,
+        );
       },
     );
   }
@@ -2943,6 +3312,9 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final bool isSelected;
   final ValueChanged<bool> onSelectionChanged;
 
+  /// Roving focus node owned by the table, shared with the table layout.
+  final FocusNode? focusNode;
+
   /// The drag grip rendered at the start of the title line, or `null`.
   final Widget? reorderGrip;
 
@@ -2959,6 +3331,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.selectionMode,
     required this.isSelected,
     required this.onSelectionChanged,
+    this.focusNode,
     this.reorderGrip,
   });
 
@@ -2978,7 +3351,7 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
 
     // The title keeps its own line so a leading selection control (#215) and
     // trailing actions (#217) can join it later. The touchable surface below
-    // owns the card's focus node, which #219 can lift.
+    // owns the card's roving focus node (#219).
     final content = LdAutoSpace(
       defaultSpacing: spacing,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3047,18 +3420,37 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     );
 
     final onPressed = onRowPressed;
+    final rowKey = ValueKey('ld-data-table-row-${row.id}');
+    final indicatorKey = ValueKey('ld-data-table-row-focus-${row.id}');
+
     return LdCard(
       padding: EdgeInsets.zero,
       child: onPressed == null
-          ? Padding(padding: padding, child: content)
+          ? _LdDataTableRowFocus(
+              key: rowKey,
+              focusNode: focusNode,
+              indicatorKey: indicatorKey,
+              borderRadius: theme.radius(LdSize.m),
+              child: Padding(padding: padding, child: content),
+            )
           : LdTouchableSurface(
+              key: rowKey,
+              focusNode: focusNode,
               isOdd: isOdd,
+              allowTapOutside: true,
+              onPressedKeys: _rowActivationKeys,
               onPressed: () => onPressed(context, row),
               builder: (context, status, child) {
-                return Container(
+                final card = Container(
                   color: neutralGhostColor(theme, status).surface,
                   padding: padding,
                   child: content,
+                );
+                if (!status.focus) return card;
+                return _LdDataTableFocusRing(
+                  key: indicatorKey,
+                  borderRadius: theme.radius(LdSize.m),
+                  child: card,
                 );
               },
             ),
@@ -3168,6 +3560,87 @@ double _selectionControlSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
 
 /// Fallback width of a single action before the measurement pass ran.
 double _actionSlotSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
+
+/// Keys that activate the focused Row, matching [LdTouchableSurface]'s default.
+final Set<LogicalKeyboardKey> _rowActivationKeys = {
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.space,
+};
+
+/// Paints a primary-coloured ring around the focused Row.
+///
+/// The ring is a foreground decoration so it never changes Row heights, and it
+/// matches the focus surface that [neutralGhostColor] applies, which keeps the
+/// indication visible in light and dark themes.
+class _LdDataTableFocusRing extends StatelessWidget {
+  const _LdDataTableFocusRing({
+    super.key,
+    required this.child,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final Widget child;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: theme.primaryColor,
+          width: math.max(theme.borderWidth, 1) * 2,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Makes a Row focusable and visibly focused when it has no row action.
+///
+/// Rows with an [LdTouchableSurface] get their focus handling from the surface;
+/// this wrapper gives action-less Rows the same roving focus and ring so
+/// keyboard navigation works for browsing-only tables too.
+class _LdDataTableRowFocus extends StatefulWidget {
+  const _LdDataTableRowFocus({
+    super.key,
+    required this.focusNode,
+    required this.indicatorKey,
+    required this.child,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final FocusNode? focusNode;
+  final Key indicatorKey;
+  final Widget child;
+  final BorderRadius borderRadius;
+
+  @override
+  State<_LdDataTableRowFocus> createState() => _LdDataTableRowFocusState();
+}
+
+class _LdDataTableRowFocusState extends State<_LdDataTableRowFocus> {
+  @override
+  Widget build(BuildContext context) {
+    final node = widget.focusNode;
+    if (node == null) return widget.child;
+
+    return Focus(
+      focusNode: node,
+      onFocusChange: (_) => setState(() {}),
+      child: node.hasFocus
+          ? _LdDataTableFocusRing(
+              key: widget.indicatorKey,
+              borderRadius: widget.borderRadius,
+              child: widget.child,
+            )
+          : widget.child,
+    );
+  }
+}
 
 /// Pads a selection control inside its leading table cell.
 class _LdDataTableSelectionCell extends StatelessWidget {
