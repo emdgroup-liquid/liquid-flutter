@@ -225,8 +225,8 @@ Widget _unwrap(Widget child) {
   }
 }
 
-/// Carries a suppressed field label across to a [Tooltip] when [child] lives
-/// inside an [LdInputGroup].
+/// Carries a suppressed field label across to an [LdTooltip] when [child]
+/// lives inside an [LdInputGroup].
 ///
 /// Groups drop the visual label to keep members compact and uniform; this
 /// helper restores the label as a hover / long-press tooltip (and semantics
@@ -240,7 +240,7 @@ Widget ldGroupLabelTooltip({
   if (label == null || label.isEmpty || LdControlGroupScope.of(context) == null) {
     return child;
   }
-  return Tooltip(message: label, child: child);
+  return LdTooltip(message: label, child: child);
 }
 
 /// A static text or icon add-on for an [LdInputGroup] (Bootstrap's

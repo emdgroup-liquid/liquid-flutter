@@ -32,6 +32,11 @@ void main() {
     expect(themedata, isNotNull);
     expect(themedata.colorScheme.surface, theme.background);
     expect(themedata.colorScheme.primary, theme.palette.primary.idle(false));
+    expect(
+      themedata.tooltipTheme.waitDuration,
+      theme.tooltipInitialDelay,
+      reason: 'raw Material tooltips must be as polite as LdTooltip',
+    );
 
     // Dark theme
     theme.setPalette(shadDefaultDark);
