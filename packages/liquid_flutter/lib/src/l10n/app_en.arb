@@ -45,6 +45,8 @@
   "apply": "Apply",
   "activeFilters": "Active Filters",
   "sort": "Sort",
+  "sortAscending": "ascending",
+  "sortDescending": "descending",
   "minimize": "Minimize",
   "maximize": "Maximize",
   "showDrawer": "Show Sidebar",

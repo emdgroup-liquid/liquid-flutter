@@ -342,6 +342,18 @@ abstract class LiquidLocalizations {
   /// **'Sort'**
   String get sort;
 
+  /// No description provided for @sortAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'ascending'**
+  String get sortAscending;
+
+  /// No description provided for @sortDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'descending'**
+  String get sortDescending;
+
   /// No description provided for @minimize.
   ///
   /// In en, this message translates to:

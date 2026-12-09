@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Width given to a Column that has not been measured yet.
 ///
@@ -62,6 +63,14 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// sources and an existing `LdListController` can drive the table. Use
 /// [LdDataTable.fromList] for an in-memory list.
 ///
+/// Sortable Columns ([LdDataTableColumn.isSortable]) cycle through ascending,
+/// descending and unsorted when their header is activated, and only one Column
+/// is active at a time. Sorting is callback-first: when [onSortChange] is
+/// provided the table reports the new sort and leaves the loaded rows alone, so
+/// a server or route can own ordering. Without a callback, loaded rows are
+/// sorted locally with the Column's comparator. Pass [sort] to control the
+/// active sort externally; leave it `null` to let the table keep its own state.
+///
 /// The header is rendered above the body in every state (rows, empty, loading,
 /// error). Header and body share one horizontal scroll context and the header
 /// stays pinned while the body scrolls vertically.
@@ -77,6 +86,30 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
 
   /// The column declarations used to build the header and every row.
   final List<LdDataTableColumn<T>> columns;
+
+  /// Externally controlled active sort, or `null` for internal sort state.
+  ///
+  /// A non-null option controls the header indicator and, when [onSortChange]
+  /// is absent, the local row order. An option with [LdSortOption.isOn] `false`
+  /// represents a controlled, explicitly unsorted table. Passing `null` lets the
+  /// table keep its own sort state, seeded from the previous controlled option
+  /// when a parent releases control.
+  final LdSortOption<T, IdType>? sort;
+
+  /// Called whenever a sortable header is activated.
+  ///
+  /// The reported option is synthesized from the Column: its [LdSortOption.name]
+  /// is the Column's [LdDataTableColumn.sortKey] when declared, otherwise the
+  /// Column's [LdDataTableColumn.name]; its label is the Column's
+  /// [LdDataTableColumn.semanticsLabel] and its direction is the new direction.
+  /// Returning to the unsorted state reports an option with
+  /// [LdSortOption.isOn] `false`.
+  ///
+  /// When this callback is provided the table never reorders loaded rows itself,
+  /// so a server-side sort can drive the data. Without it, loaded rows are
+  /// sorted locally with the Column's [LdDataTableColumn.comparator] when one is
+  /// declared.
+  final ValueChanged<LdSortOption<T, IdType>>? onSortChange;
 
   /// Spacing density of the header and rows.
   ///
@@ -122,6 +155,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     super.key,
     required this.paginator,
     required this.columns,
+    this.sort,
+    this.onSortChange,
     this.density = LdTableDensity.normal,
     this.onRowPressed,
     this.emptyBuilder,
@@ -145,6 +180,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     Key? key,
     required List<T> rows,
     required List<LdDataTableColumn<T>> columns,
+    LdSortOption<T, IdType>? sort,
+    ValueChanged<LdSortOption<T, IdType>>? onSortChange,
     LdTableDensity density = LdTableDensity.normal,
     LdDataTableRowPressed<T>? onRowPressed,
     LdDataTableEmptyBuilder? emptyBuilder,
@@ -160,6 +197,8 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       key: key,
       paginator: LdPaginator<T, IdType>.fromList(rows),
       columns: columns,
+      sort: sort,
+      onSortChange: onSortChange,
       density: density,
       onRowPressed: onRowPressed,
       emptyBuilder: emptyBuilder,
@@ -179,6 +218,14 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
 
 class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<LdDataTable<T, IdType>> {
   late final LdRetryController _retryController;
+
+  /// Sort state used when [LdDataTable.sort] is `null`.
+  ///
+  /// A controlled [LdDataTable.sort] always wins; this value is only read while
+  /// the table owns its sort state.
+  LdSortOption<T, IdType>? _internalSort;
+
+  LdSortOption<T, IdType>? get _effectiveSort => widget.sort ?? _internalSort;
 
   /// Whether an initial fetch was attempted or the paginator arrived with data.
   ///
@@ -234,6 +281,11 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   @override
   void didUpdateWidget(covariant LdDataTable<T, IdType> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.sort != null && widget.sort == null) {
+      // The parent released control: keep the last controlled sort as the
+      // starting point for the table's own state.
+      _internalSort = oldWidget.sort;
+    }
     if (!identical(oldWidget.paginator, widget.paginator)) {
       oldWidget.paginator.removeListener(_onPaginatorChanged);
       widget.paginator.addListener(_onPaginatorChanged);
@@ -264,6 +316,103 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     }
     _updateRetryState();
     setState(() {});
+  }
+
+  /// The wire name a Column reports on [LdSortOption.name].
+  String _sortName(LdDataTableColumn<T> column) => column.sortKey ?? column.name;
+
+  /// The Column currently matching [sort], if it is still declared.
+  LdDataTableColumn<T>? _columnForSort(LdSortOption<T, IdType> sort) {
+    for (final column in widget.columns) {
+      if (column.isSortable && _sortName(column) == sort.name) return column;
+    }
+    return null;
+  }
+
+  /// The active direction of [column], or `null` when it is not sorted.
+  LdSortOptionDirection? _sortDirectionFor(LdDataTableColumn<T> column) {
+    final sort = _effectiveSort;
+    if (sort == null || !sort.isOn) return null;
+    if (!column.isSortable || _sortName(column) != sort.name) return null;
+    return sort.direction;
+  }
+
+  /// Synthesizes the option reported for [column].
+  LdSortOption<T, IdType> _buildSortOption(
+    LdDataTableColumn<T> column, {
+    required LdSortOptionDirection direction,
+    required bool isOn,
+  }) {
+    final label = column.semanticsLabel ?? column.name;
+    return LdSortOption<T, IdType>(
+      name: _sortName(column),
+      label: (context) => label,
+      icon: (context) => Icon(
+        direction == LdSortOptionDirection.asc ? LucideIcons.arrowUp : LucideIcons.arrowDown,
+      ),
+      isOn: isOn,
+      direction: direction,
+    );
+  }
+
+  /// Cycles [column] unsorted → ascending → descending → unsorted.
+  void _cycleSort(LdDataTableColumn<T> column) {
+    final current = _effectiveSort;
+    final isActive = current != null && current.isOn && current.name == _sortName(column);
+
+    final next = isActive
+        ? current.direction == LdSortOptionDirection.asc
+            ? _buildSortOption(
+                column,
+                direction: LdSortOptionDirection.desc,
+                isOn: true,
+              )
+            : _buildSortOption(
+                column,
+                direction: LdSortOptionDirection.asc,
+                isOn: false,
+              )
+        : _buildSortOption(
+            column,
+            direction: LdSortOptionDirection.asc,
+            isOn: true,
+          );
+
+    widget.onSortChange?.call(next);
+    if (widget.sort == null) {
+      setState(() => _internalSort = next);
+    }
+  }
+
+  /// The loaded rows in display order.
+  ///
+  /// When [LdDataTable.onSortChange] is provided the rows keep the order the
+  /// paginator delivered, because the callback receiver owns sorting. Otherwise
+  /// an active sort with a comparator reorders the loaded rows locally.
+  List<T> _loadedRows() {
+    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+    final sort = _effectiveSort;
+    if (sort == null || !sort.isOn || widget.onSortChange != null) return rows;
+
+    final comparator = _columnForSort(sort)?.comparator;
+    if (comparator == null) return rows;
+
+    return _stableSort(rows, comparator, sort.direction);
+  }
+
+  /// Sorts [rows] while keeping equal rows in their loaded order.
+  List<T> _stableSort(
+    List<T> rows,
+    int Function(T a, T b) comparator,
+    LdSortOptionDirection direction,
+  ) {
+    final order = List<int>.generate(rows.length, (index) => index);
+    order.sort((a, b) {
+      final result = comparator(rows[a], rows[b]);
+      final directed = direction == LdSortOptionDirection.desc ? -result : result;
+      return directed != 0 ? directed : a.compareTo(b);
+    });
+    return [for (final index in order) rows[index]];
   }
 
   void _updateRetryState() {
@@ -392,7 +541,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             );
           }
 
-          final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+          final rows = _loadedRows();
           final hasBoundedHeight = constraints.hasBoundedHeight;
           final viewportWidth = constraints.maxWidth;
           final widths = _resolveColumnWidths(theme, viewportWidth);
@@ -420,6 +569,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                         density: widget.density,
                         widths: widths,
                         hasFiller: hasFiller,
+                        sortDirectionFor: _sortDirectionFor,
+                        onSortColumn: _cycleSort,
                       ),
                       if (hasBoundedHeight)
                         Expanded(
@@ -497,7 +648,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
-    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+    final rows = _loadedRows();
     if (rows.isEmpty) {
       return _buildCompactLoadingSlivers(theme);
     }
@@ -595,11 +746,25 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         _MeasuredWidget(
           key: ValueKey('ld-data-table-header-${column.name}-$_measurementGeneration'),
           onWidth: (width) => _onHeaderMeasured(column.name, width),
-          child: DefaultTextStyle(
-            style: headerStyle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: column.header(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DefaultTextStyle(
+                style: headerStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                child: column.header(context),
+              ),
+              // Sortable headers render an indicator next to the label, so its
+              // width has to be part of the measured content width.
+              if (column.isSortable) ...[
+                SizedBox(width: _sortIconGap(theme)),
+                Icon(
+                  LucideIcons.arrowUpDown,
+                  size: _sortIconSize(theme),
+                ),
+              ],
+            ],
           ),
         ),
     ];
@@ -670,7 +835,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
-    final rows = widget.paginator.items.whereType<T>().toList(growable: false);
+    final rows = _loadedRows();
     if (rows.isEmpty) {
       return _buildLoadingSlivers(context, widths: widths);
     }
@@ -777,17 +942,22 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   final LdTableDensity density;
   final List<double> widths;
   final bool hasFiller;
+  final LdSortOptionDirection? Function(LdDataTableColumn<T> column) sortDirectionFor;
+  final ValueChanged<LdDataTableColumn<T>> onSortColumn;
 
   const _LdDataTableHeader({
     required this.columns,
     required this.density,
     required this.widths,
     required this.hasFiller,
+    required this.sortDirectionFor,
+    required this.onSortColumn,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
+    final textStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s);
 
     return Container(
       decoration: BoxDecoration(
@@ -803,12 +973,20 @@ class _LdDataTableHeader<T> extends StatelessWidget {
           for (var index = 0; index < columns.length; index++)
             SizedBox(
               width: widths[index],
-              child: _LdDataTableCell(
-                column: columns[index],
-                maxLines: 1,
-                textStyle: ldBuildTextStyle(theme, LdTextType.label, LdSize.s),
-                child: columns[index].header(context),
-              ),
+              child: columns[index].isSortable
+                  ? _LdDataTableSortHeader<T>(
+                      key: ValueKey('ld-data-table-sort-${columns[index].name}'),
+                      column: columns[index],
+                      direction: sortDirectionFor(columns[index]),
+                      textStyle: textStyle,
+                      onPressed: () => onSortColumn(columns[index]),
+                    )
+                  : _LdDataTableCell(
+                      column: columns[index],
+                      maxLines: 1,
+                      textStyle: textStyle,
+                      child: columns[index].header(context),
+                    ),
             ),
           if (hasFiller) const Spacer(),
         ],
@@ -816,6 +994,101 @@ class _LdDataTableHeader<T> extends StatelessWidget {
     );
   }
 }
+
+/// A sortable header cell: the Column label plus a direction indicator.
+///
+/// The whole cell is a focusable, button-like control. Unsorted sortable
+/// Columns show a muted neutral affordance; the active Column shows an
+/// ascending or descending arrow.
+class _LdDataTableSortHeader<T> extends StatelessWidget {
+  final LdDataTableColumn<T> column;
+  final LdSortOptionDirection? direction;
+  final TextStyle textStyle;
+  final VoidCallback onPressed;
+
+  const _LdDataTableSortHeader({
+    super.key,
+    required this.column,
+    required this.direction,
+    required this.textStyle,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final localizations = LiquidLocalizations.of(context);
+    final label = column.semanticsLabel ?? column.name;
+    final directionValue = switch (direction) {
+      LdSortOptionDirection.asc => localizations.sortAscending,
+      LdSortOptionDirection.desc => localizations.sortDescending,
+      null => null,
+    };
+    final icon = switch (direction) {
+      LdSortOptionDirection.asc => LucideIcons.arrowUp,
+      LdSortOptionDirection.desc => LucideIcons.arrowDown,
+      null => LucideIcons.arrowUpDown,
+    };
+
+    final content = Padding(
+      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+      child: Row(
+        mainAxisAlignment: _headerMainAxisAlignment(column.alignment),
+        children: [
+          Flexible(
+            child: DefaultTextStyle(
+              style: textStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: column.header(context),
+            ),
+          ),
+          SizedBox(width: _sortIconGap(theme)),
+          Icon(
+            icon,
+            size: _sortIconSize(theme),
+            color: direction == null ? theme.textMuted : theme.text,
+          ),
+        ],
+      ),
+    );
+
+    return LdTouchableSurface(
+      onPressed: onPressed,
+      child: content,
+      builder: (context, status, child) {
+        final highlighted = status.hovering || status.focus || status.pressed;
+        return Semantics(
+          container: true,
+          button: true,
+          focused: status.focus,
+          label: label,
+          value: directionValue,
+          hint: direction == null ? localizations.sort : null,
+          onTap: onPressed,
+          excludeSemantics: true,
+          child: Container(
+            color: highlighted ? neutralGhostColor(theme, status).surface : null,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Main-axis alignment for a header label plus its sort indicator.
+MainAxisAlignment _headerMainAxisAlignment(Alignment alignment) {
+  if (alignment.x > 0.3) return MainAxisAlignment.end;
+  if (alignment.x < -0.3) return MainAxisAlignment.start;
+  return MainAxisAlignment.center;
+}
+
+/// Gap between a header label and its sort indicator.
+double _sortIconGap(LdTheme theme) => theme.paddingSize(size: LdSize.xs);
+
+/// Size of the header sort indicator, derived from the label size.
+double _sortIconSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.2;
 
 class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
   final T row;
