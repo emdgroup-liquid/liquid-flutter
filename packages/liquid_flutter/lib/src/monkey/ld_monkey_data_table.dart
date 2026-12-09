@@ -130,6 +130,13 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateful
   /// and browse mode), exactly like the master page's list.
   final bool reorderable;
 
+  /// Optional cache key forwarded to [LdDataTable.widthCacheKey].
+  ///
+  /// Bump it when a Cell's rendered text depends on something neither the
+  /// Column nor the Row identity captures, for example a locale-aware formatter
+  /// the table cannot observe.
+  final Object? widthCacheKey;
+
   const LdMonkeyDataTable({
     super.key,
     required this.columns,
@@ -145,6 +152,7 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateful
     this.rowActions,
     this.rowContextMenuBuilder,
     this.reorderable = true,
+    this.widthCacheKey,
   });
 
   @override
@@ -360,6 +368,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
         density: widget.density,
         layout: widget.layout,
         minTableWidth: widget.minTableWidth,
+        widthCacheKey: widget.widthCacheKey,
         showSeparators: widget.showSeparators,
         emptyBuilder: widget.emptyBuilder,
         loadingBuilder: widget.loadingBuilder,

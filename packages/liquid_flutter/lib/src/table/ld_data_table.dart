@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart' show Assertiveness, SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/list/loading_animation.dart';
 import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -165,13 +166,14 @@ typedef LdDataTableRowContextMenuBuilder<T> = Widget Function(
 /// [onRowPressed]. [rowContextMenuBuilder] wraps every Row so callers can attach
 /// a context menu. Both work in the table layout and in Compact Rows.
 ///
-/// Reordering is opt-in through [reorderable] and [onReorder]. When enabled, a
-/// leading grip Column is injected into the header and every Row (and every
-/// Compact Row), and dragging a Row by its grip reports the Row together with
-/// the global paginator indices it moved between. Dragging only starts on the
-/// grip, so it never fights a Row tap or horizontal scrolling, and only loaded
-/// Rows participate: the drop indicator and edge auto-scroll are clamped to the
-/// loaded Rows the user can see.
+/// Reordering is opt-in through [reorderable] and [onReorder] together with a
+/// controlled [sort] that is on and declares [LdSortOption.supportsReorder].
+/// When enabled, a leading grip Column is injected into the header and every
+/// Row (and every Compact Row), and dragging a Row by its grip reports the Row
+/// together with the global paginator indices it moved between. Dragging only
+/// starts on the grip, so it never fights a Row tap or horizontal scrolling, and
+/// only loaded Rows participate: the drop indicator and edge auto-scroll are
+/// clamped to the loaded Rows the user can see.
 ///
 /// Column widths are content-driven: each Column is as wide as the widest of its
 /// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
@@ -270,9 +272,10 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
 
   /// Whether Rows can be reordered by dragging a leading grip.
   ///
-  /// Defaults to `false`. Reordering is only available when [onReorder] is also
-  /// provided; a `reorderable` table without a callback renders like a plain
-  /// table, because there is nowhere to report the new order.
+  /// Defaults to `false`. Reordering also needs [onReorder] and a controlled
+  /// [sort] that is on and declares [LdSortOption.supportsReorder]; without all
+  /// three a `reorderable` table renders like a plain table, because there is no
+  /// reorder-owned sort to report the new order against.
   ///
   /// While enabled, a leading grip Column is added to the header, to every Row
   /// and to every Compact Row. It participates in width measurement, so the
@@ -393,6 +396,18 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// render Compact Rows in [LdDataTableLayout.auto], regardless of this value.
   final double? minTableWidth;
 
+  /// Optional cache key for the measured Column widths.
+  ///
+  /// Widths are cached by [LdDataTableColumn.name] and the identity of the
+  /// loaded Rows, so Cells whose text comes from anything else (a locale, a
+  /// currency formatter, a feature flag) would keep a stale maximum. Bump this
+  /// value whenever such Cell output changes without the Column or Row identity
+  /// changing and the table measures every Column again.
+  ///
+  /// Locale changes are already detected automatically; this key is for output
+  /// that the table cannot observe.
+  final Object? widthCacheKey;
+
   const LdDataTable({
     super.key,
     required this.paginator,
@@ -421,6 +436,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.showSeparators = true,
     this.layout = LdDataTableLayout.auto,
     this.minTableWidth,
+    this.widthCacheKey,
   })  : assert(loadingRowCount >= 0, 'loadingRowCount must not be negative.'),
         assert(
           minTableWidth == null || minTableWidth > 0,
@@ -462,6 +478,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     bool showSeparators = true,
     LdDataTableLayout layout = LdDataTableLayout.auto,
     double? minTableWidth,
+    Object? widthCacheKey,
   }) {
     return LdDataTable<T, IdType>(
       key: key,
@@ -491,6 +508,7 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       showSeparators: showSeparators,
       layout: layout,
       minTableWidth: minTableWidth,
+      widthCacheKey: widthCacheKey,
     );
   }
 
@@ -704,9 +722,16 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   /// Whether the reorder grip Column is rendered and dragging is wired up.
   ///
-  /// Reordering needs both the opt-in flag and a callback: without a callback
-  /// there is nowhere to report the new order, so the grip stays hidden.
-  bool get _reorderEnabled => widget.reorderable && widget.onReorder != null;
+  /// Reordering is only meaningful while a *reorderable sort* is active: the
+  /// caller opted in with [LdDataTable.reorderable], provides somewhere to
+  /// report the order through [LdDataTable.onReorder], and controls an active
+  /// [LdDataTable.sort] that declares [LdSortOption.supportsReorder]. Without
+  /// such a sort the grips would promise an order the data source does not
+  /// own, so they stay hidden.
+  bool get _reorderEnabled {
+    final sort = widget.sort;
+    return widget.reorderable && widget.onReorder != null && sort != null && sort.isOn && sort.supportsReorder;
+  }
 
   /// The id of the Row currently being dragged, or `null`.
   IdType? _reorderDragId;
@@ -725,6 +750,13 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// Auto-scrolls the body while a dragged Row is held near its top or bottom
   /// edge. `null` while no drag is active.
   EdgeDraggingAutoScroller? _reorderAutoScroller;
+
+  /// The body scrollable the drag auto-scrolls, captured on drag start.
+  ///
+  /// Its render box is the *body* viewport, which is what the edge band has to
+  /// follow. Deriving it from [MediaQuery] padding would make the band track the
+  /// app-bar chrome instead.
+  ScrollableState? _reorderScrollable;
 
   /// One key per Row id, used to measure Row bounds for the drop indicator.
   final Map<IdType, GlobalKey> _reorderRowKeys = {};
@@ -863,8 +895,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       // A different action builder can produce different action widths.
       _invalidateMeasurements();
     }
-    if ((!widget.reorderable || widget.onReorder == null || !identical(oldWidget.paginator, widget.paginator)) &&
-        _reorderDragId != null) {
+    if ((!_reorderEnabled || !identical(oldWidget.paginator, widget.paginator)) && _reorderDragId != null) {
       // Reordering disappeared mid-drag: forget the drag instead of reporting
       // indices the new widget tree no longer supports.
       _abortReorder();
@@ -1000,23 +1031,23 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final current = _effectiveSort;
     final isActive = current != null && current.isOn && current.name == _sortName(column);
 
-    final next = isActive
-        ? current.direction == LdSortOptionDirection.asc
-            ? _buildSortOption(
-                column,
-                direction: LdSortOptionDirection.desc,
-                isOn: true,
-              )
-            : _buildSortOption(
-                column,
-                direction: LdSortOptionDirection.asc,
-                isOn: false,
-              )
-        : _buildSortOption(
-            column,
-            direction: LdSortOptionDirection.asc,
-            isOn: true,
-          );
+    final next = switch ((isActive, current?.direction)) {
+      (true, LdSortOptionDirection.asc) => _buildSortOption(
+          column,
+          direction: LdSortOptionDirection.desc,
+          isOn: true,
+        ),
+      (true, _) => _buildSortOption(
+          column,
+          direction: LdSortOptionDirection.asc,
+          isOn: false,
+        ),
+      _ => _buildSortOption(
+          column,
+          direction: LdSortOptionDirection.asc,
+          isOn: true,
+        ),
+    };
 
     _resetPageIndex();
     widget.onSortChange?.call(next);
@@ -1101,12 +1132,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   // Reordering
   // ---------------------------------------------------------------------------
 
-  /// Width of the leading grip Column.
+  /// Width of a leading control Column (the reorder grip or the selection cell).
   ///
-  /// The grip has a fixed icon size, so the width comes from the theme instead
+  /// The control has a fixed icon size, so the width comes from the theme instead
   /// of a measurement pass, but it is part of the table width, the header, the
   /// Rows and the skeletons so every other Column stays aligned.
-  double _reorderColumnWidth(LdTheme theme) {
+  double _leadingControlWidth(LdTheme theme) {
     return _selectionControlSize(theme) + theme.paddingSize(size: LdSize.s) * 2;
   }
 
@@ -1175,9 +1206,21 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
   /// The rect used by [EdgeDraggingAutoScroller] to decide whether the pointer
   /// is close enough to a viewport edge to keep scrolling.
+  ///
+  /// The band is centered on the pointer and derived from the actual body
+  /// viewport (its render box), so it follows the body edge in a bounded pane
+  /// and stays correct underneath app-bar padding. A band that does not fit the
+  /// viewport would make the scroller bounce, so it is capped to a fraction of
+  /// the viewport height.
   Rect _reorderDragRect(Offset globalPosition) {
-    final height = math.max(100.0, MediaQuery.paddingOf(context).vertical);
-    return Rect.fromCenter(center: globalPosition, width: 1, height: height);
+    final box = _reorderScrollable?.context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || box.size.isEmpty) {
+      return Rect.fromCenter(center: globalPosition, width: 1, height: 1);
+    }
+
+    final viewport = box.localToGlobal(Offset.zero) & box.size;
+    final band = math.max(1.0, math.min(48.0, viewport.height / 4));
+    return Rect.fromCenter(center: globalPosition, width: 1, height: band * 2);
   }
 
   /// Starts dragging [row], which sits at [localIndex] in the displayed order.
@@ -1190,6 +1233,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final canAutoScroll = scrollable != null &&
         scrollable.position.hasContentDimensions &&
         scrollable.position.maxScrollExtent > scrollable.position.minScrollExtent;
+    _reorderScrollable = canAutoScroll ? scrollable : null;
     _reorderAutoScroller?.stopAutoScroll();
     _reorderAutoScroller = canAutoScroll
         ? EdgeDraggingAutoScroller(
@@ -1291,6 +1335,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   void _abortReorder() {
     _reorderAutoScroller?.stopAutoScroll();
     _reorderAutoScroller = null;
+    _reorderScrollable = null;
     if (!mounted) return;
     setState(() {
       _reorderDragId = null;
@@ -1714,8 +1759,9 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// Everything that changes the intrinsic width of a header or Cell.
   ///
   /// Column builders are called with the table's context, so a change of theme
-  /// metrics, density, text scale or the Column declaration itself makes
-  /// previously measured widths stale.
+  /// metrics, density, text scale, locale or the Column declaration itself makes
+  /// previously measured widths stale. [LdDataTable.widthCacheKey] covers Cell
+  /// output the table cannot observe.
   Object _computeMeasurementSignature(LdTheme theme, BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
     return Object.hash(
@@ -1728,6 +1774,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       theme.fontFamilyPackage,
       theme.headlineFontFamily,
       textScaler.scale(100),
+      Localizations.maybeLocaleOf(context),
+      widget.widthCacheKey,
       Object.hashAll(
         widget.columns.map(
           (column) => Object.hash(column.name, column.maxWidth, column.maxLines),
@@ -1802,111 +1850,103 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       includeSemantics: false,
       onKeyEvent: _onTableKeyEvent,
       child: LdAutoBackground(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final rows = _loadedRows();
-            final actionsByRow = _buildRowActions(context, rows);
-            final hasActions = actionsByRow.values.any((actions) => actions.isNotEmpty);
-            final actionsContentWidth = hasActions ? _resolveActionsContentWidth(theme) : 0.0;
-            final actionsPadding = theme.paddingSize(size: LdSize.s) * 2;
-            final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
+        child: LayoutBuilder(builder: _buildTable),
+      ),
+    );
+  }
 
-            if (_useCompactLayout(theme, constraints.maxWidth)) {
-              return _buildCompactLayout(
-                context,
-                bounded: constraints.hasBoundedHeight,
-                actionsByRow: actionsByRow,
-              );
-            }
+  /// Builds the bounded/unbounded table (or Compact Rows) for [constraints].
+  ///
+  /// Extracted from [build] so the widget wiring and the layout math stay
+  /// readable; it has no state of its own beyond the caches the state owns.
+  Widget _buildTable(BuildContext context, BoxConstraints constraints) {
+    final theme = LdTheme.of(context, listen: true);
+    final rows = _loadedRows();
+    final actionsByRow = _buildRowActions(context, rows);
+    final hasActions = actionsByRow.values.any((actions) => actions.isNotEmpty);
+    final actionsContentWidth = hasActions ? _resolveActionsContentWidth(theme) : 0.0;
+    final actionsPadding = theme.paddingSize(size: LdSize.s) * 2;
+    final actionsWidth = hasActions ? actionsContentWidth + actionsPadding : 0.0;
+    final hasBoundedHeight = constraints.hasBoundedHeight;
 
-            final hasBoundedHeight = constraints.hasBoundedHeight;
-            final viewportWidth = constraints.maxWidth;
-            final widths = _resolveColumnWidths(theme, viewportWidth);
-            final reorderWidth = _reorderEnabled ? _reorderColumnWidth(theme) : 0.0;
-            final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
-            final contentWidth =
-                reorderWidth + selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
-            // Append a trailing filler when the table is narrower than the
-            // pane instead of stretching honest content widths.
-            final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
-            final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
+    if (_useCompactLayout(theme, constraints.maxWidth)) {
+      return _buildCompactLayout(
+        context,
+        bounded: hasBoundedHeight,
+        actionsByRow: actionsByRow,
+      );
+    }
 
-            final table = Stack(
-              children: [
-                // Header and body live in a single horizontal viewport, so their
-                // horizontal offsets can never drift apart. Only the body scrolls
-                // vertically, which keeps the header pinned.
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: tableWidth,
-                    child: Column(
-                      mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _LdDataTableHeader<T>(
-                          columns: widget.columns,
-                          density: widget.density,
-                          widths: widths,
-                          reorderWidth: reorderWidth,
-                          selectionWidth: selectionWidth,
-                          actionsWidth: actionsWidth,
-                          allSelected: _allLoadedSelected,
-                          onSelectAllChanged:
-                              _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi
-                                  ? _onSelectAllChanged
-                                  : null,
-                          hasFiller: hasFiller,
-                          sortDirectionFor: _sortDirectionFor,
-                          onSortColumn: _cycleSort,
-                        ),
-                        if (hasBoundedHeight)
-                          Expanded(
-                            child: _buildBody(
-                              context,
-                              bounded: true,
-                              widths: widths,
-                              reorderWidth: reorderWidth,
-                              selectionWidth: selectionWidth,
-                              actionsWidth: actionsWidth,
-                              actionsByRow: actionsByRow,
-                              hasFiller: hasFiller,
-                            ),
-                          )
-                        else
-                          _buildBody(
-                            context,
-                            bounded: false,
-                            widths: widths,
-                            reorderWidth: reorderWidth,
-                            selectionWidth: selectionWidth,
-                            actionsWidth: actionsWidth,
-                            actionsByRow: actionsByRow,
-                            hasFiller: hasFiller,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
-              ],
-            );
+    final viewportWidth = constraints.maxWidth;
+    final widths = _resolveColumnWidths(theme, viewportWidth);
+    final reorderWidth = _reorderEnabled ? _leadingControlWidth(theme) : 0.0;
+    final selectionWidth = _showSelectionControls ? _leadingControlWidth(theme) : 0.0;
+    final contentWidth =
+        reorderWidth + selectionWidth + widths.fold<double>(0, (sum, width) => sum + width) + actionsWidth;
+    // Append a trailing filler when the table is narrower than the pane instead
+    // of stretching honest content widths.
+    final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
+    final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
 
-            if (!_showPagedFooter) return table;
+    final body = _buildBody(
+      context,
+      bounded: hasBoundedHeight,
+      widths: widths,
+      reorderWidth: reorderWidth,
+      selectionWidth: selectionWidth,
+      actionsWidth: actionsWidth,
+      actionsByRow: actionsByRow,
+      hasFiller: hasFiller,
+    );
 
-            // The footer spans the viewport rather than the (possibly wider)
-            // table content, so it never drifts with horizontal scrolling.
-            return Column(
+    final table = Stack(
+      children: [
+        // Header and body live in a single horizontal viewport, so their
+        // horizontal offsets can never drift apart. Only the body scrolls
+        // vertically, which keeps the header pinned.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: tableWidth,
+            child: Column(
               mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (hasBoundedHeight) Expanded(child: table) else table,
-                _buildPaginationFooter(context),
+                _LdDataTableHeader<T>(
+                  columns: widget.columns,
+                  density: widget.density,
+                  widths: widths,
+                  reorderWidth: reorderWidth,
+                  selectionWidth: selectionWidth,
+                  actionsWidth: actionsWidth,
+                  allSelected: _allLoadedSelected,
+                  onSelectAllChanged: _showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi
+                      ? _onSelectAllChanged
+                      : null,
+                  hasFiller: hasFiller,
+                  sortDirectionFor: _sortDirectionFor,
+                  onSortColumn: _cycleSort,
+                ),
+                if (hasBoundedHeight) Expanded(child: body) else body,
               ],
-            );
-          },
+            ),
+          ),
         ),
-      ),
+        _buildMeasurementTree(context, theme, rows, actionsByRow: actionsByRow),
+      ],
+    );
+
+    if (!_showPagedFooter) return table;
+
+    // The footer spans the viewport rather than the (possibly wider) table
+    // content, so it never drifts with horizontal scrolling.
+    return Column(
+      mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasBoundedHeight) Expanded(child: table) else table,
+        _buildPaginationFooter(context),
+      ],
     );
   }
 
@@ -2124,15 +2164,6 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     return (maxWidth == null ? content : math.min(content, maxWidth)) + padding;
   }
 
-  /// Width of the leading selection column.
-  ///
-  /// The control has a fixed size, so the width is derived from the theme
-  /// instead of a measurement pass, but it participates in the table width and
-  /// in the header, row and skeleton layouts so every Column stays aligned.
-  double _selectionColumnWidth(LdTheme theme) {
-    return _selectionControlSize(theme) + theme.paddingSize(size: LdSize.s) * 2;
-  }
-
   /// Builds the trailing action widgets of every loaded Row, keyed by row id.
   ///
   /// Built once per build so the header, the Rows and the measurement pass all
@@ -2153,7 +2184,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final measured = _actionsContentWidth;
     final cap = widget.actionsColumnWidth;
     if (cap != null) return math.min(measured ?? cap, cap);
-    return measured ?? _actionSlotSize(theme);
+    return measured ?? _actionSlotWidth(theme);
   }
 
   /// Lays out header labels and the Cells of not-yet-measured rows at unbounded
@@ -2756,7 +2787,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
       width: selectionWidth,
       child: selectAll == null
           ? const SizedBox.shrink()
-          : _LdDataTableSelectionCell(
+          : _LdDataTableLeadingCell(
               child: _LdDataTableSelectionControl(
                 controlKey: const ValueKey('ld-data-table-select-all'),
                 mode: LdDataTableSelectionMode.multi,
@@ -2963,12 +2994,12 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
             if (reorderGrip != null)
               SizedBox(
                 width: reorderWidth,
-                child: _LdDataTableReorderCell(child: reorderGrip!),
+                child: _LdDataTableLeadingCell(child: reorderGrip!),
               ),
             if (showSelectionControl)
               SizedBox(
                 width: selectionWidth,
-                child: _LdDataTableSelectionCell(
+                child: _LdDataTableLeadingCell(
                   child: _LdDataTableSelectionControl(
                     controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
                     mode: selectionMode,
@@ -3646,7 +3677,10 @@ class _LdDataTableCompactSkeleton extends StatelessWidget {
 double _selectionControlSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
 
 /// Fallback width of a single action before the measurement pass ran.
-double _actionSlotSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
+///
+/// A leading control and an action slot are both square at this size, so this
+/// reuses [_selectionControlSize] instead of duplicating the formula.
+double _actionSlotWidth(LdTheme theme) => _selectionControlSize(theme);
 
 /// Keys that activate the focused Row, matching [LdTouchableSurface]'s default.
 final Set<LogicalKeyboardKey> _rowActivationKeys = {
@@ -3729,27 +3763,11 @@ class _LdDataTableRowFocusState extends State<_LdDataTableRowFocus> {
   }
 }
 
-/// Pads a selection control inside its leading table cell.
-class _LdDataTableSelectionCell extends StatelessWidget {
+/// Pads a leading control (selection control or reorder grip) inside its cell.
+class _LdDataTableLeadingCell extends StatelessWidget {
   final Widget child;
 
-  const _LdDataTableSelectionCell({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = LdTheme.of(context, listen: true);
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
-      child: Align(alignment: Alignment.centerLeft, child: child),
-    );
-  }
-}
-
-/// Pads the drag grip inside its leading table cell.
-class _LdDataTableReorderCell extends StatelessWidget {
-  final Widget child;
-
-  const _LdDataTableReorderCell({required this.child});
+  const _LdDataTableLeadingCell({required this.child});
 
   @override
   Widget build(BuildContext context) {

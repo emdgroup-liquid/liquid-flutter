@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/list/loading_animation.dart';
 import 'package:provider/provider.dart';
 
 class LdListItemLoading extends StatelessWidget {

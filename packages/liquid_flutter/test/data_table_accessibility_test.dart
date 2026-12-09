@@ -85,6 +85,7 @@ LdDataTable<_Person, int> _table({
   LdDataTableRowActions<_Person>? rowActions,
   bool reorderable = false,
   void Function(_Person row, int from, int to)? onReorder,
+  LdSortOption<_Person, int>? sort,
   LdDataTablePaginationMode pagination = LdDataTablePaginationMode.scroll,
   List<int>? pageSizeOptions,
 }) {
@@ -97,11 +98,23 @@ LdDataTable<_Person, int> _table({
     onSelectionChange: selection ? (_) {} : null,
     onRowPressed: onRowPressed,
     rowActions: rowActions,
+    sort: sort,
     reorderable: reorderable,
     onReorder: onReorder,
     pagination: pagination,
     pageSizeOptions: pageSizeOptions,
     onPageSizeChanged: pageSizeOptions == null ? null : (_) {},
+  );
+}
+
+/// A controlled sort that owns the manual order, which is what enables grips.
+LdSortOption<_Person, int> _reorderSort() {
+  return LdSortOption<_Person, int>(
+    name: 'manual',
+    label: (context) => 'Manual',
+    icon: (context) => const SizedBox.shrink(),
+    isOn: true,
+    supportsReorder: true,
   );
 }
 
@@ -259,6 +272,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           _table(
+            sort: _reorderSort(),
             reorderable: true,
             onReorder: (row, from, to) => calls.add((row.id, from, to)),
           ),
@@ -297,7 +311,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
-          _wrap(_table(reorderable: true, onReorder: (row, from, to) {})),
+          _wrap(_table(sort: _reorderSort(), reorderable: true, onReorder: (row, from, to) {})),
         );
         await tester.pumpAndSettle();
 
@@ -319,6 +333,7 @@ void main() {
             _table(
               selection: true,
               rowActions: _actions,
+              sort: _reorderSort(),
               reorderable: true,
               onReorder: (row, from, to) {},
               pagination: LdDataTablePaginationMode.paged,
@@ -357,6 +372,7 @@ void main() {
             _table(
               selection: true,
               rowActions: _actions,
+              sort: _reorderSort(),
               reorderable: true,
               onReorder: (row, from, to) {},
               layout: LdDataTableLayout.cards,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/list/loading_animation.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Person with Identifiable<int> {
