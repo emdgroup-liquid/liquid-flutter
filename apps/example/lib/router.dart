@@ -53,6 +53,7 @@ import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
 import 'package:liquid/demos/typography_documentation.dart';
 import 'package:liquid/home.dart';
+import 'package:liquid/log/log_demo.dart';
 import 'package:liquid/patterns/monkey.dart';
 import 'package:liquid/patterns/monkey_actions.dart';
 import 'package:liquid/patterns/monkey_pattern.dart';
@@ -87,12 +88,20 @@ final projectRouteConfig = LdMonkeyRouteConfig.identifiableInt<Project>(itemName
 final fileRouteConfig = LdMonkeyRouteConfig.identifiableString<File>(itemName: "file");
 
 class AppRouter {
-  AppRouter();
+  AppRouter({this.observers = const []});
+
+  /// Navigator observers installed on the app router.
+  ///
+  /// Route configuration rather than a service: the app root builds the
+  /// logging controller and its `LiquidLogNavigatorObserver`, then passes the
+  /// observer list in here.
+  final List<NavigatorObserver> observers;
 
   late final router = GoRouter(
     debugLogDiagnostics: true,
     initialLocation: "/",
     redirect: ldLocationLockRedirect,
+    observers: observers,
     routes: [
       GoRoute(
         path: "/nav-test",
@@ -113,6 +122,11 @@ class AppRouter {
           GoRoute(
             path: "/chemical",
             pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const ChemicalScreen()),
+          ),
+
+          GoRoute(
+            path: "/log",
+            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LogDemo()),
           ),
 
           ...buildMonkeyRoutes<Task, int>(

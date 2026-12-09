@@ -66,6 +66,7 @@ export 'src/list/slidable_list_item.dart';
 export 'src/list/selectable_list.dart';
 export 'src/list/reorderable_list.dart';
 export 'src/list/ld_list_item_animation.dart';
+export 'src/log/index.dart';
 export 'src/loading.dart';
 export 'src/monkey/index.dart';
 export 'src/multi_panel/ld_panel_position.dart';

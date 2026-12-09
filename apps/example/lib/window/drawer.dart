@@ -234,6 +234,12 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                   child: const Text("Metaball"),
                 ),
                 LdDrawerItemSection(
+                  active: GoRouterState.of(context).uri.path == "/log",
+                  leading: const Icon(LucideIcons.logs),
+                  onPressed: () => _showPage(context, "/log"),
+                  child: const Text("Liquid Log"),
+                ),
+                LdDrawerItemSection(
                   leading: const Text("🐵"),
                   child: const Text("Monkey Demos"),
                   initiallyExpanded: true,

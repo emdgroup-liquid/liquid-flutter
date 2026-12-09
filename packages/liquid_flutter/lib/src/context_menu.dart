@@ -89,6 +89,14 @@ class LdContextMenu extends StatefulWidget {
     BuildContext context,
   ) menuBuilder;
 
+  /// Whether [context] belongs to an open [LdContextMenu] menu.
+  ///
+  /// List items rendered inside a menu use this to emit a semantic `selected`
+  /// interaction instead of a generic `pressed` one.
+  static bool isMenuContext(BuildContext context) {
+    return context.getInheritedWidgetOfExactType<_LdContextMenuScope>() != null;
+  }
+
   @override
   State<LdContextMenu> createState() => LdContextMenuState();
 }
@@ -660,9 +668,11 @@ class LdContextMenuRoute extends ModalRoute<void> {
                 }
                 _menuSizeNotifier.value = size;
               },
-              child: Provider.value(
-                value: LdAppBarActionDisplayMode.contextMenu,
-                child: menu,
+              child: _LdContextMenuScope(
+                child: Provider.value(
+                  value: LdAppBarActionDisplayMode.contextMenu,
+                  child: menu,
+                ),
               ),
             ),
           ),
@@ -686,4 +696,12 @@ class LdContextMenuRoute extends ModalRoute<void> {
 
 Future<void> maybePopContextMenu(BuildContext context) async {
   LdContextMenuDissmissNotification().dispatch(context);
+}
+
+/// Marks the subtree of an open [LdContextMenu] menu.
+class _LdContextMenuScope extends InheritedWidget {
+  const _LdContextMenuScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_LdContextMenuScope oldWidget) => false;
 }

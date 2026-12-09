@@ -965,6 +965,276 @@ abstract class LiquidLocalizations {
   /// In en, this message translates to:
   /// **'{count,plural, =1{second}other{seconds}}'**
   String durationUnitSeconds(int count);
+
+  /// No description provided for @logConsoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log console'**
+  String get logConsoleTitle;
+
+  /// No description provided for @logConsoleEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No log entries yet'**
+  String get logConsoleEmptyTitle;
+
+  /// No description provided for @logConsoleEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactions and diagnostics appear here as they happen.'**
+  String get logConsoleEmptyBody;
+
+  /// No description provided for @logConsoleFilteredEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries match the current filter'**
+  String get logConsoleFilteredEmptyTitle;
+
+  /// No description provided for @logConsoleFilteredEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The active filter hides all captured entries.'**
+  String get logConsoleFilteredEmptyBody;
+
+  /// No description provided for @logConsoleClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get logConsoleClear;
+
+  /// No description provided for @logConsoleClearConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all log entries?'**
+  String get logConsoleClearConfirmTitle;
+
+  /// No description provided for @logConsoleClearConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every captured entry from memory and cannot be undone.'**
+  String get logConsoleClearConfirmBody;
+
+  /// No description provided for @logConsoleLevelTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace'**
+  String get logConsoleLevelTrace;
+
+  /// No description provided for @logConsoleLevelDebug.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug'**
+  String get logConsoleLevelDebug;
+
+  /// No description provided for @logConsoleLevelInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get logConsoleLevelInfo;
+
+  /// No description provided for @logConsoleLevelWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get logConsoleLevelWarning;
+
+  /// No description provided for @logConsoleLevelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get logConsoleLevelError;
+
+  /// No description provided for @logConsoleLevelFatal.
+  ///
+  /// In en, this message translates to:
+  /// **'Fatal'**
+  String get logConsoleLevelFatal;
+
+  /// No description provided for @logConsoleSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages, sources, routes, and components'**
+  String get logConsoleSearchHint;
+
+  /// No description provided for @logConsoleLevelFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get logConsoleLevelFilterLabel;
+
+  /// No description provided for @logConsoleAllLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'All levels'**
+  String get logConsoleAllLevels;
+
+  /// No description provided for @logConsoleSourceFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get logConsoleSourceFilterLabel;
+
+  /// No description provided for @logConsoleAllSources.
+  ///
+  /// In en, this message translates to:
+  /// **'All sources'**
+  String get logConsoleAllSources;
+
+  /// No description provided for @logConsoleRouteFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get logConsoleRouteFilterLabel;
+
+  /// No description provided for @logConsoleAllRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'All routes'**
+  String get logConsoleAllRoutes;
+
+  /// No description provided for @logConsoleComponentFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Component'**
+  String get logConsoleComponentFilterLabel;
+
+  /// No description provided for @logConsoleAllComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'All components'**
+  String get logConsoleAllComponents;
+
+  /// No description provided for @logConsoleDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entry'**
+  String get logConsoleDetailsTitle;
+
+  /// No description provided for @logConsoleDetailMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get logConsoleDetailMessage;
+
+  /// No description provided for @logConsoleDetailTimestamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Timestamp'**
+  String get logConsoleDetailTimestamp;
+
+  /// No description provided for @logConsoleDetailLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get logConsoleDetailLevel;
+
+  /// No description provided for @logConsoleDetailSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get logConsoleDetailSource;
+
+  /// No description provided for @logConsoleDetailCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get logConsoleDetailCategory;
+
+  /// No description provided for @logConsoleDetailAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get logConsoleDetailAction;
+
+  /// No description provided for @logConsoleDetailComponentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Component type'**
+  String get logConsoleDetailComponentType;
+
+  /// No description provided for @logConsoleDetailComponentId.
+  ///
+  /// In en, this message translates to:
+  /// **'Component identity'**
+  String get logConsoleDetailComponentId;
+
+  /// No description provided for @logConsoleDetailRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get logConsoleDetailRoute;
+
+  /// No description provided for @logConsoleDetailValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get logConsoleDetailValue;
+
+  /// No description provided for @logConsoleDetailAttributes.
+  ///
+  /// In en, this message translates to:
+  /// **'Attributes'**
+  String get logConsoleDetailAttributes;
+
+  /// No description provided for @logConsoleDetailError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get logConsoleDetailError;
+
+  /// No description provided for @logConsoleDetailStackTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack trace'**
+  String get logConsoleDetailStackTrace;
+
+  /// No description provided for @logConsoleExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get logConsoleExport;
+
+  /// No description provided for @logConsoleExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export log entries'**
+  String get logConsoleExportTitle;
+
+  /// No description provided for @logConsoleExportWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entries may contain sensitive information. Review the export before sharing it.'**
+  String get logConsoleExportWarning;
+
+  /// No description provided for @logConsoleExportScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Only entries matching the current filters are exported.'**
+  String get logConsoleExportScope;
+
+  /// No description provided for @logConsoleExportFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get logConsoleExportFormatLabel;
+
+  /// No description provided for @logConsoleExportFormatJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON'**
+  String get logConsoleExportFormatJson;
+
+  /// No description provided for @logConsoleExportFormatText.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get logConsoleExportFormatText;
+
+  /// No description provided for @logConsoleExportConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get logConsoleExportConfirm;
 }
 
 class _LiquidLocalizationsDelegate extends LocalizationsDelegate<LiquidLocalizations> {

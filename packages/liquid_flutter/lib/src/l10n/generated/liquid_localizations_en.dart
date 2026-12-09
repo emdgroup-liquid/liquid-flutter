@@ -633,4 +633,139 @@ class LiquidLocalizationsEn extends LiquidLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get logConsoleTitle => 'Log console';
+
+  @override
+  String get logConsoleEmptyTitle => 'No log entries yet';
+
+  @override
+  String get logConsoleEmptyBody => 'Interactions and diagnostics appear here as they happen.';
+
+  @override
+  String get logConsoleFilteredEmptyTitle => 'No entries match the current filter';
+
+  @override
+  String get logConsoleFilteredEmptyBody => 'The active filter hides all captured entries.';
+
+  @override
+  String get logConsoleClear => 'Clear';
+
+  @override
+  String get logConsoleClearConfirmTitle => 'Clear all log entries?';
+
+  @override
+  String get logConsoleClearConfirmBody => 'This removes every captured entry from memory and cannot be undone.';
+
+  @override
+  String get logConsoleLevelTrace => 'Trace';
+
+  @override
+  String get logConsoleLevelDebug => 'Debug';
+
+  @override
+  String get logConsoleLevelInfo => 'Info';
+
+  @override
+  String get logConsoleLevelWarning => 'Warning';
+
+  @override
+  String get logConsoleLevelError => 'Error';
+
+  @override
+  String get logConsoleLevelFatal => 'Fatal';
+
+  @override
+  String get logConsoleSearchHint => 'Search messages, sources, routes, and components';
+
+  @override
+  String get logConsoleLevelFilterLabel => 'Level';
+
+  @override
+  String get logConsoleAllLevels => 'All levels';
+
+  @override
+  String get logConsoleSourceFilterLabel => 'Source';
+
+  @override
+  String get logConsoleAllSources => 'All sources';
+
+  @override
+  String get logConsoleRouteFilterLabel => 'Route';
+
+  @override
+  String get logConsoleAllRoutes => 'All routes';
+
+  @override
+  String get logConsoleComponentFilterLabel => 'Component';
+
+  @override
+  String get logConsoleAllComponents => 'All components';
+
+  @override
+  String get logConsoleDetailsTitle => 'Log entry';
+
+  @override
+  String get logConsoleDetailMessage => 'Message';
+
+  @override
+  String get logConsoleDetailTimestamp => 'Timestamp';
+
+  @override
+  String get logConsoleDetailLevel => 'Level';
+
+  @override
+  String get logConsoleDetailSource => 'Source';
+
+  @override
+  String get logConsoleDetailCategory => 'Category';
+
+  @override
+  String get logConsoleDetailAction => 'Action';
+
+  @override
+  String get logConsoleDetailComponentType => 'Component type';
+
+  @override
+  String get logConsoleDetailComponentId => 'Component identity';
+
+  @override
+  String get logConsoleDetailRoute => 'Route';
+
+  @override
+  String get logConsoleDetailValue => 'Value';
+
+  @override
+  String get logConsoleDetailAttributes => 'Attributes';
+
+  @override
+  String get logConsoleDetailError => 'Error';
+
+  @override
+  String get logConsoleDetailStackTrace => 'Stack trace';
+
+  @override
+  String get logConsoleExport => 'Export';
+
+  @override
+  String get logConsoleExportTitle => 'Export log entries';
+
+  @override
+  String get logConsoleExportWarning => 'Log entries may contain sensitive information. Review the export before sharing it.';
+
+  @override
+  String get logConsoleExportScope => 'Only entries matching the current filters are exported.';
+
+  @override
+  String get logConsoleExportFormatLabel => 'Format';
+
+  @override
+  String get logConsoleExportFormatJson => 'JSON';
+
+  @override
+  String get logConsoleExportFormatText => 'Plain text';
+
+  @override
+  String get logConsoleExportConfirm => 'Export';
 }

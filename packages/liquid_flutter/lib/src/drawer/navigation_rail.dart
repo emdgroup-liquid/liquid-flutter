@@ -26,6 +26,13 @@ class LdNavigationRail extends StatelessWidget {
   final Widget? trailing;
   final double extendedBreakpoint;
 
+  /// Whether selecting a destination emits a semantic `selected` navigation
+  /// event.
+  ///
+  /// When `null`, the value of the nearest `LdLogConfig.logEvents` applies.
+  /// Pass `false` to opt this navigation surface out of logging.
+  final bool? logEvents;
+
   const LdNavigationRail({
     super.key,
     required this.destinations,
@@ -34,6 +41,7 @@ class LdNavigationRail extends StatelessWidget {
     this.leading,
     this.trailing,
     this.extendedBreakpoint = defaultExtendedBreakpoint,
+    this.logEvents,
   });
 
   @override
@@ -52,9 +60,7 @@ class LdNavigationRail extends StatelessWidget {
           child: MediaQuery.removePadding(
             context: context,
             child: Column(
-              key: ValueKey(isExtended
-                  ? 'ld-navigation-rail-extended'
-                  : 'ld-navigation-rail-compact'),
+              key: ValueKey(isExtended ? 'ld-navigation-rail-extended' : 'ld-navigation-rail-compact'),
               children: [
                 if (leading != null) ...[
                   leading!,
@@ -71,8 +77,19 @@ class LdNavigationRail extends StatelessWidget {
                         destination: destination,
                         active: destination.matches(context, activeRoute),
                         isExtended: isExtended,
-                        onPressed: () =>
-                            onDestinationSelected(destination.route),
+                        onPressed: () {
+                          LdLog.interaction(
+                            context,
+                            action: 'selected',
+                            componentType: 'navigationRail',
+                            eventKey: destination.resolvedEventKey,
+                            value: destination.route,
+                            route: destination.route,
+                            category: 'navigation',
+                            logEvents: logEvents,
+                          );
+                          onDestinationSelected(destination.route);
+                        },
                       );
                     },
                   ),
