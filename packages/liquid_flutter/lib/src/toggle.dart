@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
@@ -81,6 +83,7 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final colors = widget.color ?? _theme.palette.primary;
+    final maxR = LdTheme.of(context, listen: true).radiusSize(LdSize.m);
 
     return LdTouchableSurface(
       onPressed: _onTap,
@@ -126,7 +129,7 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
                       decoration: BoxDecoration(
                         color: background,
                         borderRadius: BorderRadius.circular(
-                          (_thumbSize + 2 * _gap) / 2,
+                          min((_thumbSize + 2 * _gap) / 2, maxR),
                         ),
                       ),
                       child: Row(children: [
@@ -141,7 +144,12 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
                                 duration: const Duration(milliseconds: 100),
                                 decoration: BoxDecoration(
                                   color: thumbColor,
-                                  shape: BoxShape.circle,
+                                  // A circular thumb unless the theme radius is
+                                  // smaller than its half-size (e.g. sharp mode).
+                                  shape: maxR >= _thumbSize / 2 ? BoxShape.circle : BoxShape.rectangle,
+                                  borderRadius: maxR >= _thumbSize / 2
+                                      ? null
+                                      : BorderRadius.circular(min(_thumbSize / 2, maxR)),
                                 ),
                                 height: _thumbSize,
                                 width: _thumbSize + (2 * state.velocity).clamp(0, _gap),

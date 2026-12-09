@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -256,13 +257,27 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
       _palette = _theme.palette;
       _themeSize = _theme.themeSize;
     }
+
+    // Values this State derives from the theme — the window decoration and the
+    // [LdAdaptiveRadius] handed to the subtree — are produced in `build`, which
+    // is not itself a theme dependent. Rebuild so changes such as switching to
+    // a sharp (zero) radius config are reflected immediately.
+    if (mounted) {
+      _runAfterFrame(() {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    }
   }
 
   BoxDecoration? get _windowDecoration {
     if (widget.applyWindowDecoration && _theme.platform == LdPlatform.macos) {
       return BoxDecoration(
         color: _theme.background,
-        borderRadius: BorderRadius.circular(_theme.screenRadius),
+        borderRadius: BorderRadius.circular(
+          min(_theme.screenRadius, _theme.radiusSize(LdSize.l)),
+        ),
       );
     }
     return null;
