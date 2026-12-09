@@ -63454,6 +63454,21 @@
               "annotations": []
             },
             {
+              "name": "longPressOnDesktop",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            },
+            {
               "name": "positionMode",
               "description": "",
               "type": {
@@ -63592,6 +63607,21 @@
             "isNullable": false
           },
           "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "longPressOnDesktop",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Whether holding the trigger opens the menu on desktop platforms too.\n\n Touch platforms always open on long-press. The default (`false`) leaves\n desktop long-press to the trigger so it can drive other interactions.",
           "features": [
             "final"
           ],
