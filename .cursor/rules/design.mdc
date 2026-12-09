@@ -72,7 +72,9 @@ The Liquid Flutter design system provides a comprehensive set of components and 
 - **LdDivider**: Divider component
 - **LdAccordion**: Accordion/collapsible component
 - **LdBreadcrumb**: Breadcrumb navigation
-- **LdTable**: Table component
+- **LdDataTable**: Data table for `Identifiable` rows described by `LdDataTableColumn`s. Columns are content-measured, the header stays pinned while the body scrolls, and mobile platforms render Compact Rows instead of a squeezed table. Supports tri-state single-column sorting, multi/single selection, scroll and paged pagination, drag reordering and per-row actions. Use `LdDataTable.fromList` for in-memory rows or pass an `LdPaginator`/`LdListController`.
+- **LdDataTableColumn**: Column declaration for `LdDataTable` — widget header, typed cell builder, alignment, `maxLines`/`maxWidth`, sorting (`sortKey`/`comparator` + `semanticsLabel`) and Compact Row overrides.
+- **LdTable**: Deprecated. Use `LdDataTable`/`LdDataTableColumn`; see `packages/liquid_flutter/MIGRATION_DATA_TABLE.md`. `LdTableDensity` is still supported and reused by `LdDataTable`.
 
 ## Spacing
 
