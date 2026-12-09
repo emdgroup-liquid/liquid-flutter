@@ -1,11 +1,16 @@
+import 'package:liquid_flutter/liquid_flutter.dart';
+
 enum PaymentStatus { paid, due, sent }
 
-class HomePayment {
+class HomePayment with Identifiable<String> {
   const HomePayment(this.reference, this.amount, this.status);
 
   final String reference;
   final double amount;
   final PaymentStatus status;
+
+  @override
+  String get id => reference;
 }
 
 const homePayments = [

@@ -5,8 +5,23 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'package:collection/collection.dart';
 
+/// Spacing density of a table.
+///
+/// Reused by [LdDataTable] and [LdMonkeyDataTable]. [LdTableDensity.squeezed] is
+/// a legacy value kept for backwards compatibility; prefer
+/// [LdTableDensity.compact] or [LdTableDensity.normal] for new tables.
 enum LdTableDensity { compact, normal, relaxed, squeezed }
 
+/// A column of a legacy [LdTable].
+///
+/// Deprecated in favour of [LdDataTableColumn], which declares a widget-based
+/// header, a typed cell builder and sorting/compact-row options. See
+/// `packages/liquid_flutter/MIGRATION_DATA_TABLE.md` for the old-to-new API
+/// mapping.
+@Deprecated(
+  'Use LdDataTableColumn instead. See '
+  'packages/liquid_flutter/MIGRATION_DATA_TABLE.md for the old-to-new API mapping.',
+)
 class LdCol<T> {
   String title;
   int Function(T a, T b)? sort;
@@ -18,6 +33,18 @@ class LdCol<T> {
   });
 }
 
+/// A legacy in-memory table with equal-width columns.
+///
+/// Deprecated in favour of [LdDataTable], which renders `Identifiable` rows from
+/// an [LdPaginator] (or [LdDataTable.fromList]) with content-measured columns,
+/// a pinned header, responsive Compact Rows on mobile, tri-state sorting,
+/// selection, pagination, reordering and per-row actions. See
+/// `packages/liquid_flutter/MIGRATION_DATA_TABLE.md` for the old-to-new API
+/// mapping.
+@Deprecated(
+  'Use LdDataTable with LdDataTableColumn columns instead. See '
+  'packages/liquid_flutter/MIGRATION_DATA_TABLE.md for the old-to-new API mapping.',
+)
 class LdTable<T> extends StatefulWidget {
   final List<LdCol<T>> columns;
   final List<T> rows;

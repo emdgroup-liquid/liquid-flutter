@@ -25,28 +25,30 @@ class HomePaymentsCard extends StatelessWidget {
               LdButton(trailing: Icon(LucideIcons.arrowDown), onPressed: () {}, child: Text('Export')),
             ],
           ),
-          LdTable<HomePayment>(
-            columns: [
-              LdCol(title: 'Status'),
-              LdCol(title: 'Date', weight: 2),
-              LdCol(title: 'Amount', weight: 2),
-            ],
-            rowCount: homePayments.length,
+          LdDataTable<HomePayment, String>.fromList(
             rows: homePayments,
-            buildRow: (row) {
-              return [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: switch (row.status) {
-                    PaymentStatus.paid => LdTag(child: Text('Paid')),
-                    PaymentStatus.due => LdTag.error(child: Text('Due')),
-                    PaymentStatus.sent => LdTag.success(child: Text('Sent')),
-                  },
-                ),
-                Text(row.reference),
-                Text(row.amount.toString()),
-              ];
-            },
+            columns: [
+              LdDataTableColumn<HomePayment>(
+                name: 'status',
+                header: (context) => const Text('Status'),
+                cell: (context, row) => switch (row.status) {
+                  PaymentStatus.paid => const LdTag(child: Text('Paid')),
+                  PaymentStatus.due => LdTag.error(child: const Text('Due')),
+                  PaymentStatus.sent => LdTag.success(child: const Text('Sent')),
+                },
+              ),
+              LdDataTableColumn<HomePayment>(
+                name: 'date',
+                header: (context) => const Text('Date'),
+                cell: (context, row) => Text(row.reference),
+              ),
+              LdDataTableColumn<HomePayment>(
+                name: 'amount',
+                header: (context) => const Text('Amount'),
+                cell: (context, row) => Text(row.amount.toString()),
+                alignment: Alignment.centerRight,
+              ),
+            ],
           ),
         ],
       ),
