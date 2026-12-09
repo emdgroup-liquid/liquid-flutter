@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-18",
+    "packageVersion": "23.0.0-19",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -105678,7 +105678,7 @@
       "filePath": "lib/src/input_group.dart",
       "entryPoint": null,
       "name": "ldGroupLabelTooltip",
-      "description": " Carries a suppressed field label across to a [Tooltip] when [child] lives\n inside an [LdInputGroup].\n\n Groups drop the visual label to keep members compact and uniform; this\n helper restores the label as a hover / long-press tooltip (and semantics\n label) so it stays discoverable. Standalone controls render [child]\n unchanged — callers keep showing the visual label themselves.",
+      "description": " Carries a suppressed field label across to an [LdTooltip] when [child]\n lives inside an [LdInputGroup].\n\n Groups drop the visual label to keep members compact and uniform; this\n helper restores the label as a hover / long-press tooltip (and semantics\n label) so it stays discoverable. Standalone controls render [child]\n unchanged — callers keep showing the visual label themselves.",
       "constructors": [],
       "properties": [],
       "methods": [
@@ -105747,7 +105747,7 @@
           "features": [
             "static"
           ],
-          "description": " Carries a suppressed field label across to a [Tooltip] when [child] lives\n inside an [LdInputGroup].\n\n Groups drop the visual label to keep members compact and uniform; this\n helper restores the label as a hover / long-press tooltip (and semantics\n label) so it stays discoverable. Standalone controls render [child]\n unchanged — callers keep showing the visual label themselves.",
+          "description": " Carries a suppressed field label across to an [LdTooltip] when [child]\n lives inside an [LdInputGroup].\n\n Groups drop the visual label to keep members compact and uniform; this\n helper restores the label as a hover / long-press tooltip (and semantics\n label) so it stays discoverable. Standalone controls render [child]\n unchanged — callers keep showing the visual label themselves.",
           "annotations": [],
           "typeParameters": []
         }
@@ -271014,6 +271014,73 @@
           "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
           "annotations": [],
           "typeParameters": []
+        },
+        {
+          "name": "_revealedTooltip",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "revealed",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "message",
+              "description": "",
+              "type": {
+                "name": "String",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "child",
+              "description": "",
+              "type": {
+                "name": "Widget",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Reveals a control together with its [LdTooltip].\n\n [IgnorePointer] keeps a control that is collapsing from receiving hover\n events while it still occupies space, so a disappearing control can never\n warm the shared tooltip registry or flash a tooltip.",
+          "annotations": [],
+          "typeParameters": []
         }
       ],
       "type": "class",
@@ -297209,6 +297276,90 @@
           "annotations": []
         },
         {
+          "name": "_tooltipInitialDelay",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Hover delay before the first tooltip appears while the app is cold.\n\n Consumed through `TooltipThemeData.waitDuration`, so raw [Tooltip]s\n become polite as well.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "tooltipInitialDelay",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_tooltipWarmDelay",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Hover delay for tooltips shown while the app is warm.\n\n Defaults to [Duration.zero]: once a tooltip has been shown, neighbouring\n tooltips appear immediately.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "tooltipWarmDelay",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_tooltipWarmWindow",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " How long the app stays warm after a tooltip was dismissed.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "tooltipWarmWindow",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "borderWidth",
           "type": {
             "name": "double",
@@ -298100,6 +298251,56 @@
             "static"
           ],
           "description": " Get the theme from the context. Requires a provider above the widget tree",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "maybeOf",
+          "returnType": {
+            "name": "LdTheme?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "listen",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": " Returns the theme above [context], or `null` when there is no provider.\n\n Unlike [of], this never throws, so widgets can fall back to their defaults\n under a bare `MaterialApp`.\n\n Set [listen] to true to rebuild [context] when the theme notifies or when\n the provider is given a new [LdTheme] instance.",
           "annotations": [],
           "typeParameters": []
         },
@@ -299041,6 +299242,23 @@
           "name": "_locationLockRegistry",
           "type": {
             "name": "LdLocationLockRegistry",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_tooltipWarmthRegistry",
+          "type": {
+            "name": "LdTooltipWarmthRegistry",
             "superTypes": [
               "ChangeNotifier",
               "Object",
@@ -316403,6 +316621,2256 @@
       "annotations": [],
       "superClasses": [],
       "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/tooltip.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdTooltip",
+      "description": " A [Tooltip] with app-wide warm-up hover delays.\n\n The first tooltip of an interaction waits [LdTheme.tooltipInitialDelay]\n before it appears. Once a tooltip has actually been shown and dismissed,\n neighbouring tooltips appear after [LdTheme.tooltipWarmDelay] (zero by\n default) until [LdTheme.tooltipWarmWindow] elapses after the previous\n tooltip was dismissed — then the polite delay returns.\n\n Warmth is shared by every [LdTooltip] through [LdTooltipWarmthRegistry],\n which [LdThemeProvider] mounts. Without a provider each [LdTooltip] falls\n back to its own private registry, so it only warms itself.\n\n <!-- demo:LdTooltipPlayground -->\n\n Timings are read when they are needed rather than cached at mount time:\n changing [LdTheme.tooltipInitialDelay], [LdTheme.tooltipWarmDelay] or\n [LdTheme.tooltipWarmWindow] applies to the next hover.\n\n ## Forwarded parameters\n\n [LdTooltip] mirrors the [Tooltip] parameters used in this repository, so it\n is a drop-in replacement. Everything below is forwarded to [Tooltip]\n verbatim, except where noted:\n\n | Parameter | Notes |\n | --- | --- |\n | [message], [richMessage] | One must be non-null, as on [Tooltip]. |\n | [child] | Wrapped innermost in a [MouseRegion] used for hover tracking. |\n | [preferBelow], [verticalOffset], [constraints] | Placement. |\n | [excludeFromSemantics] | Semantics are unchanged. |\n | [decoration], [textStyle], [textAlign], [padding], [margin] | Styling. |\n | [showDuration], [exitDuration] | Timings of the tooltip itself. |\n | [triggerMode], [enableTapToDismiss], [onTriggered] | Behaviour. |\n | [waitDuration] | Overridden while the app is warm — see below. |\n\n Deliberately not exposed (no usages in this repository): the deprecated\n [Tooltip.height], plus [Tooltip.enableFeedback], [Tooltip.mouseCursor],\n [Tooltip.ignorePointer] and [Tooltip.positionDelegate]. They keep their\n [Tooltip] / [TooltipThemeData] defaults.\n\n ## Behaviour notes\n\n - Warm state wins over an explicit [waitDuration]: while the app is warm a\n   tooltip appears after [LdTheme.tooltipWarmDelay], not after the delay the\n   caller asked for.\n - The cold delay is resolved from [LdTheme.tooltipInitialDelay], then from\n   [TooltipThemeData.waitDuration], then 500 ms. The theme is read first\n   because [getMaterialTheme] derives [TooltipThemeData.waitDuration] from\n   the same value: that keeps runtime theme changes live even when the\n   [ThemeData] above this widget was built from an earlier snapshot. The\n   resolved delay is passed to [Tooltip] explicitly, so tooltips are polite\n   even under a bare `MaterialApp` whose theme was not built by\n   [getMaterialTheme].\n - [LdTheme] is subscribed with `listen: true`, so theme notifications and a\n   replaced [LdTheme] instance both rebuild the tooltip with fresh timings.\n - Hover tracking covers the child only. Moving onto a hoverable tooltip body\n   (`ignorePointer: false`, i.e. `richMessage`) counts as leaving the child.\n - [onTriggered] is forwarded unchanged, so callers keep their trigger\n   callback.\n - Changing [LdTheme.tooltipInitialDelay], [LdTheme.tooltipWarmDelay] or\n   [LdTheme.tooltipWarmWindow] at runtime applies to the next hover after the\n   change is built.\n - `TooltipState.ensureTooltipVisible()` is not reachable through\n   [LdTooltip]; show tooltips by hovering instead.\n - Keyboard focus never shows tooltips; this is unchanged Material behaviour.\n\n <!-- demo:LdTooltipWaitDuration -->",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "key",
+              "description": "",
+              "type": {
+                "name": "Key?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "message",
+              "description": "",
+              "type": {
+                "name": "String?",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "richMessage",
+              "description": "",
+              "type": {
+                "name": "InlineSpan?",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "child",
+              "description": "",
+              "type": {
+                "name": "Widget?",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "preferBelow",
+              "description": "",
+              "type": {
+                "name": "bool?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "verticalOffset",
+              "description": "",
+              "type": {
+                "name": "double?",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "excludeFromSemantics",
+              "description": "",
+              "type": {
+                "name": "bool?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "decoration",
+              "description": "",
+              "type": {
+                "name": "Decoration?",
+                "superTypes": [
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "textStyle",
+              "description": "",
+              "type": {
+                "name": "TextStyle?",
+                "superTypes": [
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "textAlign",
+              "description": "",
+              "type": {
+                "name": "TextAlign?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "padding",
+              "description": "",
+              "type": {
+                "name": "EdgeInsetsGeometry?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "margin",
+              "description": "",
+              "type": {
+                "name": "EdgeInsetsGeometry?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "showDuration",
+              "description": "",
+              "type": {
+                "name": "Duration?",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "exitDuration",
+              "description": "",
+              "type": {
+                "name": "Duration?",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "waitDuration",
+              "description": "",
+              "type": {
+                "name": "Duration?",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "triggerMode",
+              "description": "",
+              "type": {
+                "name": "TooltipTriggerMode?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "enableTapToDismiss",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            },
+            {
+              "name": "constraints",
+              "description": "",
+              "type": {
+                "name": "BoxConstraints?",
+                "superTypes": [
+                  "Constraints",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "onTriggered",
+              "description": "",
+              "type": {
+                "name": "void Function()?",
+                "superTypes": [],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "key",
+          "type": {
+            "name": "Key?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Controls how one widget replaces another widget in the tree.\n\n If the [runtimeType] and [key] properties of the two widgets are\n [operator==], respectively, then the new widget replaces the old widget by\n updating the underlying element (i.e., by calling [Element.update] with the\n new widget). Otherwise, the old element is removed from the tree, the new\n widget is inflated into an element, and the new element is inserted into the\n tree.\n\n In addition, using a [GlobalKey] as the widget's [key] allows the element\n to be moved around the tree (changing parent) without losing state. When a\n new widget is found (its key and type do not match a previous widget in\n the same location), but there was a widget with that same global key\n elsewhere in the tree in the previous frame, then that widget's element is\n moved to the new location.\n\n Generally, a widget that is the only child of another widget does not need\n an explicit key.\n\n See also:\n\n  * The discussions at [Key] and [GlobalKey].",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "hashCode",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "message",
+          "type": {
+            "name": "String?",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": true
+          },
+          "description": " The text to display in the tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "richMessage",
+          "type": {
+            "name": "InlineSpan?",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": true
+          },
+          "description": " The rich text to display in the tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "child",
+          "type": {
+            "name": "Widget?",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": true
+          },
+          "description": " The widget below this widget in the tree.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "preferBelow",
+          "type": {
+            "name": "bool?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Whether the tooltip defaults to being displayed below the widget.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "verticalOffset",
+          "type": {
+            "name": "double?",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " The vertical gap between the widget and the displayed tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "excludeFromSemantics",
+          "type": {
+            "name": "bool?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Whether the tooltip message should be excluded from the semantics tree.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "decoration",
+          "type": {
+            "name": "Decoration?",
+            "superTypes": [
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": true
+          },
+          "description": " Specifies the tooltip's shape and background color.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "textStyle",
+          "type": {
+            "name": "TextStyle?",
+            "superTypes": [
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": true
+          },
+          "description": " The style to use for the message of the tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "textAlign",
+          "type": {
+            "name": "TextAlign?",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " How the message of the tooltip is aligned horizontally.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "padding",
+          "type": {
+            "name": "EdgeInsetsGeometry?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " The amount of space by which to inset the tooltip message.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "margin",
+          "type": {
+            "name": "EdgeInsetsGeometry?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " The empty space that surrounds the tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "showDuration",
+          "type": {
+            "name": "Duration?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " The length of time the tooltip stays visible after it was triggered by\n touch.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "exitDuration",
+          "type": {
+            "name": "Duration?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " The fade-out duration, also used as the start of the warm window.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "waitDuration",
+          "type": {
+            "name": "Duration?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " The hover delay while the app is cold.\n\n Defaults to the tooltip theme's wait duration, then\n [LdTheme.tooltipInitialDelay], then 500 ms. While the app is warm the\n delay is [LdTheme.tooltipWarmDelay] instead.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "triggerMode",
+          "type": {
+            "name": "TooltipTriggerMode?",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " What triggers the tooltip to show.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "enableTapToDismiss",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Whether tapping anywhere dismisses the tooltip.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "constraints",
+          "type": {
+            "name": "BoxConstraints?",
+            "superTypes": [
+              "Constraints",
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Constrains the size of the tooltip message.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "onTriggered",
+          "type": {
+            "name": "void Function()?",
+            "superTypes": [],
+            "isNullable": true
+          },
+          "description": " Called when the tooltip is triggered (hover or long press).",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "createElement",
+          "returnType": {
+            "name": "Element",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable",
+              "BuildContext"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [
+            "abstract"
+          ],
+          "description": " Inflates this configuration to a concrete instance.\n\n A given widget can be included in the tree zero or more times. In particular\n a given widget can be placed in the tree multiple times. Each time a widget\n is placed in the tree, it is inflated into an [Element], which means a\n widget that is incorporated into the tree multiple times will be inflated\n multiple times.",
+          "annotations": [
+            "@protected",
+            "@factory"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "createState",
+          "returnType": {
+            "name": "State<LdTooltip>",
+            "superTypes": [
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toStringShort",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " A brief description of this object, usually just the [runtimeType] and the\n [hashCode].\n\n See also:\n\n  * [toString], for a detailed description of the object.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "debugFillProperties",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "properties",
+              "description": "",
+              "type": {
+                "name": "DiagnosticPropertiesBuilder",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Add additional properties associated with the node.\n\n {@youtube 560 315 https://www.youtube.com/watch?v=DnC7eT-vh1k}\n\n Use the most specific [DiagnosticsProperty] existing subclass to describe\n each property instead of the [DiagnosticsProperty] base class. There are\n only a small number of [DiagnosticsProperty] subclasses each covering a\n common use case. Consider what values a property is relevant for users\n debugging as users debugging large trees are overloaded with information.\n Common named parameters in [DiagnosticsNode] subclasses help filter when\n and how properties are displayed.\n\n `defaultValue`, `showName`, `showSeparator`, and `level` keep string\n representations of diagnostics terse and hide properties when they are not\n very useful.\n\n  * Use `defaultValue` any time the default value of a property is\n    uninteresting. For example, specify a default value of null any time\n    a property being null does not indicate an error.\n  * Avoid specifying the `level` parameter unless the result you want\n    cannot be achieved by using the `defaultValue` parameter or using\n    the [ObjectFlagProperty] class to conditionally display the property\n    as a flag.\n  * Specify `showName` and `showSeparator` in rare cases where the string\n    output would look clumsy if they were not set.\n    ```dart\n    DiagnosticsProperty<Object>('child(3, 4)', null, ifNull: 'is null', showSeparator: false).toString()\n    ```\n    Shows using `showSeparator` to get output `child(3, 4) is null` which\n    is more polished than `child(3, 4): is null`.\n    ```dart\n    DiagnosticsProperty<IconData>('icon', icon, ifNull: '<empty>', showName: false).toString()\n    ```\n    Shows using `showName` to omit the property name as in this context the\n    property name does not add useful information.\n\n `ifNull`, `ifEmpty`, `unit`, and `tooltip` make property\n descriptions clearer. The examples in the code sample below illustrate\n good uses of all of these parameters.\n\n ## DiagnosticsProperty subclasses for primitive types\n\n  * [StringProperty], which supports automatically enclosing a [String]\n    value in quotes.\n  * [DoubleProperty], which supports specifying a unit of measurement for\n    a [double] value.\n  * [PercentProperty], which clamps a [double] to between 0 and 1 and\n    formats it as a percentage.\n  * [IntProperty], which supports specifying a unit of measurement for an\n    [int] value.\n  * [FlagProperty], which formats a [bool] value as one or more flags.\n    Depending on the use case it is better to format a bool as\n    `DiagnosticsProperty<bool>` instead of using [FlagProperty] as the\n    output is more verbose but unambiguous.\n\n ## Other important [DiagnosticsProperty] variants\n\n  * [EnumProperty], which provides terse descriptions of enum values\n    working around limitations of the `toString` implementation for Dart\n    enum types.\n  * [IterableProperty], which handles iterable values with display\n    customizable depending on the [DiagnosticsTreeStyle] used.\n  * [ObjectFlagProperty], which provides terse descriptions of whether a\n    property value is present or not. For example, whether an `onClick`\n    callback is specified or an animation is in progress.\n  * [ColorProperty], which must be used if the property value is\n    a [Color] or one of its subclasses.\n  * [IconDataProperty], which must be used if the property value\n    is of type [IconData].\n\n If none of these subclasses apply, use the [DiagnosticsProperty]\n constructor or in rare cases create your own [DiagnosticsProperty]\n subclass as in the case for [TransformProperty] which handles [Matrix4]\n that represent transforms. Generally any property value with a good\n `toString` method implementation works fine using [DiagnosticsProperty]\n directly.\n\n {@tool snippet}\n\n This example shows best practices for implementing [debugFillProperties]\n illustrating use of all common [DiagnosticsProperty] subclasses and all\n common [DiagnosticsProperty] parameters.\n\n ```dart\n class ExampleObject extends ExampleSuperclass {\n\n   // ...various members and properties...\n\n   @override\n   void debugFillProperties(DiagnosticPropertiesBuilder properties) {\n     // Always add properties from the base class first.\n     super.debugFillProperties(properties);\n\n     // Omit the property name 'message' when displaying this String property\n     // as it would just add visual noise.\n     properties.add(StringProperty('message', message, showName: false));\n\n     properties.add(DoubleProperty('stepWidth', stepWidth));\n\n     // A scale of 1.0 does nothing so should be hidden.\n     properties.add(DoubleProperty('scale', scale, defaultValue: 1.0));\n\n     // If the hitTestExtent matches the paintExtent, it is just set to its\n     // default value so is not relevant.\n     properties.add(DoubleProperty('hitTestExtent', hitTestExtent, defaultValue: paintExtent));\n\n     // maxWidth of double.infinity indicates the width is unconstrained and\n     // so maxWidth has no impact.\n     properties.add(DoubleProperty('maxWidth', maxWidth, defaultValue: double.infinity));\n\n     // Progress is a value between 0 and 1 or null. Showing it as a\n     // percentage makes the meaning clear enough that the name can be\n     // hidden.\n     properties.add(PercentProperty(\n       'progress',\n       progress,\n       showName: false,\n       ifNull: '<indeterminate>',\n     ));\n\n     // Most text fields have maxLines set to 1.\n     properties.add(IntProperty('maxLines', maxLines, defaultValue: 1));\n\n     // Specify the unit as otherwise it would be unclear that time is in\n     // milliseconds.\n     properties.add(IntProperty('duration', duration.inMilliseconds, unit: 'ms'));\n\n     // Tooltip is used instead of unit for this case as a unit should be a\n     // terse description appropriate to display directly after a number\n     // without a space.\n     properties.add(DoubleProperty(\n       'device pixel ratio',\n       devicePixelRatio,\n       tooltip: 'physical pixels per logical pixel',\n     ));\n\n     // Displaying the depth value would be distracting. Instead only display\n     // if the depth value is missing.\n     properties.add(ObjectFlagProperty<int>('depth', depth, ifNull: 'no depth'));\n\n     // bool flag that is only shown when the value is true.\n     properties.add(FlagProperty('using primary controller', value: primary));\n\n     properties.add(FlagProperty(\n       'isCurrent',\n       value: isCurrent,\n       ifTrue: 'active',\n       ifFalse: 'inactive',\n     ));\n\n     properties.add(DiagnosticsProperty<bool>('keepAlive', keepAlive));\n\n     // FlagProperty could have also been used in this case.\n     // This option results in the text \"obscureText: true\" instead\n     // of \"obscureText\" which is a bit more verbose but a bit clearer.\n     properties.add(DiagnosticsProperty<bool>('obscureText', obscureText, defaultValue: false));\n\n     properties.add(EnumProperty<TextAlign>('textAlign', textAlign, defaultValue: null));\n     properties.add(EnumProperty<ImageRepeat>('repeat', repeat, defaultValue: ImageRepeat.noRepeat));\n\n     // Warn users when the widget is missing but do not show the value.\n     properties.add(ObjectFlagProperty<Widget>('widget', widget, ifNull: 'no widget'));\n\n     properties.add(IterableProperty<BoxShadow>(\n       'boxShadow',\n       boxShadow,\n       defaultValue: null,\n       style: style,\n     ));\n\n     // Getting the value of size throws an exception unless hasSize is true.\n     properties.add(DiagnosticsProperty<Size>.lazy(\n       'size',\n       () => size,\n       description: '${ hasSize ? size : \"MISSING\" }',\n     ));\n\n     // If the `toString` method for the property value does not provide a\n     // good terse description, write a DiagnosticsProperty subclass as in\n     // the case of TransformProperty which displays a nice debugging view\n     // of a Matrix4 that represents a transform.\n     properties.add(TransformProperty('transform', transform));\n\n     // If the value class has a good `toString` method, use\n     // DiagnosticsProperty<YourValueType>. Specifying the value type ensures\n     // that debugging tools always know the type of the field and so can\n     // provide the right UI affordances. For example, in this case even\n     // if color is null, a debugging tool still knows the value is a Color\n     // and can display relevant color related UI.\n     properties.add(DiagnosticsProperty<Color>('color', color));\n\n     // Use a custom description to generate a more terse summary than the\n     // `toString` method on the map class.\n     properties.add(DiagnosticsProperty<Map<Listenable, VoidCallback>>(\n       'handles',\n       handles,\n       description: handles != null\n         ? '${handles!.length} active client${ handles!.length == 1 ? \"\" : \"s\" }'\n         : null,\n       ifNull: 'no notifications ever received',\n       showName: false,\n     ));\n   }\n }\n ```\n {@end-tool}\n\n Used by [toDiagnosticsNode] and [toString].\n\n Do not add values that have lifetime shorter than the object.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "==",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "other",
+              "description": "",
+              "type": {
+                "name": "Object",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override",
+            "@nonVirtual"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toStringShallow",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "joiner",
+              "description": "",
+              "type": {
+                "name": "String",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "', '",
+              "annotations": []
+            },
+            {
+              "name": "minLevel",
+              "description": "",
+              "type": {
+                "name": "DiagnosticLevel",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "DiagnosticLevel.debug",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Returns a one-line detailed description of the object.\n\n This description is often somewhat long. This includes the same\n information given by [toStringDeep], but does not recurse to any children.\n\n `joiner` specifies the string which is place between each part obtained\n from [debugFillProperties]. Passing a string such as `'\\n '` will result\n in a multiline string that indents the properties of the object below its\n name (as per [toString]).\n\n `minLevel` specifies the minimum [DiagnosticLevel] for properties included\n in the output.\n\n See also:\n\n  * [toString], for a brief description of the object.\n  * [toStringDeep], for a description of the subtree rooted at this object.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "toStringDeep",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "prefixLineOne",
+              "description": "",
+              "type": {
+                "name": "String",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "''",
+              "annotations": []
+            },
+            {
+              "name": "prefixOtherLines",
+              "description": "",
+              "type": {
+                "name": "String?",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "minLevel",
+              "description": "",
+              "type": {
+                "name": "DiagnosticLevel",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "DiagnosticLevel.debug",
+              "annotations": []
+            },
+            {
+              "name": "wrapWidth",
+              "description": "",
+              "type": {
+                "name": "int",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "65",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Returns a string representation of this node and its descendants.\n\n `prefixLineOne` will be added to the front of the first line of the\n output. `prefixOtherLines` will be added to the front of each other line.\n If `prefixOtherLines` is null, the `prefixLineOne` is used for every line.\n By default, there is no prefix.\n\n `minLevel` specifies the minimum [DiagnosticLevel] for properties included\n in the output.\n\n `wrapWidth` specifies the column number where word wrapping will be\n applied.\n\n The [toStringDeep] method takes other arguments, but those are intended\n for internal use when recursing to the descendants, and so can be ignored.\n\n See also:\n\n  * [toString], for a brief description of the object but not its children.\n  * [toStringShallow], for a detailed description of the object but not its\n    children.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "toDiagnosticsNode",
+          "returnType": {
+            "name": "DiagnosticsNode",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "name",
+              "description": "",
+              "type": {
+                "name": "String?",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "style",
+              "description": "",
+              "type": {
+                "name": "DiagnosticsTreeStyle?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "debugDescribeChildren",
+          "returnType": {
+            "name": "List<DiagnosticsNode>",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_ListIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Returns a list of [DiagnosticsNode] objects describing this node's\n children.\n\n Children that are offstage should be added with `style` set to\n [DiagnosticsTreeStyle.offstage] to indicate that they are offstage.\n\n The list must not contain any null entries. If there are explicit null\n children to report, consider [DiagnosticsNode.message] or\n [DiagnosticsProperty<Object>] as possible [DiagnosticsNode] objects to\n provide.\n\n Used by [toStringDeep], [toDiagnosticsNode] and [toStringShallow].\n\n See also:\n\n  * [RenderTable.debugDescribeChildren], which provides high quality custom\n    descriptions for its child nodes.",
+          "annotations": [
+            "@protected"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toString",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "minLevel",
+              "description": "",
+              "type": {
+                "name": "DiagnosticLevel",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "DiagnosticLevel.info",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [
+        "StatefulWidget",
+        "Widget",
+        "DiagnosticableTree"
+      ],
+      "superClassPackages": [
+        "flutter",
+        "flutter",
+        "flutter"
+      ],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/tooltip.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "_LdTooltipState",
+      "description": "",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "widget",
+          "type": {
+            "name": "T",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_widget",
+          "type": {
+            "name": "T?",
+            "superTypes": [],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_debugLifecycleState",
+          "type": {
+            "name": "_StateLifecycle",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " The current stage in the lifecycle for this state object.\n\n This field is used by the framework when asserts are enabled to verify\n that [State] objects move through their lifecycle in an orderly fashion.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "context",
+          "type": {
+            "name": "BuildContext",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_element",
+          "type": {
+            "name": "StatefulElement?",
+            "superTypes": [
+              "ComponentElement",
+              "Element",
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable",
+              "BuildContext"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "mounted",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_theme",
+          "type": {
+            "name": "LdTheme?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": " Theme above this widget, or `null` under a bare `MaterialApp`.\n\n Subscribed with `listen: true` in [didChangeDependencies], so both a\n theme notification and a replaced [LdTheme] instance rebuild this tooltip\n with fresh timings.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_providedRegistry",
+          "type": {
+            "name": "LdTooltipWarmthRegistry?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": " Registry provided by [LdThemeProvider], if any.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_ownRegistry",
+          "type": {
+            "name": "LdTooltipWarmthRegistry?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": " Registry used when no provider is present, owned and disposed by this\n widget.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_registry",
+          "type": {
+            "name": "LdTooltipWarmthRegistry?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_enteredAt",
+          "type": {
+            "name": "DateTime?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_delayAtEnter",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_dismissDelayAtEnter",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_warmWindowAtEnter",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "_debugTypesAreRight",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "widget",
+              "description": "",
+              "type": {
+                "name": "Widget",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Verifies that the [State] that was created is one that expects to be\n created for that particular [Widget].",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "initState",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is inserted into the tree.\n\n The framework will call this method exactly once for each [State] object\n it creates.\n\n Override this method to perform initialization that depends on the\n location at which this object was inserted into the tree (i.e., [context])\n or on the widget used to configure this object (i.e., [widget]).\n\n {@template flutter.widgets.State.initState}\n If a [State]'s [build] method depends on an object that can itself\n change state, for example a [ChangeNotifier] or [Stream], or some\n other object to which one can subscribe to receive notifications, then\n be sure to subscribe and unsubscribe properly in [initState],\n [didUpdateWidget], and [dispose]:\n\n  * In [initState], subscribe to the object.\n  * In [didUpdateWidget] unsubscribe from the old object and subscribe\n    to the new one if the updated widget configuration requires\n    replacing the object.\n  * In [dispose], unsubscribe from the object.\n\n {@endtemplate}\n\n You should not use [BuildContext.dependOnInheritedWidgetOfExactType] from this\n method. However, [didChangeDependencies] will be called immediately\n following this method, and [BuildContext.dependOnInheritedWidgetOfExactType] can\n be used there.\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.initState()`.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "didUpdateWidget",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "oldWidget",
+              "description": "",
+              "type": {
+                "name": "LdTooltip",
+                "superTypes": [
+                  "StatefulWidget",
+                  "Widget",
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Called whenever the widget configuration changes.\n\n If the parent widget rebuilds and requests that this location in the tree\n update to display a new widget with the same [runtimeType] and\n [Widget.key], the framework will update the [widget] property of this\n [State] object to refer to the new widget and then call this method\n with the previous widget as an argument.\n\n Override this method to respond when the [widget] changes (e.g., to start\n implicit animations).\n\n The framework always calls [build] after calling [didUpdateWidget], which\n means any calls to [setState] in [didUpdateWidget] are redundant.\n\n {@macro flutter.widgets.State.initState}\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.didUpdateWidget(oldWidget)`.\n\n _See the discussion at [Element.rebuild] for more information on when this\n method is called._",
+          "annotations": [
+            "@mustCallSuper",
+            "@protected"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "reassemble",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " {@macro flutter.widgets.Element.reassemble}\n\n In addition to this method being invoked, it is guaranteed that the\n [build] method will be invoked when a reassemble is signaled. Most\n widgets therefore do not need to do anything in the [reassemble] method.\n\n See also:\n\n  * [Element.reassemble]\n  * [BindingBase.reassembleApplication]\n  * [Image], which uses this to reload images.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "setState",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "fn",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Notify the framework that the internal state of this object has changed.\n\n Whenever you change the internal state of a [State] object, make the\n change in a function that you pass to [setState]:\n\n ```dart\n setState(() { _myState = newValue; });\n ```\n\n The provided callback is immediately called synchronously. It must not\n return a future (the callback cannot be `async`), since then it would be\n unclear when the state was actually being set.\n\n Calling [setState] notifies the framework that the internal state of this\n object has changed in a way that might impact the user interface in this\n subtree, which causes the framework to schedule a [build] for this [State]\n object.\n\n If you just change the state directly without calling [setState], the\n framework might not schedule a [build] and the user interface for this\n subtree might not be updated to reflect the new state.\n\n Generally it is recommended that the [setState] method only be used to\n wrap the actual changes to the state, not any computation that might be\n associated with the change. For example, here a value used by the [build]\n function is incremented, and then the change is written to disk, but only\n the increment is wrapped in the [setState]:\n\n ```dart\n Future<void> _incrementCounter() async {\n   setState(() {\n     _counter++;\n   });\n   Directory directory = await getApplicationDocumentsDirectory(); // from path_provider package\n   final String dirName = directory.path;\n   await File('$dirName/counter.txt').writeAsString('$_counter');\n }\n ```\n\n Sometimes, the changed state is in some other object not owned by the\n widget [State], but the widget nonetheless needs to be updated to react to\n the new state. This is especially common with [Listenable]s, such as\n [AnimationController]s.\n\n In such cases, it is good practice to leave a comment in the callback\n passed to [setState] that explains what state changed:\n\n ```dart\n void _update() {\n   setState(() { /* The animation changed. */ });\n }\n //...\n animation.addListener(_update);\n ```\n\n It is an error to call this method after the framework calls [dispose].\n You can determine whether it is legal to call this method by checking\n whether the [mounted] property is true. That said, it is better practice\n to cancel whatever work might trigger the [setState] rather than merely\n checking for [mounted] before calling [setState], as otherwise CPU cycles\n will be wasted.\n\n ## Design discussion\n\n The original version of this API was a method called `markNeedsBuild`, for\n consistency with [RenderObject.markNeedsLayout],\n [RenderObject.markNeedsPaint], _et al_.\n\n However, early user testing of the Flutter framework revealed that people\n would call `markNeedsBuild()` much more often than necessary. Essentially,\n people used it like a good luck charm, any time they weren't sure if they\n needed to call it, they would call it, just in case.\n\n Naturally, this led to performance issues in applications.\n\n When the API was changed to take a callback instead, this practice was\n greatly reduced. One hypothesis is that prompting developers to actually\n update their state in a callback caused developers to think more carefully\n about what exactly was being updated, and thus improved their understanding\n of the appropriate times to call the method.\n\n In practice, the [setState] method's implementation is trivial: it calls\n the provided callback synchronously, then calls [Element.markNeedsBuild].\n\n ## Performance considerations\n\n There is minimal _direct_ overhead to calling this function, and as it is\n expected to be called at most once per frame, the overhead is irrelevant\n anyway. Nonetheless, it is best to avoid calling this function redundantly\n (e.g. in a tight loop), as it does involve creating a closure and calling\n it. The method is idempotent, there is no benefit to calling it more than\n once per [State] per frame.\n\n The _indirect_ cost of causing this function, however, is high: it causes\n the widget to rebuild, possibly triggering rebuilds for the entire subtree\n rooted at this widget, and further triggering a relayout and repaint of\n the entire corresponding [RenderObject] subtree.\n\n For this reason, this method should only be called when the [build] method\n will, as a result of whatever state change was detected, change its result\n meaningfully.\n\n See also:\n\n  * [StatefulWidget], the API documentation for which has a section on\n    performance considerations that are relevant here.",
+          "annotations": [
+            "@protected"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "deactivate",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is removed from the tree.\n\n The framework calls this method whenever it removes this [State] object\n from the tree. In some cases, the framework will reinsert the [State]\n object into another part of the tree (e.g., if the subtree containing this\n [State] object is grafted from one location in the tree to another due to\n the use of a [GlobalKey]). If that happens, the framework will call\n [activate] to give the [State] object a chance to reacquire any resources\n that it released in [deactivate]. It will then also call [build] to give\n the [State] object a chance to adapt to its new location in the tree. If\n the framework does reinsert this subtree, it will do so before the end of\n the animation frame in which the subtree was removed from the tree. For\n this reason, [State] objects can defer releasing most resources until the\n framework calls their [dispose] method.\n\n Subclasses should override this method to clean up any links between\n this object and other elements in the tree (e.g. if you have provided an\n ancestor with a pointer to a descendant's [RenderObject]).\n\n Implementations of this method should end with a call to the inherited\n method, as in `super.deactivate()`.\n\n See also:\n\n  * [dispose], which is called after [deactivate] if the widget is removed\n    from the tree permanently.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "activate",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is reinserted into the tree after having been\n removed via [deactivate].\n\n In most cases, after a [State] object has been deactivated, it is _not_\n reinserted into the tree, and its [dispose] method will be called to\n signal that it is ready to be garbage collected.\n\n In some cases, however, after a [State] object has been deactivated, the\n framework will reinsert it into another part of the tree (e.g., if the\n subtree containing this [State] object is grafted from one location in\n the tree to another due to the use of a [GlobalKey]). If that happens,\n the framework will call [activate] to give the [State] object a chance to\n reacquire any resources that it released in [deactivate]. It will then\n also call [build] to give the object a chance to adapt to its new\n location in the tree. If the framework does reinsert this subtree, it\n will do so before the end of the animation frame in which the subtree was\n removed from the tree. For this reason, [State] objects can defer\n releasing most resources until the framework calls their [dispose] method.\n\n The framework does not call this method the first time a [State] object\n is inserted into the tree. Instead, the framework calls [initState] in\n that situation.\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.activate()`.\n\n See also:\n\n  * [Element.activate], the corresponding method when an element\n    transitions from the \"inactive\" to the \"active\" lifecycle state.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "dispose",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "build",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "didChangeDependencies",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "debugFillProperties",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "properties",
+              "description": "",
+              "type": {
+                "name": "DiagnosticPropertiesBuilder",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Add additional properties associated with the node.\n\n {@youtube 560 315 https://www.youtube.com/watch?v=DnC7eT-vh1k}\n\n Use the most specific [DiagnosticsProperty] existing subclass to describe\n each property instead of the [DiagnosticsProperty] base class. There are\n only a small number of [DiagnosticsProperty] subclasses each covering a\n common use case. Consider what values a property is relevant for users\n debugging as users debugging large trees are overloaded with information.\n Common named parameters in [DiagnosticsNode] subclasses help filter when\n and how properties are displayed.\n\n `defaultValue`, `showName`, `showSeparator`, and `level` keep string\n representations of diagnostics terse and hide properties when they are not\n very useful.\n\n  * Use `defaultValue` any time the default value of a property is\n    uninteresting. For example, specify a default value of null any time\n    a property being null does not indicate an error.\n  * Avoid specifying the `level` parameter unless the result you want\n    cannot be achieved by using the `defaultValue` parameter or using\n    the [ObjectFlagProperty] class to conditionally display the property\n    as a flag.\n  * Specify `showName` and `showSeparator` in rare cases where the string\n    output would look clumsy if they were not set.\n    ```dart\n    DiagnosticsProperty<Object>('child(3, 4)', null, ifNull: 'is null', showSeparator: false).toString()\n    ```\n    Shows using `showSeparator` to get output `child(3, 4) is null` which\n    is more polished than `child(3, 4): is null`.\n    ```dart\n    DiagnosticsProperty<IconData>('icon', icon, ifNull: '<empty>', showName: false).toString()\n    ```\n    Shows using `showName` to omit the property name as in this context the\n    property name does not add useful information.\n\n `ifNull`, `ifEmpty`, `unit`, and `tooltip` make property\n descriptions clearer. The examples in the code sample below illustrate\n good uses of all of these parameters.\n\n ## DiagnosticsProperty subclasses for primitive types\n\n  * [StringProperty], which supports automatically enclosing a [String]\n    value in quotes.\n  * [DoubleProperty], which supports specifying a unit of measurement for\n    a [double] value.\n  * [PercentProperty], which clamps a [double] to between 0 and 1 and\n    formats it as a percentage.\n  * [IntProperty], which supports specifying a unit of measurement for an\n    [int] value.\n  * [FlagProperty], which formats a [bool] value as one or more flags.\n    Depending on the use case it is better to format a bool as\n    `DiagnosticsProperty<bool>` instead of using [FlagProperty] as the\n    output is more verbose but unambiguous.\n\n ## Other important [DiagnosticsProperty] variants\n\n  * [EnumProperty], which provides terse descriptions of enum values\n    working around limitations of the `toString` implementation for Dart\n    enum types.\n  * [IterableProperty], which handles iterable values with display\n    customizable depending on the [DiagnosticsTreeStyle] used.\n  * [ObjectFlagProperty], which provides terse descriptions of whether a\n    property value is present or not. For example, whether an `onClick`\n    callback is specified or an animation is in progress.\n  * [ColorProperty], which must be used if the property value is\n    a [Color] or one of its subclasses.\n  * [IconDataProperty], which must be used if the property value\n    is of type [IconData].\n\n If none of these subclasses apply, use the [DiagnosticsProperty]\n constructor or in rare cases create your own [DiagnosticsProperty]\n subclass as in the case for [TransformProperty] which handles [Matrix4]\n that represent transforms. Generally any property value with a good\n `toString` method implementation works fine using [DiagnosticsProperty]\n directly.\n\n {@tool snippet}\n\n This example shows best practices for implementing [debugFillProperties]\n illustrating use of all common [DiagnosticsProperty] subclasses and all\n common [DiagnosticsProperty] parameters.\n\n ```dart\n class ExampleObject extends ExampleSuperclass {\n\n   // ...various members and properties...\n\n   @override\n   void debugFillProperties(DiagnosticPropertiesBuilder properties) {\n     // Always add properties from the base class first.\n     super.debugFillProperties(properties);\n\n     // Omit the property name 'message' when displaying this String property\n     // as it would just add visual noise.\n     properties.add(StringProperty('message', message, showName: false));\n\n     properties.add(DoubleProperty('stepWidth', stepWidth));\n\n     // A scale of 1.0 does nothing so should be hidden.\n     properties.add(DoubleProperty('scale', scale, defaultValue: 1.0));\n\n     // If the hitTestExtent matches the paintExtent, it is just set to its\n     // default value so is not relevant.\n     properties.add(DoubleProperty('hitTestExtent', hitTestExtent, defaultValue: paintExtent));\n\n     // maxWidth of double.infinity indicates the width is unconstrained and\n     // so maxWidth has no impact.\n     properties.add(DoubleProperty('maxWidth', maxWidth, defaultValue: double.infinity));\n\n     // Progress is a value between 0 and 1 or null. Showing it as a\n     // percentage makes the meaning clear enough that the name can be\n     // hidden.\n     properties.add(PercentProperty(\n       'progress',\n       progress,\n       showName: false,\n       ifNull: '<indeterminate>',\n     ));\n\n     // Most text fields have maxLines set to 1.\n     properties.add(IntProperty('maxLines', maxLines, defaultValue: 1));\n\n     // Specify the unit as otherwise it would be unclear that time is in\n     // milliseconds.\n     properties.add(IntProperty('duration', duration.inMilliseconds, unit: 'ms'));\n\n     // Tooltip is used instead of unit for this case as a unit should be a\n     // terse description appropriate to display directly after a number\n     // without a space.\n     properties.add(DoubleProperty(\n       'device pixel ratio',\n       devicePixelRatio,\n       tooltip: 'physical pixels per logical pixel',\n     ));\n\n     // Displaying the depth value would be distracting. Instead only display\n     // if the depth value is missing.\n     properties.add(ObjectFlagProperty<int>('depth', depth, ifNull: 'no depth'));\n\n     // bool flag that is only shown when the value is true.\n     properties.add(FlagProperty('using primary controller', value: primary));\n\n     properties.add(FlagProperty(\n       'isCurrent',\n       value: isCurrent,\n       ifTrue: 'active',\n       ifFalse: 'inactive',\n     ));\n\n     properties.add(DiagnosticsProperty<bool>('keepAlive', keepAlive));\n\n     // FlagProperty could have also been used in this case.\n     // This option results in the text \"obscureText: true\" instead\n     // of \"obscureText\" which is a bit more verbose but a bit clearer.\n     properties.add(DiagnosticsProperty<bool>('obscureText', obscureText, defaultValue: false));\n\n     properties.add(EnumProperty<TextAlign>('textAlign', textAlign, defaultValue: null));\n     properties.add(EnumProperty<ImageRepeat>('repeat', repeat, defaultValue: ImageRepeat.noRepeat));\n\n     // Warn users when the widget is missing but do not show the value.\n     properties.add(ObjectFlagProperty<Widget>('widget', widget, ifNull: 'no widget'));\n\n     properties.add(IterableProperty<BoxShadow>(\n       'boxShadow',\n       boxShadow,\n       defaultValue: null,\n       style: style,\n     ));\n\n     // Getting the value of size throws an exception unless hasSize is true.\n     properties.add(DiagnosticsProperty<Size>.lazy(\n       'size',\n       () => size,\n       description: '${ hasSize ? size : \"MISSING\" }',\n     ));\n\n     // If the `toString` method for the property value does not provide a\n     // good terse description, write a DiagnosticsProperty subclass as in\n     // the case of TransformProperty which displays a nice debugging view\n     // of a Matrix4 that represents a transform.\n     properties.add(TransformProperty('transform', transform));\n\n     // If the value class has a good `toString` method, use\n     // DiagnosticsProperty<YourValueType>. Specifying the value type ensures\n     // that debugging tools always know the type of the field and so can\n     // provide the right UI affordances. For example, in this case even\n     // if color is null, a debugging tool still knows the value is a Color\n     // and can display relevant color related UI.\n     properties.add(DiagnosticsProperty<Color>('color', color));\n\n     // Use a custom description to generate a more terse summary than the\n     // `toString` method on the map class.\n     properties.add(DiagnosticsProperty<Map<Listenable, VoidCallback>>(\n       'handles',\n       handles,\n       description: handles != null\n         ? '${handles!.length} active client${ handles!.length == 1 ? \"\" : \"s\" }'\n         : null,\n       ifNull: 'no notifications ever received',\n       showName: false,\n     ));\n   }\n }\n ```\n {@end-tool}\n\n Used by [toDiagnosticsNode] and [toString].\n\n Do not add values that have lifetime shorter than the object.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toStringShort",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " A brief description of this object, usually just the [runtimeType] and the\n [hashCode].\n\n See also:\n\n  * [toString], for a detailed description of the object.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "toString",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "minLevel",
+              "description": "",
+              "type": {
+                "name": "DiagnosticLevel",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "DiagnosticLevel.info",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toDiagnosticsNode",
+          "returnType": {
+            "name": "DiagnosticsNode",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "name",
+              "description": "",
+              "type": {
+                "name": "String?",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "style",
+              "description": "",
+              "type": {
+                "name": "DiagnosticsTreeStyle?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_now",
+          "returnType": {
+            "name": "DateTime",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_coldDelay",
+          "returnType": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " The hover delay used while the app is cold.\n\n [LdTheme.tooltipInitialDelay] wins over [TooltipThemeData.waitDuration]\n because [getMaterialTheme] derives that value from the same theme. Reading\n the live theme first keeps runtime changes working even when the\n [ThemeData] above this widget was built from an earlier snapshot.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_handleMouseEnter",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "PointerEnterEvent",
+                "superTypes": [
+                  "PointerEvent",
+                  "Object",
+                  "Diagnosticable",
+                  "_PointerEventDescription",
+                  "_CopyPointerEnterEvent"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "delay",
+              "description": "",
+              "type": {
+                "name": "Duration",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "dismissDelay",
+              "description": "",
+              "type": {
+                "name": "Duration",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "warmWindow",
+              "description": "",
+              "type": {
+                "name": "Duration",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_handleMouseExit",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "PointerExitEvent",
+                "superTypes": [
+                  "PointerEvent",
+                  "Object",
+                  "Diagnosticable",
+                  "_PointerEventDescription",
+                  "_CopyPointerExitEvent"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [
+        "State"
+      ],
+      "superClassPackages": [
+        "flutter"
+      ],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/tooltip_warmth.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdTooltipWarmthRegistry",
+      "description": " App-wide \"warm\" state shared by every tooltip.\n\n A tooltip is *cold* after the app starts and after the warm window elapses;\n it is *warm* for the warm window after the previously dismissed tooltip plus\n its exit animation. While warm, tooltips may appear without the initial\n hover delay.\n\n Mounted by `LdThemeProvider`. Consumers read it with [maybeOf] and treat a\n missing registry as permanently cold, so tooltips still work under a bare\n `MaterialApp`.\n\n The clock is injectable via [now] so the warm window can be tested without\n waiting on real time.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "now",
+              "description": "",
+              "type": {
+                "name": "DateTime Function()?",
+                "superTypes": [],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "_count",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_listeners",
+          "type": {
+            "name": "List<void Function()?>",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_ListIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_notificationCallStackDepth",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_reentrantlyRemovedListeners",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_debugDisposed",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_debugCreationDispatched",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " If true, the creation of this instance was dispatched to\n [Listenable.debugMaybeDispatchCreated].\n\n As [ChangeNotifier] is used as mixin, it does not have constructor,\n so we use [addListener] to dispatch the event.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "hasListeners",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "now",
+          "type": {
+            "name": "DateTime Function()",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "description": " Clock used to evaluate [isWarm] and to schedule the expiry timer.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_warmUntil",
+          "type": {
+            "name": "DateTime?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_expiryTimer",
+          "type": {
+            "name": "Timer?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "addListener",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "listener",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Register a closure to be called when the object notifies its listeners.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_removeAt",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "index",
+              "description": "",
+              "type": {
+                "name": "int",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "removeListener",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "listener",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Remove a previously registered closure from the list of closures that the\n object notifies.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "dispose",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "notifyListeners",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Call all the registered listeners.\n\n Call this method whenever the object changes, to notify any clients the\n object may have changed. Listeners that are added during this iteration\n will not be visited. Listeners that are removed during this iteration will\n not be visited after they are removed.\n\n Exceptions thrown by listeners will be caught and reported using\n [Listenable.onError].\n\n This method must not be called after [dispose] has been called.\n\n Surprising behavior can result when reentrantly removing a listener (e.g.\n in response to a notification) that has been registered multiple times.\n See the discussion at [removeListener].",
+          "annotations": [
+            "@protected",
+            "@visibleForTesting",
+            "@pragma('vm:notify-debugger-on-exception')"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "isWarm",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "now",
+              "description": "",
+              "type": {
+                "name": "DateTime?",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": false,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Whether tooltips should currently appear without the initial delay.\n\n [now] defaults to the injected clock. A warm window is exclusive of its\n end instant.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "markDismissed",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "at",
+              "description": "",
+              "type": {
+                "name": "DateTime",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "dismissDelay",
+              "description": "",
+              "type": {
+                "name": "Duration",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "window",
+              "description": "",
+              "type": {
+                "name": "Duration",
+                "superTypes": [
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Records that a tooltip was dismissed at [at] and warms the app until\n `at + dismissDelay + window`.\n\n [dismissDelay] is the tooltip's exit animation, so the warm window starts\n once the tooltip is actually gone. Listeners are notified only on a\n cold-to-warm transition; repeated dismissals while warm merely refresh the\n window and reschedule the expiry timer.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "reset",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Forgets the warm window and cancels the expiry timer.\n\n Listeners are notified when this turns a warm state cold. Useful for\n tests and for callers that want to end a warm browsing session early;\n [LdTooltip] never calls it.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_scheduleExpiry",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_handleExpiry",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_cancelExpiry",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "maybeOf",
+          "returnType": {
+            "name": "LdTooltipWarmthRegistry?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": " Returns the registry above [context], or `null` if there is none.\n\n Mirrors `LdLocationLockRegistry.maybeOf`: a missing provider is a normal\n state, not an error.",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [
+        "ChangeNotifier"
+      ],
+      "superClassPackages": [
+        "listen"
+      ],
       "interfaces": [],
       "mixins": [],
       "typeParameters": []
