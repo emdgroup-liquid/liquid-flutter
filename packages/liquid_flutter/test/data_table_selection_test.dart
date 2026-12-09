@@ -14,6 +14,9 @@ class _Person with Identifiable<int> {
   final int quantity;
 }
 
+/// The translucent rectangle a marquee drag paints over the body.
+Finder get _marquee => find.byKey(const ValueKey('ld-data-table-marquee'));
+
 /// Deliberately not in alphabetical order so local sorting is observable.
 const _people = [
   _Person(1, 'Christina', 7),
@@ -45,6 +48,7 @@ List<LdDataTableColumn<_Person>> _columns() {
 Widget _wrap(
   Widget child, {
   LdPlatform platform = LdPlatform.macos,
+  LdThemeBrightnessMode brightnessMode = LdThemeBrightnessMode.light,
   double width = 800,
   double height = 480,
 }) {
@@ -54,6 +58,7 @@ Widget _wrap(
     home: Scaffold(
       body: LdThemeProvider(
         theme: LdTheme()..platform = platform,
+        brightnessMode: brightnessMode,
         size: LdThemeSize.m,
         child: MediaQuery(
           data: MediaQueryData(size: Size(width, height)),
@@ -465,6 +470,279 @@ void main() {
 
       expect(pressed?.id, 2);
       expect(reported, isEmpty);
+    });
+
+    testWidgets('the whole header selection cell toggles select-all', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      final control = tester.getRect(_selectAllControl);
+      // Left of the checkbox, inside the cell's horizontal padding.
+      await tester.tapAt(Offset(control.left - 6, control.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(reported.last, _allIds, reason: 'the padded cell is the hit target');
+    });
+
+    testWidgets('the whole Row selection cell toggles the Row', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      final row = tester.getRect(find.byKey(const ValueKey('ld-data-table-row-1')));
+      // Inside the Row's leading cell padding and vertical padding, away from
+      // the small checkbox itself.
+      await tester.tapAt(Offset(row.left + 5, row.top + 2));
+      await tester.pumpAndSettle();
+      expect(reported.last, {1});
+
+      await tester.tapAt(Offset(row.left + 5, row.bottom - 2));
+      await tester.pumpAndSettle();
+      expect(reported.last, isEmpty, reason: 'the full Row height is tappable');
+    });
+
+    testWidgets('a compact Row selection cell is tappable next to the control', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
+      );
+      await tester.pumpAndSettle();
+
+      final control = tester.getRect(_rowControl(1));
+      await tester.tapAt(Offset(control.right + 4, control.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(reported.last, {2});
+    });
+
+    testWidgets('a compact Row selection cell spans the whole card height', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
+      );
+      await tester.pumpAndSettle();
+
+      final control = tester.getRect(_rowControl(1));
+      final card = tester.getRect(find.byKey(const ValueKey('ld-data-table-row-2')));
+      expect(
+        control.bottom,
+        lessThan(card.bottom - 8),
+        reason: 'the card is taller than its title line, so the tap lands below it',
+      );
+
+      await tester.tapAt(Offset(control.center.dx, card.bottom - 4));
+      await tester.pumpAndSettle();
+
+      expect(reported.last, {2}, reason: 'the full card height is tappable');
+    });
+
+    testWidgets('checking a box does not light the Row focus ring', (tester) async {
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: (_) {})));
+      await tester.pumpAndSettle();
+
+      final ring = find.byKey(const ValueKey('ld-data-table-row-focus-2'));
+      expect(ring, findsNothing);
+
+      await tester.tap(_rowControl(1));
+      await tester.pumpAndSettle();
+
+      expect(
+        ring,
+        findsNothing,
+        reason: 'the Row ring follows primary focus, not a focused descendant',
+      );
+    });
+
+    testWidgets('selected Rows are tinted in light and dark themes', (tester) async {
+      for (final brightness in [LdThemeBrightnessMode.light, LdThemeBrightnessMode.dark]) {
+        await tester.pumpWidget(
+          _wrap(
+            _table(selectedIds: const {2}, onSelectionChange: (_) {}),
+            brightnessMode: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Color rowColor(String name) {
+          final container = tester.widget<Container>(
+            find.ancestor(of: find.text(name), matching: find.byType(Container)).first,
+          );
+          return container.color!;
+        }
+
+        expect(
+          rowColor('Bob'),
+          isNot(rowColor('Christina')),
+          reason: 'the selected Row is tinted in $brightness',
+        );
+        expect(rowColor('Christina'), rowColor('Alice'));
+      }
+    });
+  });
+
+  group('LdDataTable Row body selection', () {
+    testWidgets('a plain body tap toggles selection when there is no primary action', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      expect(reported.last, {2});
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      expect(reported.last, isEmpty);
+    });
+
+    testWidgets('shift-click on the Row body extends the range from the anchor', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Christina'));
+      await tester.pumpAndSettle();
+      expect(reported.last, {1});
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(find.text('Alice'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(reported.last, _allIds);
+    });
+
+    testWidgets('Cmd-click on the Row body toggles just that Row', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Christina'));
+      await tester.pumpAndSettle();
+      expect(reported.last, {1});
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+
+      expect(reported.last, {1, 2});
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+      expect(reported.last, {1}, reason: 'Ctrl toggles the same Row off');
+    });
+
+    testWidgets('a provided primary action still wins a plain body tap', (tester) async {
+      final reported = <Set<int>>[];
+      _Person? pressed;
+      await tester.pumpWidget(
+        _wrap(
+          _table(
+            onSelectionChange: reported.add,
+            onRowPressed: (context, row) => pressed = row,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      expect(pressed?.id, 2);
+      expect(reported, isEmpty);
+    });
+
+    testWidgets('Compact Rows support a shift-click range', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Christina'));
+      await tester.pumpAndSettle();
+      expect(reported.last, {1});
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(reported.last, {1, 2});
+    });
+  });
+
+  group('LdDataTable marquee selection', () {
+    testWidgets('Shift+drag selects every Row the marquee intersects', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+
+      final start = tester.getCenter(find.text('Christina'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+
+      expect(_marquee, findsOneWidget, reason: 'the marquee rectangle is painted');
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(reported.last, {1, 2});
+      expect(_marquee, findsNothing);
+    });
+
+    testWidgets('a marquee unions with the selection at drag start', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(_table(selectedIds: const {3}, onSelectionChange: reported.add)),
+      );
+      await tester.pumpAndSettle();
+
+      final start = tester.getCenter(find.text('Christina'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(reported.last, _allIds, reason: 'the dragged Rows are added to the old selection');
+    });
+
+    testWidgets('single-select does not marquee', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(
+          _table(
+            selectionMode: LdDataTableSelectionMode.single,
+            onSelectionChange: reported.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final start = tester.getCenter(find.text('Christina'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(const Offset(0, 60));
+      await tester.pump();
+
+      expect(_marquee, findsNothing);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(reported, isEmpty, reason: 'single-select only replaces through its control');
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -170,6 +171,113 @@ void main() {
 
       expect(find.text('Label'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('LdDataTable header hit area', () {
+    List<LdDataTableColumn<_Row>> sortableColumns() {
+      return [
+        LdDataTableColumn<_Row>(
+          name: 'label',
+          header: (context) => const Text('Label'),
+          cell: (context, row) => Text(row.label),
+          sortKey: 'label',
+          comparator: (a, b) => a.label.compareTo(b.label),
+          semanticsLabel: 'Label',
+        ),
+        LdDataTableColumn<_Row>(
+          name: 'quantity',
+          header: (context) => const Text('Quantity'),
+          cell: (context, row) => Text('${row.quantity}'),
+          alignment: Alignment.centerRight,
+        ),
+      ];
+    }
+
+    testWidgets('a header label aligns with its column cell content', (tester) async {
+      for (final sortable in [false, true]) {
+        await tester.pumpWidget(
+          _wrapBounded(
+            LdDataTable<_Row, int>.fromList(
+              rows: _rows(3),
+              columns: sortable ? sortableColumns() : _columns(),
+              // Keep the first Row right below the header.
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getTopLeft(find.text('Label')).dx,
+          moreOrLessEquals(tester.getTopLeft(find.text('Row 0')).dx),
+          reason: 'a left-aligned header must share the Cell content left edge '
+              '(sortable: $sortable)',
+        );
+      }
+    });
+
+    testWidgets('the padded area of a sortable header is tappable', (tester) async {
+      final sorts = <LdSortOption<_Row, int>>[];
+      await tester.pumpWidget(
+        _wrapBounded(
+          LdDataTable<_Row, int>.fromList(
+            rows: _rows(3),
+            columns: sortableColumns(),
+            onSortChange: sorts.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cell = tester.getRect(
+        find.byKey(const ValueKey('ld-data-table-sort-label')),
+      );
+      final label = tester.getRect(find.text('Label'));
+      final tap = Offset(cell.center.dx, cell.bottom - 2);
+
+      expect(
+        tap.dy,
+        greaterThan(label.bottom),
+        reason: 'the tap must land in the vertical padding below the label',
+      );
+
+      final gesture = await tester.startGesture(tap);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(sorts, hasLength(1), reason: 'the whole cell, including its padding, sorts');
+      expect(sorts.single.isOn, isTrue);
+    });
+
+    testWidgets('the sort header highlight covers the padded cell', (tester) async {
+      await tester.pumpWidget(
+        _wrapBounded(
+          LdDataTable<_Row, int>.fromList(
+            rows: _rows(3),
+            columns: sortableColumns(),
+            onSortChange: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final sortHeader = find.byKey(const ValueKey('ld-data-table-sort-label'));
+      final highlight = find.descendant(of: sortHeader, matching: find.byType(Container)).first;
+      final cell = tester.getRect(sortHeader);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await mouse.moveTo(Offset(cell.center.dx, cell.bottom - 2));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Container>(highlight).color, isNotNull);
+      expect(
+        tester.getSize(highlight).height,
+        moreOrLessEquals(cell.height),
+        reason: 'hovering the padding must highlight the whole cell',
+      );
     });
   });
 }
