@@ -635,6 +635,10 @@ class _ButtonShape extends StatelessWidget {
     final theme = LdTheme.of(context, listen: true);
     final panDistance = sqrt(pow(status.panOffset?.dx ?? 0, 2) + pow(status.panOffset?.dy ?? 0, 2));
 
+    // Icon-only buttons are circular by contract; a zero theme radius is the
+    // one case where the shape follows the theme and becomes square.
+    final isCircle = circular && theme.radiusSize(LdSize.l) > 0;
+
     double squeezeFactor = 0;
 
     if (!disableSqueeze && status.pressed) {
@@ -661,7 +665,11 @@ class _ButtonShape extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surface,
               border: _border(context),
-              borderRadius: circular ? null : borderRadius,
+              borderRadius: isCircle
+                  ? null
+                  : circular
+                      ? BorderRadius.zero
+                      : borderRadius,
               boxShadow: [
                 /*  if (mode == LdButtonMode.filled || mode == LdButtonMode.outline)
                   BoxShadow(
@@ -676,7 +684,7 @@ class _ButtonShape extends StatelessWidget {
                     offset: const Offset(0, 0),
                   ),
               ],
-              shape: circular ? BoxShape.circle : BoxShape.rectangle,
+              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
             ),
             child: child,
           ),
