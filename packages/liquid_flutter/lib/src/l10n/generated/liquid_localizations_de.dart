@@ -140,6 +140,9 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get select => 'Select';
 
   @override
+  String get reorderRow => 'Zeile verschieben';
+
+  @override
   String get filter => 'Filter';
 
   @override
