@@ -1,3 +1,22 @@
+## 23.0.0-18
+Released on: 12/9/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** repair drawer links and dark theme descriptions ([fa3bfa8](commit/fa3bfa8))
+### Features
+
+- **liquid_flutter_ai:** steer turns, queued messages, new-piece animations ([1657280](commit/1657280))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdContextMenu** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-17..liquid_flutter/v23.0.0-18#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `longPressOnDesktop` (named, optional, default: false)
+- ❇️ Property added: `longPressOnDesktop`
+
 ## 23.0.0-17
 Released on: 11/25/2026, changelog automatically generated.
 
