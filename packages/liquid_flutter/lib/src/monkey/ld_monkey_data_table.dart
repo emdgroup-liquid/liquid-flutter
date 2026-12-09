@@ -42,17 +42,39 @@ import 'package:provider/provider.dart';
 /// a remount. A sort change for a column that has no declared option is
 /// ignored, because there is nothing to persist in the URL.
 ///
+/// **Context menus and per-item shortcuts** match the default list. Every row
+/// is wrapped in [LdMonkeySingleShortcuts] (which the
+/// [LdMonkeyMasterPage.buildList] bypass would otherwise drop) and in
+/// [LdMonkeyContextMenu], so right-click and long-press open the same
+/// context actions with the row's selection scope. A caller-provided
+/// [rowContextMenuBuilder] is applied *inside* those wrappers: the Monkey
+/// context menu remains the menu trigger while the caller's wrapper decorates
+/// the row content. Multi-item shortcuts and the shell's refresh, search and
+/// select-all shortcuts wrap the master page and therefore apply to the table
+/// too.
+///
+/// **The forward affordance** ([LdListDefaultTrailingForward]) is appended to
+/// every row's trailing actions whenever the effective layout is
+/// [LdMonkeyEffectiveLayoutMode.master] or [LdMonkeyEffectiveLayoutMode.detail],
+/// matching the shell's default-list behaviour. It is omitted in side-by-side
+/// layout, where the detail panel is already visible next to the row.
+/// Caller-provided [rowActions] are kept and render before it.
+///
+/// **Reordering** is on by default and additionally requires Monkey's
+/// `canReorder` state — an active sort that supports reorder, a reorderable
+/// model, at most one selected row, visible selection controls and browse mode
+/// — exactly like the master page's list. The table reports global paginator
+/// indices, which are forwarded unchanged to [LdListController.reorder] with
+/// the active sort option.
+///
 /// **Pagination** is always [LdDataTablePaginationMode.scroll]. Monkey's URL
 /// contract tracks viewing, selection, filters and sort, not a page number, so
 /// the adapter never renders paged navigation and never writes a page to the
 /// URL.
 ///
 /// The pure [LdDataTable] never imports Monkey; this adapter is the only
-/// bridge. Full list parity (context menus, per-item shortcuts, the forward
-/// affordance and drag reordering) is layered on top in follow-up work; the
-/// [rowActions], [rowContextMenuBuilder] and [reorderable] parameters are the
-/// seams for it.
-class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
+/// bridge.
+class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   /// The column declarations rendered by the table.
   final List<LdDataTableColumn<T>> columns;
 
@@ -88,18 +110,24 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
   /// Optional override for the error state.
   final LdDataTableErrorBuilder? errorBuilder;
 
-  /// Seam for list parity: per-row action widgets.
+  /// Caller-provided trailing row actions.
+  ///
+  /// They render before the Monkey forward affordance and are kept as-is.
   final LdDataTableRowActions<T>? rowActions;
 
-  /// Seam for list parity: wraps a row so a context menu can be attached.
+  /// Caller-provided wrapper for a row's content.
+  ///
+  /// Applied inside the Monkey context menu wrapper, so the Monkey context menu
+  /// keeps the right-click / long-press trigger while this wrapper decorates
+  /// the row content.
   final LdDataTableRowContextMenuBuilder<T>? rowContextMenuBuilder;
 
-  /// Seam for list parity: drag reordering.
+  /// Whether drag reordering is offered when Monkey allows it.
   ///
-  /// Off by default. When enabled, reordering additionally requires Monkey's
-  /// `canReorder` state (an active sort that supports reorder, a reorderable
-  /// model, at most one selected row, visible selection controls and browse
-  /// mode), exactly like the master page's list.
+  /// Defaults to `true` for list parity. Reordering additionally requires
+  /// Monkey's `canReorder` state (an active sort that supports reorder, a
+  /// reorderable model, at most one selected row, visible selection controls
+  /// and browse mode), exactly like the master page's list.
   final bool reorderable;
 
   const LdMonkeyDataTable({
@@ -116,11 +144,22 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
     this.errorBuilder,
     this.rowActions,
     this.rowContextMenuBuilder,
-    this.reorderable = false,
+    this.reorderable = true,
   });
 
+  @override
+  State<LdMonkeyDataTable<T, IdType>> createState() => _LdMonkeyDataTableState<T, IdType>();
+}
+
+class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends State<LdMonkeyDataTable<T, IdType>> {
   /// Name of the synthesized option that represents "no active Monkey sort".
   static const String unsortedSortName = '';
+
+  /// The table invalidates its measured widths when the action builder
+  /// identity changes, so keep one stable tear-off instead of a fresh closure
+  /// per build. A new identity would re-measure every Column and flash the
+  /// fallback widths for a frame on every selection or sort change.
+  late final LdDataTableRowActions<T> _rowActions = _buildRowActions;
 
   /// The name a [LdDataTableColumn] reports on [LdSortOption.name].
   String _sortName(LdDataTableColumn<T> column) => column.sortKey ?? column.name;
@@ -156,7 +195,7 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
     final active = sortState.activeSortOptions.isEmpty ? null : sortState.activeSortOptions.first;
     if (active == null) return _unsortedSort();
 
-    final column = _columnForName(columns, active.name);
+    final column = _columnForName(widget.columns, active.name);
     if (column == null) return _unsortedSort();
 
     return LdSortOption<T, IdType>(
@@ -181,7 +220,7 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
 
     // The table reports the column's sort key (or its name). A declared option
     // may use the column's name instead, so fall back through the columns.
-    final column = _columnForName(columns, reported.name);
+    final column = _columnForName(widget.columns, reported.name);
     if (column == null) return null;
     for (final option in declared) {
       if (option.name == column.name) return option;
@@ -251,16 +290,58 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
     }
   }
 
+  /// Whether the current layout shows the forward affordance next to a row.
+  bool _showsForward(BuildContext context) {
+    final layoutMode = context.read<LdMonkeyEffectiveLayoutMode?>() ?? LdMonkeyEffectiveLayoutMode.master;
+    return layoutMode != LdMonkeyEffectiveLayoutMode.sideBySide;
+  }
+
+  /// Composes the caller's actions with the Monkey forward affordance.
+  ///
+  /// Reads the effective layout per row so the stable [_rowActions] tear-off
+  /// still reacts to a layout change: the shell rebuilds this adapter when the
+  /// layout mode changes, which rebuilds the table and calls this builder again.
+  List<Widget> _buildRowActions(BuildContext context, T row) {
+    final callerActions = widget.rowActions?.call(context, row) ?? const <Widget>[];
+    if (!_showsForward(context)) return callerActions;
+    return <Widget>[...callerActions, const LdListDefaultTrailingForward()];
+  }
+
+  /// Wraps a row the way the default Monkey list wraps each item.
+  ///
+  /// The caller's [LdMonkeyDataTable.rowContextMenuBuilder] stays inside the
+  /// Monkey context menu, so the Monkey menu keeps the right-click trigger.
+  Widget _wrapRow(
+    BuildContext context,
+    T row,
+    Widget child,
+    LdMonkeyActions<T, IdType> actions,
+  ) {
+    final content = widget.rowContextMenuBuilder?.call(context, row, child) ?? child;
+
+    return LdMonkeySingleShortcuts<T, IdType>(
+      item: row.id,
+      actions: actions,
+      child: LdMonkeyContextMenu<T, IdType>(
+        item: LdPaginatorItem<T>(value: row, state: LdPaginatorItemState.loaded),
+        child: content,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final repository = this.repository ?? LdListController.of<T, IdType>(context);
+    final repository = widget.repository ?? LdListController.of<T, IdType>(context);
     final selection = LdMonkeySelection.of<T, IdType>(context, listen: true);
     final sortState = LdMonkeySortAndFilterState.of<T, IdType>(context, listen: true);
+    final actions = context.watch<LdMonkeyActions<T, IdType>>();
     final interactionMode = context.read<LdMonkeyInteractionMode?>() ?? LdMonkeyInteractionMode.browse;
 
-    // Same gating as the master page's default list. Reordering stays off until
-    // the caller opts in through [reorderable]; the list parity work turns it on.
-    final canReorder = reorderable &&
+    // Watch the effective layout so the forward affordance follows the shell.
+    context.watch<LdMonkeyEffectiveLayoutMode?>();
+
+    // Same gating as the master page's default list.
+    final canReorder = widget.reorderable &&
         sortState.canReorder &&
         repository.model.supportsReorder &&
         selection.selection.length <= 1 &&
@@ -275,20 +356,20 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
       padding: MediaQuery.paddingOf(context),
       child: LdDataTable<T, IdType>(
         paginator: repository,
-        columns: columns,
-        density: density,
-        layout: layout,
-        minTableWidth: minTableWidth,
-        showSeparators: showSeparators,
-        emptyBuilder: emptyBuilder,
-        loadingBuilder: loadingBuilder,
-        errorBuilder: errorBuilder,
-        rowActions: rowActions,
-        rowContextMenuBuilder: rowContextMenuBuilder,
+        columns: widget.columns,
+        density: widget.density,
+        layout: widget.layout,
+        minTableWidth: widget.minTableWidth,
+        showSeparators: widget.showSeparators,
+        emptyBuilder: widget.emptyBuilder,
+        loadingBuilder: widget.loadingBuilder,
+        errorBuilder: widget.errorBuilder,
+        rowActions: _rowActions,
+        rowContextMenuBuilder: (context, row, child) => _wrapRow(context, row, child, actions),
         // Page number is not part of the Monkey URL contract, so paging is
         // always continuous scrolling.
         pagination: LdDataTablePaginationMode.scroll,
-        selectionMode: allowMultipleSelection ? LdDataTableSelectionMode.multi : LdDataTableSelectionMode.single,
+        selectionMode: widget.allowMultipleSelection ? LdDataTableSelectionMode.multi : LdDataTableSelectionMode.single,
         // Controlled by Monkey only while the selection controls are visible;
         // the table keeps its own state while browsing.
         selectedIds: selection.showSelectionControls ? selection.selection : null,
@@ -296,7 +377,10 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateles
         onSelectionChange: (selected) => _onSelectionChanged(context, selected),
         sort: _tableSort(sortState),
         onSortChange: (reported) => _onSortChanged(context, reported),
-        onRowPressed: _onRowPressed,
+        // The table calls this with the Row's own context. The row sits inside
+        // the Monkey context menu, which overrides the selection to the item
+        // scope, so bind the decision to the adapter's context instead.
+        onRowPressed: (rowContext, row) => _onRowPressed(context, row),
         reorderable: canReorder,
         onReorder: canReorder
             ? (row, fromIndex, toIndex) => repository.reorder(
