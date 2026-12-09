@@ -16,6 +16,15 @@ class LdOutgoingScope extends StatefulWidget {
   final LdAttachmentPersistWhen persistWhen;
   final LdAttachmentPersister? persistAttachment;
   final LdSendMessage? send;
+
+  /// Promotes a queued message to immediate delivery.
+  ///
+  /// Receives the same message id that was previously handed to [send] with
+  /// [LdSendIntent.steer]. When null, [send] is called again with
+  /// [LdSendIntent.sendNow]; hosts that maintain their own queue should
+  /// implement this to avoid enqueueing twice.
+  final LdSendMessage? sendNow;
+
   final ValueChanged<LdUserMessageItem> onMessage;
   final ValueChanged<LdComposeAttachment>? onDraftAttachment;
   final VoidCallback? onSubmitted;
@@ -27,6 +36,7 @@ class LdOutgoingScope extends StatefulWidget {
     this.persistWhen = LdAttachmentPersistWhen.submit,
     this.persistAttachment,
     this.send,
+    this.sendNow,
     this.onDraftAttachment,
     this.onSubmitted,
   });
@@ -62,6 +72,7 @@ class _LdOutgoingScopeWidgetState extends State<LdOutgoingScope> {
       persistWhen: widget.persistWhen,
       persistAttachment: widget.persistAttachment,
       send: widget.send,
+      sendNow: widget.sendNow,
       onMessage: widget.onMessage,
       onDraftAttachment: widget.onDraftAttachment,
       onSubmitted: widget.onSubmitted,
@@ -75,6 +86,7 @@ class _LdOutgoingScopeWidgetState extends State<LdOutgoingScope> {
       persistWhen: widget.persistWhen,
       persistAttachment: widget.persistAttachment,
       send: widget.send,
+      sendNow: widget.sendNow,
       onMessage: widget.onMessage,
       onDraftAttachment: widget.onDraftAttachment,
       onSubmitted: widget.onSubmitted,
@@ -103,11 +115,13 @@ class LdOutgoingScopeState extends ChangeNotifier {
     required ValueChanged<LdUserMessageItem> onMessage,
     LdAttachmentPersister? persistAttachment,
     LdSendMessage? send,
+    LdSendMessage? sendNow,
     ValueChanged<LdComposeAttachment>? onDraftAttachment,
     VoidCallback? onSubmitted,
   }) : _persistWhen = persistWhen,
        _persistAttachment = persistAttachment,
        _send = send,
+       _sendNow = sendNow,
        _onMessage = onMessage,
        _onDraftAttachment = onDraftAttachment,
        _onSubmitted = onSubmitted;
@@ -115,6 +129,7 @@ class LdOutgoingScopeState extends ChangeNotifier {
   LdAttachmentPersistWhen _persistWhen;
   LdAttachmentPersister? _persistAttachment;
   LdSendMessage? _send;
+  LdSendMessage? _sendNow;
   ValueChanged<LdUserMessageItem> _onMessage;
   ValueChanged<LdComposeAttachment>? _onDraftAttachment;
   VoidCallback? _onSubmitted;
@@ -123,6 +138,8 @@ class LdOutgoingScopeState extends ChangeNotifier {
   var _disposed = false;
 
   final _items = <String, LdUserMessageItem>{};
+  final _intents = <String, LdSendIntent>{};
+  final _queued = <String>{};
   final _inFlight = <String>{};
   final _messagePersistSubs = <String, StreamSubscription<LdPersistEvent>>{};
   final _drafts = <String, LdComposeAttachment>{};
@@ -135,12 +152,14 @@ class LdOutgoingScopeState extends ChangeNotifier {
     required ValueChanged<LdUserMessageItem> onMessage,
     LdAttachmentPersister? persistAttachment,
     LdSendMessage? send,
+    LdSendMessage? sendNow,
     ValueChanged<LdComposeAttachment>? onDraftAttachment,
     VoidCallback? onSubmitted,
   }) {
     _persistWhen = persistWhen;
     _persistAttachment = persistAttachment;
     _send = send;
+    _sendNow = sendNow;
     _onMessage = onMessage;
     _onDraftAttachment = onDraftAttachment;
     _onSubmitted = onSubmitted;
@@ -161,9 +180,19 @@ class LdOutgoingScopeState extends ChangeNotifier {
   }
 
   /// Optimistic submit (submit mode) or send-only (pick mode).
+  ///
+  /// [intent] is forwarded to the host so it can decide whether to queue the
+  /// message for the next turn ([LdSendIntent.steer]) or interrupt the current
+  /// turn ([LdSendIntent.sendNow]).
+  ///
+  /// When [queue] is true the item stays in [LdMessageDelivery.queued] after
+  /// the host accepts it. The host then owns the transition to sending/sent,
+  /// or the user can force it through [sendQueuedNow].
   Future<void> submit({
     required String text,
     required List<LdComposeAttachment> attachments,
+    LdSendIntent intent = LdSendIntent.steer,
+    bool queue = false,
   }) async {
     if (_persistWhen == LdAttachmentPersistWhen.pick && !canSend(attachments)) {
       return;
@@ -172,9 +201,13 @@ class LdOutgoingScopeState extends ChangeNotifier {
     final prepared = _prepareForSubmit(attachments);
     final needsPersist = prepared.any((attachment) => attachment.needsPersist);
     final id = 'outgoing-${++_seq}-${DateTime.now().microsecondsSinceEpoch}';
+    _intents[id] = intent;
+    if (queue) {
+      _queued.add(id);
+    }
     final delivery = switch (needsPersist) {
       true => LdMessageDelivery.persisting,
-      false => LdMessageDelivery.sending,
+      false => queue ? LdMessageDelivery.queued : LdMessageDelivery.sending,
     };
     final item = LdUserMessageItem(
       id: id,
@@ -483,33 +516,81 @@ class LdOutgoingScopeState extends ChangeNotifier {
     return done.future;
   }
 
+  /// Promotes a message that was submitted with `queue: true` to immediate
+  /// delivery.
+  ///
+  /// The host receives it through [sendNow] (or [send] when no [sendNow]
+  /// callback is configured) with [LdSendIntent.sendNow].
+  Future<void> sendQueuedNow(String messageId) async {
+    final item = _items[messageId];
+    if (item == null ||
+        item.delivery != LdMessageDelivery.queued ||
+        _inFlight.contains(messageId)) {
+      return;
+    }
+    _queued.remove(messageId);
+    _intents[messageId] = LdSendIntent.sendNow;
+    _inFlight.add(messageId);
+    _emit(
+      item.copyWith(delivery: LdMessageDelivery.sending, deliveryError: null),
+    );
+    try {
+      final send = _sendNow ?? _send;
+      if (send == null) {
+        _emit(_items[messageId]!.copyWith(delivery: LdMessageDelivery.sent));
+        return;
+      }
+      await send(_outgoingMessage(item, LdSendIntent.sendNow));
+      final latest = _items[messageId];
+      if (latest == null) {
+        return;
+      }
+      _emit(
+        latest.copyWith(delivery: LdMessageDelivery.sent, deliveryError: null),
+      );
+    } catch (error, stackTrace) {
+      final latest = _items[messageId];
+      if (latest == null) {
+        return;
+      }
+      _emit(
+        latest.copyWith(
+          delivery: LdMessageDelivery.error,
+          deliveryError: _asException(error, stackTrace),
+        ),
+      );
+    } finally {
+      _inFlight.remove(messageId);
+    }
+  }
+
   Future<void> _sendMessage(String messageId) async {
     final item = _items[messageId];
     if (item == null) {
       return;
     }
+    final queued = _queued.contains(messageId);
     _emit(
-      item.copyWith(delivery: LdMessageDelivery.sending, deliveryError: null),
+      item.copyWith(
+        delivery: queued ? LdMessageDelivery.queued : LdMessageDelivery.sending,
+        deliveryError: null,
+      ),
     );
     final send = _send;
     if (send == null) {
+      _queued.remove(messageId);
       _emit(_items[messageId]!.copyWith(delivery: LdMessageDelivery.sent));
       return;
     }
     try {
       await send(
-        LdOutgoingMessage(
-          id: item.id,
-          text: item.text,
-          attachments: [
-            for (final attachment in item.attachments)
-              LdPersistedAttachment(
-                localId: attachment.id,
-                remoteId: attachment.remoteId ?? attachment.id,
-              ),
-          ],
-        ),
+        _outgoingMessage(item, _intents[item.id] ?? LdSendIntent.steer),
       );
+      // Queued messages stay pending until the host promotes them (or the
+      // user forces them through [sendQueuedNow]).
+      if (queued) {
+        return;
+      }
       final latest = _items[messageId];
       if (latest == null) {
         return;
@@ -529,6 +610,24 @@ class LdOutgoingScopeState extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  LdOutgoingMessage _outgoingMessage(
+    LdUserMessageItem item,
+    LdSendIntent intent,
+  ) {
+    return LdOutgoingMessage(
+      id: item.id,
+      text: item.text,
+      attachments: [
+        for (final attachment in item.attachments)
+          LdPersistedAttachment(
+            localId: attachment.id,
+            remoteId: attachment.remoteId ?? attachment.id,
+          ),
+      ],
+      intent: intent,
+    );
   }
 
   List<LdComposeAttachment> _prepareForSubmit(

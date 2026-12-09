@@ -30,9 +30,20 @@ class LdComposeBar extends StatefulWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final List<LdComposeAttachment> attachments;
+
+  /// Sends the current draft. While [isBusy], this steers the running agent:
+  /// the message is queued for the next turn instead of interrupting it.
   final ValueChanged<String>? onSend;
+
+  /// Stops the running turn. Enables the busy-state stop button and the
+  /// hold-to-stop option on the send button.
   final VoidCallback? onStop;
+
+  /// Whether the agent is currently running. While busy, entering text swaps
+  /// the stop button for the send button; holding the send button offers
+  /// "Stop" and "Send now".
   final bool isBusy;
+
   final ValueChanged<LdVoiceRecording>? onVoiceRecorded;
   final VoidCallback? onPickImage;
   final VoidCallback? onPickCamera;
@@ -190,7 +201,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
     return scope.canSend(widget.attachments);
   }
 
-  void _handleSend() {
+  void _handleSend({LdSendIntent intent = LdSendIntent.steer}) {
     if (!_hasContent) {
       return;
     }
@@ -203,6 +214,8 @@ class _LdComposeBarState extends State<LdComposeBar> {
         scope.submit(
           text: _controller.text,
           attachments: List.of(widget.attachments),
+          intent: intent,
+          queue: widget.isBusy && intent == LdSendIntent.steer,
         ),
       );
       _controller.clear();
@@ -212,6 +225,15 @@ class _LdComposeBarState extends State<LdComposeBar> {
       return;
     }
     widget.onSend!(_controller.text);
+  }
+
+  /// Interrupts the running turn and sends the current draft immediately.
+  void _handleSendNow() {
+    if (!_hasContent || !_canSend) {
+      return;
+    }
+    widget.onStop?.call();
+    _handleSend(intent: LdSendIntent.sendNow);
   }
 
   Future<void> _handleStartRecording() async {
@@ -413,21 +435,14 @@ class _LdComposeBarState extends State<LdComposeBar> {
               onPressed: _handleConfirmRecording,
               child: const Icon(LucideIcons.arrowUp),
             ),
-            false => switch (widget.isBusy && widget.onStop != null) {
-              true => LdButton(
-                key: const ValueKey('ld-compose-stop'),
-                size: _controlSize,
-                onPressed: widget.onStop!,
-                child: const Icon(LucideIcons.square),
-              ),
-              false => switch (_hasContent) {
-                true => LdButton.filled(
-                  key: const ValueKey('ld-compose-send'),
+            false => switch (_hasContent) {
+              true => _buildSendControl(),
+              false => switch (widget.isBusy && widget.onStop != null) {
+                true => LdButton(
+                  key: const ValueKey('ld-compose-stop'),
                   size: _controlSize,
-                  noFocusOnTap: true,
-                  disabled: !_canSend,
-                  onPressed: _handleSend,
-                  child: const Icon(LucideIcons.arrowUp),
+                  onPressed: widget.onStop!,
+                  child: const Icon(LucideIcons.square),
                 ),
                 false => switch (showMic) {
                   true => _buildMicButton(context),
@@ -438,6 +453,60 @@ class _LdComposeBarState extends State<LdComposeBar> {
           },
         ),
       ],
+    );
+  }
+
+  /// Send button. While the agent is busy, holding the button (or
+  /// secondary-clicking on desktop) offers "Stop" and "Send now"; a plain tap
+  /// still steers the running turn by queuing the message for the next one.
+  Widget _buildSendControl() {
+    final sendButton = LdButton.filled(
+      key: const ValueKey('ld-compose-send'),
+      size: _controlSize,
+      noFocusOnTap: true,
+      disabled: !_canSend,
+      onPressed: () => _handleSend(),
+      child: const Icon(LucideIcons.arrowUp),
+    );
+
+    if (!widget.isBusy || widget.onStop == null) {
+      return sendButton;
+    }
+
+    return LdContextMenu(
+      key: const ValueKey('ld-compose-send-menu'),
+      scaleFromTrigger: true,
+      longPressOnDesktop: true,
+      menuBuilder: (menuContext) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 220),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LdListItem(
+              key: const ValueKey('ld-compose-menu-stop'),
+              width: double.infinity,
+              leading: const Icon(LucideIcons.square),
+              title: const Text('Stop'),
+              onPressed: () {
+                Navigator.of(menuContext).pop();
+                widget.onStop?.call();
+              },
+            ),
+            LdListItem(
+              key: const ValueKey('ld-compose-menu-send-now'),
+              width: double.infinity,
+              disabled: !_canSend,
+              leading: const Icon(LucideIcons.arrowUp),
+              title: const Text('Send now'),
+              onPressed: () {
+                Navigator.of(menuContext).pop();
+                _handleSendNow();
+              },
+            ),
+          ],
+        ),
+      ),
+      builder: (context, isShuttle, trigger, isOpen, child) => sendButton,
     );
   }
 

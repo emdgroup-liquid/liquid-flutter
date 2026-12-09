@@ -1,10 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
+/// Marks whether the conversation piece currently being built was inserted
+/// after the transcript was first shown.
+///
+/// [LdConversation] wraps each row in this scope. Items present on the first
+/// non-empty build (history, restored sessions, seed content) report `false`,
+/// while pieces appended by a running turn report `true` for their first
+/// frame. Bubbles use it to play their entrance animation only for genuinely
+/// new content instead of every time a row mounts — for example when a long
+/// transcript is scrolled and rows are rebuilt.
+class LdConversationEntrance extends InheritedWidget {
+  final bool isNew;
+
+  const LdConversationEntrance({
+    super.key,
+    required this.isNew,
+    required super.child,
+  });
+
+  /// Whether the enclosing conversation piece is newly inserted.
+  ///
+  /// Defaults to `false` when there is no [LdConversation] ancestor.
+  static bool isNewOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<LdConversationEntrance>()
+            ?.isNew ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(LdConversationEntrance oldWidget) =>
+      oldWidget.isNew != isNew;
+}
+
 /// Fade / slide / size-open entrance for conversation rows (agent pieces).
 ///
 /// Opt-in, like [LdSendFlyTarget]: wrap newly inserted items so seed content
-/// does not animate on first paint. Respects [ldDisableAnimations].
+/// does not animate on first paint. Respects [ldDisableAnimations]. The
+/// default [LdConversation] bubbles gate their own reveals through
+/// [LdConversationEntrance]; use this wrapper for custom rows.
 class LdConversationAppear extends StatefulWidget {
   final Widget child;
   final Duration duration;

@@ -47,6 +47,7 @@ class LdContextMenu extends StatefulWidget {
     this.listenForTaps = true,
     this.visible,
     this.disabled = false,
+    this.longPressOnDesktop = false,
     this.positionMode = LdContextPositionMode.auto,
     this.child,
     this.triggerColor,
@@ -58,6 +59,12 @@ class LdContextMenu extends StatefulWidget {
   final bool placeAboveTrigger;
 
   final bool disabled;
+
+  /// Whether holding the trigger opens the menu on desktop platforms too.
+  ///
+  /// Touch platforms always open on long-press. The default (`false`) leaves
+  /// desktop long-press to the trigger so it can drive other interactions.
+  final bool longPressOnDesktop;
 
   final bool dismissOnOutsideTap;
 
@@ -176,10 +183,12 @@ class LdContextMenuState extends State<LdContextMenu> {
         open(globalPosition: details.globalPosition);
       },
       onLongPressStart: (details) {
-        if (!_mobile) {
+        if (!_mobile && !widget.longPressOnDesktop) {
           return;
         }
-        LdHaptics.vibrate(HapticsType.heavy);
+        if (_mobile) {
+          LdHaptics.vibrate(HapticsType.heavy);
+        }
         open(globalPosition: details.globalPosition);
       },
       child: widget.builder(

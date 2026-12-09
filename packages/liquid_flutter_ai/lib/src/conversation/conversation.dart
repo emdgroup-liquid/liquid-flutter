@@ -9,8 +9,10 @@ import 'package:liquid_flutter_ai/src/bubbles/tool_call.dart';
 import 'package:liquid_flutter_ai/src/bubbles/turn_error.dart';
 import 'package:liquid_flutter_ai/src/bubbles/user_bubble.dart';
 import 'package:liquid_flutter_ai/src/conversation/approval_actions.dart';
+import 'package:liquid_flutter_ai/src/conversation/appear.dart';
 import 'package:liquid_flutter_ai/src/conversation/group_items.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
+import 'package:liquid_flutter_ai/src/models/outgoing.dart';
 import 'package:liquid_flutter_ai/src/send/outgoing_scope.dart';
 import 'package:scroll_velocity_notifier/scroll_velocity_notifier.dart';
 
@@ -117,8 +119,14 @@ class LdConversation extends StatefulWidget {
     LdToolCallOverrideResolver? toolCallOverride,
     LdToolCallPressedCallback? onToolCallPressed,
   }) {
+    // True only for pieces appended after the transcript was first shown.
+    final isNew = LdConversationEntrance.isNewOf(context);
+
     return switch (item) {
-      LdSystemPromptItem() => LdSystemPromptCard(item: item),
+      LdSystemPromptItem() => LdSystemPromptCard(
+        item: item,
+        animateAppear: isNew,
+      ),
       LdUserMessageItem() => LdUserBubble(
         text: item.text,
         attachments: item.attachments,
@@ -130,22 +138,32 @@ class LdConversation extends StatefulWidget {
           context,
           listen: false,
         )?.retryMessageAttachment(item.id, attachmentId),
+        onSendNow: () => LdOutgoingScope.maybeOf(
+          context,
+          listen: false,
+        )?.sendQueuedNow(item.id),
       ),
       LdAgentMarkdownItem(
         markdown: final markdown,
         isStreaming: final isStreaming,
       ) =>
-        LdAgentMarkdownReply(markdown: markdown, isStreaming: isStreaming),
+        LdAgentMarkdownReply(
+          markdown: markdown,
+          isStreaming: isStreaming,
+          animateAppear: isNew,
+        ),
       LdToolCallItem() =>
         toolCallOverride?.call(item)?.call(context) ??
             LdToolCallCard(
               item: item,
+              animateAppear: isNew,
               onPressed: onToolCallPressed == null
                   ? null
                   : () => onToolCallPressed(context, item),
             ),
       LdApprovalItem() => LdApprovalCard(
         item: item,
+        animateAppear: isNew,
         onApprove: approval?.onApprove == null
             ? null
             : () => approval!.onApprove!(item),
@@ -214,9 +232,24 @@ class _LdConversationState extends State<LdConversation> {
 
   var _historyRevealed = false;
 
+  /// Item ids appended by a running turn whose entrance animation should play
+  /// once. Seeded transcript items and history loaded after mount stay out of
+  /// this set so they render immediately.
+  final Set<String> _newItemIds = <String>{};
+
+  /// Whether the transcript has shown content at least once. Everything in the
+  /// first non-empty `items` list is treated as existing history.
+  var _itemsSeeded = false;
+
   ScrollController get _scrollController =>
       widget.scrollController ??
       (_ownedController ??= _BottomAnchoredScrollController());
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsSeeded = widget.items.isNotEmpty;
+  }
 
   @override
   void dispose() {
@@ -231,6 +264,44 @@ class _LdConversationState extends State<LdConversation> {
     if (oldWidget.hideBeforeIndex != widget.hideBeforeIndex) {
       _historyRevealed = false;
     }
+    _trackNewItems(oldWidget);
+  }
+
+  /// Marks pieces appended at the end of the transcript as new for one frame.
+  ///
+  /// Only append-only growth animates. A first non-empty list (async load),
+  /// history prepended above the transcript, reorders, and whole-transcript
+  /// swaps all render immediately.
+  void _trackNewItems(LdConversation oldWidget) {
+    if (!_itemsSeeded) {
+      if (widget.items.isNotEmpty) {
+        _itemsSeeded = true;
+      }
+      return;
+    }
+    final oldItems = oldWidget.items;
+    final newItems = widget.items;
+    if (oldItems.isEmpty || newItems.length <= oldItems.length) {
+      return;
+    }
+    for (var i = 0; i < oldItems.length; i++) {
+      if (oldItems[i].id != newItems[i].id) {
+        return;
+      }
+    }
+    final added = <String>{
+      for (var i = oldItems.length; i < newItems.length; i++) newItems[i].id,
+    };
+    if (added.isEmpty) {
+      return;
+    }
+    _newItemIds.addAll(added);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _newItemIds.removeAll(added);
+    });
   }
 
   int get _effectiveHideBefore {
@@ -339,47 +410,69 @@ class _LdConversationState extends State<LdConversation> {
       LdConversationItem item,
       bool isSingleton,
     ) {
-      if (item is LdToolCallItem) {
-        final override = toolCallOverride?.call(item);
-        if (override != null) {
-          return override(context);
-        }
-      }
-      if (widget.itemBuilder != null) {
-        return widget.itemBuilder!(context, item, isSingleton);
-      }
-      return LdConversation.defaultItemBuilder(
-        context,
-        item,
-        isSingleton,
-        approval: approval,
-        toolCallOverride: toolCallOverride,
-        onToolCallPressed: onToolCallPressed,
+      return LdConversationEntrance(
+        isNew: _newItemIds.contains(item.id),
+        child: Builder(
+          builder: (context) {
+            if (item is LdToolCallItem) {
+              final override = toolCallOverride?.call(item);
+              if (override != null) {
+                return override(context);
+              }
+            }
+            if (widget.itemBuilder != null) {
+              return widget.itemBuilder!(context, item, isSingleton);
+            }
+            return LdConversation.defaultItemBuilder(
+              context,
+              item,
+              isSingleton,
+              approval: approval,
+              toolCallOverride: toolCallOverride,
+              onToolCallPressed: onToolCallPressed,
+            );
+          },
+        ),
       );
     }
 
-    final visibleItems = _visibleItems;
+    // Queued user messages stay pinned below the streamed turn, regardless of
+    // where the host inserted them in the transcript.
+    final queuedItems = <LdConversationItem>[];
+    final pendingItems = <LdConversationItem>[];
+    for (final item in _visibleItems) {
+      if (item is LdUserMessageItem &&
+          item.delivery == LdMessageDelivery.queued) {
+        queuedItems.add(item);
+      } else {
+        pendingItems.add(item);
+      }
+    }
+
     final pinToolCall = toolCallOverride == null
         ? null
         : (LdToolCallItem item) => toolCallOverride(item) != null;
 
     final List<LdConversationVisualGroup> visualGroups;
     if (!widget.group) {
-      visualGroups = visibleItems
+      visualGroups = pendingItems
           .map<LdConversationVisualGroup>(LdConversationSingletonGroup.new)
           .toList();
     } else if (widget.grouper != null) {
-      visualGroups = widget.grouper!(visibleItems);
+      visualGroups = widget.grouper!(pendingItems);
     } else {
       visualGroups = groupConversationItems(
-        visibleItems,
+        pendingItems,
         pinToolCall: pinToolCall,
       );
     }
 
     // Items arrive oldest → newest and render top → bottom; the list auto-pins
     // to the newest content while the user is at (or near) the bottom.
-    final displayGroups = visualGroups;
+    final displayGroups = <LdConversationVisualGroup>[
+      ...visualGroups,
+      for (final item in queuedItems) LdConversationSingletonGroup(item),
+    ];
 
     final showReveal = _showRevealControl;
     final hasHostHeader = widget.header != null;
@@ -422,10 +515,7 @@ class _LdConversationState extends State<LdConversation> {
                 visualGroup,
                 resolvedItemBuilder,
               );
-        return KeyedSubtree(
-          key: ValueKey(visualGroup.key),
-          child: child,
-        );
+        return KeyedSubtree(key: ValueKey(visualGroup.key), child: child);
       }
 
       return KeyedSubtree(

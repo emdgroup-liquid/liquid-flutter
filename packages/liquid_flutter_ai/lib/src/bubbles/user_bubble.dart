@@ -14,6 +14,10 @@ class LdUserBubble extends StatelessWidget {
   final LdException? deliveryError;
   final VoidCallback? onRetry;
   final ValueChanged<String>? onRetryAttachment;
+
+  /// Promotes a queued message to immediate delivery.
+  final VoidCallback? onSendNow;
+
   final Widget? trailing;
 
   /// When true, expands to fill parent constraints (used by send-fly).
@@ -27,6 +31,7 @@ class LdUserBubble extends StatelessWidget {
     this.deliveryError,
     this.onRetry,
     this.onRetryAttachment,
+    this.onSendNow,
     this.trailing,
     this.fill = false,
   });
@@ -104,6 +109,9 @@ class LdUserBubble extends StatelessWidget {
   }
 
   Widget? _buildDelivery(BuildContext context) {
+    if (delivery == LdMessageDelivery.queued) {
+      return _buildQueued(context);
+    }
     final persistFailed = attachments.any(
       (attachment) => attachment.hasPersistError,
     );
@@ -113,6 +121,30 @@ class LdUserBubble extends StatelessWidget {
       return null;
     }
     return _buildSendError(context);
+  }
+
+  Widget _buildQueued(BuildContext context) {
+    final theme = LdTheme.of(context);
+    final sendNow = onSendNow;
+    return Row(
+      key: const ValueKey('ld-queued-message'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LdText.ls('Pending', color: theme.textMuted),
+        if (sendNow != null) ...[
+          ldHSpacerXS,
+          Tooltip(
+            message: 'Send now',
+            child: LdButton.ghost(
+              key: const ValueKey('ld-queued-send-now'),
+              size: LdSize.xs,
+              onPressed: sendNow,
+              child: const Icon(LucideIcons.arrowUp),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _buildSendError(BuildContext context) {
