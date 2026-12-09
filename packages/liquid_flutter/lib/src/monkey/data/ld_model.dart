@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/src/list/list_page.dart';
 import 'package:liquid_flutter/src/monkey/data/fetch_page_parameters.dart';
-import 'package:liquid_flutter/src/monkey/data/identifiable.dart';
+import 'package:liquid_flutter/src/core/identifiable.dart';
 import 'package:liquid_flutter/src/monkey/data/ld_fetch_reason.dart';
 import 'package:liquid_flutter/src/monkey/data/ld_list_cache.dart';
 import 'package:liquid_flutter/src/monkey/data/ld_list_cache_key.dart';
 import 'package:liquid_flutter/src/monkey/data/list_controller.dart';
-import 'package:liquid_flutter/src/monkey/sort/sort_option.dart';
+import 'package:liquid_flutter/src/core/ld_sort_option.dart';
 import 'package:meta/meta.dart';
 
 /// App-level data model for a monkey route.

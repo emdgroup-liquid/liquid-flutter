@@ -16,6 +16,7 @@ export 'src/choose/choose_input_trigger.dart';
 export 'src/choose/choose_linked_list_trigger.dart';
 export 'src/choose/choose_list_item_trigger.dart';
 export 'src/collapse.dart';
+export 'src/core/index.dart';
 export 'src/counter.dart';
 export 'src/color/color.dart';
 export 'src/color/palette.dart';
