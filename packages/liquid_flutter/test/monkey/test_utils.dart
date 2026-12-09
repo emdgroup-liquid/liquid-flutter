@@ -228,6 +228,7 @@ LdCallbackModel<TestItem, int, TestItem, TestItem> createTestModel({
   Future<TestItem> Function(BuildContext context, TestItem? newItem)? createItem,
   Future<void> Function(BuildContext context, Set<int> ids)? deleteBatch,
   Future<void> Function(BuildContext context, Map<int, TestItem> items)? updateBatch,
+  LdReorderItemCallback<TestItem, int>? reorderItem,
 }) {
   final items = initialItems ??
       [
@@ -259,6 +260,7 @@ LdCallbackModel<TestItem, int, TestItem, TestItem> createTestModel({
     createItem: createItem,
     deleteBatchFn: deleteBatch,
     updateBatchFn: updateBatch,
+    reorderItem: reorderItem,
   );
 }
 
@@ -274,6 +276,7 @@ LdListController<TestItem, int> createTestListController({
   Future<TestItem> Function(BuildContext context, TestItem? newItem)? createItem,
   Future<void> Function(BuildContext context, Set<int> ids)? deleteBatch,
   Future<void> Function(BuildContext context, Map<int, TestItem> items)? updateBatch,
+  LdReorderItemCallback<TestItem, int>? reorderItem,
 }) {
   return LdListController<TestItem, int>.fromModel(
     createTestModel(
@@ -285,6 +288,7 @@ LdListController<TestItem, int> createTestListController({
       createItem: createItem,
       deleteBatch: deleteBatch,
       updateBatch: updateBatch,
+      reorderItem: reorderItem,
     ),
     initialItems: initialItems != null ? [...(initialItems)] : null,
   );
