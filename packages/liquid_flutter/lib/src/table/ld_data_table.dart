@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
@@ -27,6 +29,19 @@ enum LdDataTableLayout {
 
   /// Always render Compact Rows.
   cards,
+}
+
+/// How many Rows an `LdDataTable` can have selected at once.
+enum LdDataTableSelectionMode {
+  /// Any number of Rows. Each Row renders a checkbox, and the header (or the
+  /// top of the Compact Rows) renders a control that selects or deselects all
+  /// currently loaded Rows.
+  multi,
+
+  /// At most one Row. Each Row renders a radio control and selecting a Row
+  /// replaces the previous selection. There is no select-all control because
+  /// it would contradict single-select.
+  single,
 }
 
 /// Builds the empty state of an `LdDataTable`.
@@ -75,6 +90,19 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// error). Header and body share one horizontal scroll context and the header
 /// stays pinned while the body scrolls vertically.
 ///
+/// Selection is opt-in through [onSelectionChange]: when it is provided every
+/// Row renders a leading selection control (a checkbox in
+/// [LdDataTableSelectionMode.multi], a radio in
+/// [LdDataTableSelectionMode.single]) and a leading selection column is added
+/// to the header and the body, including Compact Rows. Tapping the Row body
+/// still runs [onRowPressed] and never toggles selection; only the control
+/// does. The header control selects or deselects all *loaded* Rows.
+///
+/// Selection is controlled by [selectedIds] when it is non-null, otherwise the
+/// table keeps its own selection. Changes are reported as a `Set<IdType>` of
+/// row ids. Selected ids are never pruned when a Row is no longer loaded, so
+/// changing page or refreshing cannot silently drop a selection.
+///
 /// Column widths are content-driven: each Column is as wide as the widest of its
 /// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
 /// When the Columns are narrower than the pane a trailing filler absorbs the
@@ -120,6 +148,37 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// available on the passed row.
   final LdDataTableRowPressed<T>? onRowPressed;
 
+  /// How many rows can be selected at once.
+  ///
+  /// Defaults to [LdDataTableSelectionMode.multi], which renders checkboxes and
+  /// a select-all control. [LdDataTableSelectionMode.single] renders radio
+  /// controls and replaces the selection instead.
+  final LdDataTableSelectionMode selectionMode;
+
+  /// Externally controlled selection, or `null` for internal selection state.
+  ///
+  /// A non-null set controls which rows render as selected. The table never
+  /// mutates a controlled selection: [onSelectionChange] reports the requested
+  /// set and the parent decides whether to provide it back. Dropping control
+  /// (passing `null` again) seeds the internal selection from the last
+  /// controlled set.
+  final Set<IdType>? selectedIds;
+
+  /// Called with the new selection whenever a row control, a shift range or
+  /// the select-all control changes it.
+  ///
+  /// The reported set contains row [Identifiable.id]s, so callers can act on
+  /// them without inspecting widgets. Providing this callback is what enables
+  /// selection controls.
+  final ValueChanged<Set<IdType>>? onSelectionChange;
+
+  /// Whether the per-row selection controls are rendered.
+  ///
+  /// Defaults to `true`. Controls are only rendered when [onSelectionChange] is
+  /// provided; set this to `false` to hide them (for example while a detail
+  /// pane is open) and rebuild later to show them again.
+  final bool showSelectionControls;
+
   /// Optional override for the empty state. The header stays visible.
   final LdDataTableEmptyBuilder? emptyBuilder;
 
@@ -159,6 +218,10 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.onSortChange,
     this.density = LdTableDensity.normal,
     this.onRowPressed,
+    this.selectionMode = LdDataTableSelectionMode.multi,
+    this.selectedIds,
+    this.onSelectionChange,
+    this.showSelectionControls = true,
     this.emptyBuilder,
     this.loadingBuilder,
     this.errorBuilder,
@@ -184,6 +247,10 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     ValueChanged<LdSortOption<T, IdType>>? onSortChange,
     LdTableDensity density = LdTableDensity.normal,
     LdDataTableRowPressed<T>? onRowPressed,
+    LdDataTableSelectionMode selectionMode = LdDataTableSelectionMode.multi,
+    Set<IdType>? selectedIds,
+    ValueChanged<Set<IdType>>? onSelectionChange,
+    bool showSelectionControls = true,
     LdDataTableEmptyBuilder? emptyBuilder,
     LdDataTableLoadingBuilder<T>? loadingBuilder,
     LdDataTableErrorBuilder? errorBuilder,
@@ -201,6 +268,10 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       onSortChange: onSortChange,
       density: density,
       onRowPressed: onRowPressed,
+      selectionMode: selectionMode,
+      selectedIds: selectedIds,
+      onSelectionChange: onSelectionChange,
+      showSelectionControls: showSelectionControls,
       emptyBuilder: emptyBuilder,
       loadingBuilder: loadingBuilder,
       errorBuilder: errorBuilder,
@@ -226,6 +297,102 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   LdSortOption<T, IdType>? _internalSort;
 
   LdSortOption<T, IdType>? get _effectiveSort => widget.sort ?? _internalSort;
+
+  /// Selection used while [LdDataTable.selectedIds] is `null`.
+  ///
+  /// Ids are never pruned when a Row is no longer loaded, so page changes and
+  /// refreshes cannot silently drop a selection.
+  Set<IdType> _internalSelection = <IdType>{};
+
+  /// The row id a shift range extends from, or `null` before the first toggle.
+  IdType? _selectionAnchor;
+
+  /// The selection that is currently reflected by the table.
+  Set<IdType> get _selection => widget.selectedIds ?? _internalSelection;
+
+  /// Whether per-row selection controls are rendered.
+  bool get _showSelectionControls =>
+      widget.onSelectionChange != null && widget.showSelectionControls;
+
+  /// Whether every loaded Row is selected.
+  bool get _allLoadedSelected {
+    final rows = _loadedRows();
+    return rows.isNotEmpty && rows.every((row) => _selection.contains(row.id));
+  }
+
+  /// The ids of the loaded Rows between [anchor] and [target], inclusive.
+  ///
+  /// Indices come from the display order, so a range works in a sorted table.
+  Set<IdType> _rangeIds(IdType anchor, IdType target) {
+    final rows = _loadedRows();
+    final start = rows.indexWhere((row) => row.id == anchor);
+    final end = rows.indexWhere((row) => row.id == target);
+    if (start < 0 || end < 0) return <IdType>{};
+
+    return {
+      for (var index = math.min(start, end); index <= math.max(start, end); index++)
+        rows[index].id,
+    };
+  }
+
+  /// Toggles [row] from its selection control.
+  ///
+  /// Shift-clicking an unselected Row extends the selection from the last
+  /// toggled Row instead of toggling a single id. Single-select mode always
+  /// replaces the selection with the activated Row.
+  void _onRowSelectionChanged(T row, bool selected) {
+    final id = row.id;
+
+    if (widget.selectionMode == LdDataTableSelectionMode.single) {
+      _selectionAnchor = id;
+      if (_selection.length == 1 && _selection.contains(id)) return;
+      _applySelection({id});
+      return;
+    }
+
+    final anchor = _selectionAnchor;
+    if (selected && anchor != null && anchor != id && HardwareKeyboard.instance.isShiftPressed) {
+      final range = _rangeIds(anchor, id);
+      if (range.isEmpty) return;
+      _applySelection({..._selection, ...range});
+      return;
+    }
+
+    _selectionAnchor = id;
+    final next = {..._selection};
+    if (selected) {
+      next.add(id);
+    } else {
+      next.remove(id);
+    }
+    if (setEquals(next, _selection)) return;
+    _applySelection(next);
+  }
+
+  /// Selects or deselects every loaded Row, leaving unloaded ids untouched.
+  void _onSelectAllChanged(bool selected) {
+    final ids = {for (final row in _loadedRows()) row.id};
+    if (ids.isEmpty) return;
+
+    final next = {..._selection};
+    if (selected) {
+      next.addAll(ids);
+    } else {
+      next.removeAll(ids);
+    }
+
+    _selectionAnchor = null;
+    if (setEquals(next, _selection)) return;
+    _applySelection(next);
+  }
+
+  /// Publishes [next] to the parent and, when uncontrolled, to the table.
+  void _applySelection(Set<IdType> next) {
+    if (widget.selectedIds == null) {
+      setState(() => _internalSelection = next);
+    }
+    widget.onSelectionChange?.call(Set<IdType>.unmodifiable(next));
+  }
 
   /// Whether an initial fetch was attempted or the paginator arrived with data.
   ///
@@ -285,6 +452,11 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       // The parent released control: keep the last controlled sort as the
       // starting point for the table's own state.
       _internalSort = oldWidget.sort;
+    }
+    if (oldWidget.selectedIds != null && widget.selectedIds == null) {
+      // The parent released selection control: keep the last controlled ids as
+      // the starting point for the table's own state.
+      _internalSelection = {...oldWidget.selectedIds!};
     }
     if (!identical(oldWidget.paginator, widget.paginator)) {
       oldWidget.paginator.removeListener(_onPaginatorChanged);
@@ -545,7 +717,9 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           final hasBoundedHeight = constraints.hasBoundedHeight;
           final viewportWidth = constraints.maxWidth;
           final widths = _resolveColumnWidths(theme, viewportWidth);
-          final contentWidth = widths.fold<double>(0, (sum, width) => sum + width);
+          final selectionWidth = _showSelectionControls ? _selectionColumnWidth(theme) : 0.0;
+          final contentWidth =
+              selectionWidth + widths.fold<double>(0, (sum, width) => sum + width);
           // Append a trailing filler when the table is narrower than the
           // pane instead of stretching honest content widths.
           final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
@@ -568,6 +742,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                         columns: widget.columns,
                         density: widget.density,
                         widths: widths,
+                        selectionWidth: selectionWidth,
+                        allSelected: _allLoadedSelected,
+                        onSelectAllChanged: _showSelectionControls &&
+                                widget.selectionMode == LdDataTableSelectionMode.multi
+                            ? _onSelectAllChanged
+                            : null,
                         hasFiller: hasFiller,
                         sortDirectionFor: _sortDirectionFor,
                         onSortColumn: _cycleSort,
@@ -578,6 +758,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                             context,
                             bounded: true,
                             widths: widths,
+                            selectionWidth: selectionWidth,
                             hasFiller: hasFiller,
                           ),
                         )
@@ -586,6 +767,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                           context,
                           bounded: false,
                           widths: widths,
+                          selectionWidth: selectionWidth,
                           hasFiller: hasFiller,
                         ),
                     ],
@@ -655,6 +837,22 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
     final gap = theme.paddingSize(size: LdSize.s);
     return [
+      if (_showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi)
+        SliverPadding(
+          padding: theme.pad(size: LdSize.m).copyWith(bottom: 0),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _LdDataTableSelectionControl(
+                controlKey: const ValueKey('ld-data-table-select-all'),
+                mode: widget.selectionMode,
+                checked: _allLoadedSelected,
+                semanticsLabel: LiquidLocalizations.of(context).select,
+                onChanged: _onSelectAllChanged,
+              ),
+            ),
+          ),
+        ),
       SliverPadding(
         padding: theme.pad(size: LdSize.m),
         sliver: SliverList.builder(
@@ -670,6 +868,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                 density: widget.density,
                 isOdd: index.isOdd,
                 onRowPressed: widget.onRowPressed,
+                showSelectionControl: _showSelectionControls,
+                selectionMode: widget.selectionMode,
+                isSelected: _selection.contains(row.id),
+                onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
               ),
             );
           },
@@ -729,6 +931,15 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     final content = _contentWidths[column.name] ?? fallback;
     final maxWidth = column.maxWidth;
     return (maxWidth == null ? content : math.min(content, maxWidth)) + padding;
+  }
+
+  /// Width of the leading selection column.
+  ///
+  /// The control has a fixed size, so the width is derived from the theme
+  /// instead of a measurement pass, but it participates in the table width and
+  /// in the header, row and skeleton layouts so every Column stays aligned.
+  double _selectionColumnWidth(LdTheme theme) {
+    return _selectionControlSize(theme) + theme.paddingSize(size: LdSize.s) * 2;
   }
 
   /// Lays out header labels and the Cells of not-yet-measured rows at unbounded
@@ -808,18 +1019,25 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     BuildContext context, {
     required bool bounded,
     required List<double> widths,
+    required double selectionWidth,
     required bool hasFiller,
   }) {
     return CustomScrollView(
       shrinkWrap: !bounded,
       physics: bounded ? null : const NeverScrollableScrollPhysics(),
-      slivers: _buildBodySlivers(context, widths: widths, hasFiller: hasFiller),
+      slivers: _buildBodySlivers(
+        context,
+        widths: widths,
+        selectionWidth: selectionWidth,
+        hasFiller: hasFiller,
+      ),
     );
   }
 
   List<Widget> _buildBodySlivers(
     BuildContext context, {
     required List<double> widths,
+    required double selectionWidth,
     required bool hasFiller,
   }) {
     if (widget.paginator.hasError) {
@@ -830,14 +1048,22 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
 
     if (widget.paginator.totalItems == 0) {
       if (widget.paginator.busy || !_didAttemptInitialFetch) {
-        return _buildLoadingSlivers(context, widths: widths);
+        return _buildLoadingSlivers(
+          context,
+          widths: widths,
+          selectionWidth: selectionWidth,
+        );
       }
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
     final rows = _loadedRows();
     if (rows.isEmpty) {
-      return _buildLoadingSlivers(context, widths: widths);
+      return _buildLoadingSlivers(
+        context,
+        widths: widths,
+        selectionWidth: selectionWidth,
+      );
     }
 
     return [
@@ -856,9 +1082,14 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
                 columns: widget.columns,
                 density: widget.density,
                 widths: widths,
+                selectionWidth: selectionWidth,
                 hasFiller: hasFiller,
                 isOdd: index.isOdd,
                 onRowPressed: widget.onRowPressed,
+                showSelectionControl: _showSelectionControls,
+                selectionMode: widget.selectionMode,
+                isSelected: _selection.contains(row.id),
+                onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
               ),
             ],
           );
@@ -877,6 +1108,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   List<Widget> _buildLoadingSlivers(
     BuildContext context, {
     required List<double> widths,
+    required double selectionWidth,
   }) {
     if (widget.loadingBuilder != null) {
       return [
@@ -888,6 +1120,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         columns: widget.columns,
         density: widget.density,
         widths: widths,
+        selectionWidth: selectionWidth,
         rowCount: widget.loadingRowCount,
         showSeparators: widget.showSeparators,
       ),
@@ -941,6 +1174,17 @@ class _LdDataTableHeader<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+
+  /// Width of the leading selection column, or `0` when selection is hidden.
+  final double selectionWidth;
+
+  /// Whether every loaded Row is selected.
+  final bool allSelected;
+
+  /// Selects or deselects all loaded Rows, or `null` when no header control is
+  /// rendered (single-select mode or hidden selection).
+  final ValueChanged<bool>? onSelectAllChanged;
+
   final bool hasFiller;
   final LdSortOptionDirection? Function(LdDataTableColumn<T> column) sortDirectionFor;
   final ValueChanged<LdDataTableColumn<T>> onSortColumn;
@@ -949,6 +1193,9 @@ class _LdDataTableHeader<T> extends StatelessWidget {
     required this.columns,
     required this.density,
     required this.widths,
+    required this.selectionWidth,
+    required this.allSelected,
+    required this.onSelectAllChanged,
     required this.hasFiller,
     required this.sortDirectionFor,
     required this.onSortColumn,
@@ -970,6 +1217,7 @@ class _LdDataTableHeader<T> extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (selectionWidth > 0) _buildSelectionCell(context),
           for (var index = 0; index < columns.length; index++)
             SizedBox(
               width: widths[index],
@@ -991,6 +1239,25 @@ class _LdDataTableHeader<T> extends StatelessWidget {
           if (hasFiller) const Spacer(),
         ],
       ),
+    );
+  }
+
+  /// Leading header cell that hosts the select-all control.
+  Widget _buildSelectionCell(BuildContext context) {
+    final selectAll = onSelectAllChanged;
+    return SizedBox(
+      width: selectionWidth,
+      child: selectAll == null
+          ? const SizedBox.shrink()
+          : _LdDataTableSelectionCell(
+              child: _LdDataTableSelectionControl(
+                controlKey: const ValueKey('ld-data-table-select-all'),
+                mode: LdDataTableSelectionMode.multi,
+                checked: allSelected,
+                semanticsLabel: LiquidLocalizations.of(context).select,
+                onChanged: selectAll,
+              ),
+            ),
     );
   }
 }
@@ -1095,9 +1362,14 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+  final double selectionWidth;
   final bool hasFiller;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
+  final bool showSelectionControl;
+  final LdDataTableSelectionMode selectionMode;
+  final bool isSelected;
+  final ValueChanged<bool> onSelectionChanged;
 
   const _LdDataTableRow({
     super.key,
@@ -1105,9 +1377,14 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
     required this.columns,
     required this.density,
     required this.widths,
+    required this.selectionWidth,
     required this.hasFiller,
     required this.isOdd,
     required this.onRowPressed,
+    required this.showSelectionControl,
+    required this.selectionMode,
+    required this.isSelected,
+    required this.onSelectionChanged,
   });
 
   @override
@@ -1123,6 +1400,19 @@ class _LdDataTableRow<T extends Identifiable<IdType>, IdType> extends StatelessW
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if (showSelectionControl)
+              SizedBox(
+                width: selectionWidth,
+                child: _LdDataTableSelectionCell(
+                  child: _LdDataTableSelectionControl(
+                    controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
+                    mode: selectionMode,
+                    checked: isSelected,
+                    semanticsLabel: LiquidLocalizations.of(context).select,
+                    onChanged: onSelectionChanged,
+                  ),
+                ),
+              ),
             for (var index = 0; index < columns.length; index++)
               SizedBox(
                 width: widths[index],
@@ -1195,6 +1485,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+  final double selectionWidth;
   final int rowCount;
   final bool showSeparators;
 
@@ -1202,6 +1493,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
     required this.columns,
     required this.density,
     required this.widths,
+    required this.selectionWidth,
     required this.rowCount,
     required this.showSeparators,
   });
@@ -1220,6 +1512,7 @@ class _LdDataTableLoading<T> extends StatelessWidget {
               columns: columns,
               density: density,
               widths: widths,
+              selectionWidth: selectionWidth,
             ),
           ],
         );
@@ -1232,11 +1525,13 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
   final List<LdDataTableColumn<T>> columns;
   final LdTableDensity density;
   final List<double> widths;
+  final double selectionWidth;
 
   const _LdDataTableSkeletonRow({
     required this.columns,
     required this.density,
     required this.widths,
+    required this.selectionWidth,
   });
 
   @override
@@ -1250,6 +1545,20 @@ class _LdDataTableSkeletonRow<T> extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (selectionWidth > 0)
+            SizedBox(
+              width: selectionWidth,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: padding),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: LdAnimatedLoadingGradient(
+                    height: _selectionControlSize(theme),
+                    width: _selectionControlSize(theme),
+                  ),
+                ),
+              ),
+            ),
           for (var index = 0; index < columns.length; index++)
             SizedBox(
               width: widths[index],
@@ -1321,6 +1630,10 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
   final LdTableDensity density;
   final bool isOdd;
   final LdDataTableRowPressed<T>? onRowPressed;
+  final bool showSelectionControl;
+  final LdDataTableSelectionMode selectionMode;
+  final bool isSelected;
+  final ValueChanged<bool> onSelectionChanged;
 
   const _LdDataTableCompactRow({
     super.key,
@@ -1329,6 +1642,10 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     required this.density,
     required this.isOdd,
     required this.onRowPressed,
+    required this.showSelectionControl,
+    required this.selectionMode,
+    required this.isSelected,
+    required this.onSelectionChanged,
   });
 
   @override
@@ -1345,18 +1662,35 @@ class _LdDataTableCompactRow<T extends Identifiable<IdType>, IdType> extends Sta
     final labelStyle = ldBuildTextStyle(theme, LdTextType.label, LdSize.s, color: theme.textMuted);
     final valueStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
 
-    // The title keeps its own line so a leading selection control (#215),
-    // reorder grip (#218) and trailing actions (#217) can join it later. The
-    // touchable surface below owns the row's focus node, which #219 can lift.
+    // The title keeps its own line so a leading selection control (#215) and
+    // trailing actions (#217) can join it later. The touchable surface below
+    // owns the card's focus node, which #219 can lift.
     final content = LdAutoSpace(
       defaultSpacing: spacing,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DefaultTextStyle(
-          style: titleStyle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showSelectionControl) ...[
+              _LdDataTableSelectionControl(
+                controlKey: ValueKey<String>('ld-data-table-select-${row.id}'),
+                mode: selectionMode,
+                checked: isSelected,
+                semanticsLabel: LiquidLocalizations.of(context).select,
+                onChanged: onSelectionChanged,
+              ),
+              SizedBox(width: theme.paddingSize(size: spacing)),
+            ],
+            Expanded(
+              child: DefaultTextStyle(
+                style: titleStyle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                child: (titleColumn.compactCell ?? titleColumn.cell)(context, row),
+              ),
+            ),
+          ],
         ),
         for (final column in detailColumns)
           _LdDataTableCompactLine(
@@ -1484,6 +1818,74 @@ class _LdDataTableCompactSkeleton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Size of the checkbox or radio used to select a Row.
+double _selectionControlSize(LdTheme theme) => theme.labelSize(LdSize.s) * 1.5;
+
+/// Pads a selection control inside its leading table cell.
+class _LdDataTableSelectionCell extends StatelessWidget {
+  final Widget child;
+
+  const _LdDataTableSelectionCell({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: theme.paddingSize(size: LdSize.s)),
+      child: Align(alignment: Alignment.centerLeft, child: child),
+    );
+  }
+}
+
+/// The control that toggles one Row (or every loaded Row) in or out of the
+/// selection.
+///
+/// Multi-select renders a checkbox, single-select a radio. The control only
+/// reports through [onChanged]; it has no internal state, so a controlled
+/// selection is always reflected exactly as the parent provides it.
+class _LdDataTableSelectionControl extends StatelessWidget {
+  final LdDataTableSelectionMode mode;
+  final bool checked;
+  final String semanticsLabel;
+  final ValueChanged<bool> onChanged;
+
+  /// Key applied to the public checkbox/radio widget, so callers can target a
+  /// Row's control without reaching into private widgets.
+  final Key? controlKey;
+
+  const _LdDataTableSelectionControl({
+    required this.mode,
+    required this.checked,
+    required this.semanticsLabel,
+    required this.onChanged,
+    this.controlKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final control = mode == LdDataTableSelectionMode.single
+        ? LdRadio(
+            key: controlKey,
+            checked: checked,
+            size: LdSize.s,
+            onChanged: (_) => onChanged(true),
+          )
+        : LdCheckbox(
+            key: controlKey,
+            checked: checked,
+            size: LdSize.s,
+            onChanged: onChanged,
+          );
+
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      checked: checked,
+      child: ExcludeSemantics(child: control),
     );
   }
 }
