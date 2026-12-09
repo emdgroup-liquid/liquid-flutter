@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -42,6 +43,27 @@ enum LdDataTableSelectionMode {
   /// replaces the previous selection. There is no select-all control because
   /// it would contradict single-select.
   single,
+}
+
+/// How an `LdDataTable` moves through a paginated data source.
+enum LdDataTablePaginationMode {
+  /// Rows load continuously as the user scrolls towards the end. The default.
+  ///
+  /// The table renders a skeleton for every slot up to
+  /// [LdPaginator.totalItems] that has not been loaded yet and asks the
+  /// paginator for the page behind it, reusing the same gap-fill trigger as
+  /// [LdList]. Unloaded slots keep the table's height stable and an end loader
+  /// appears while a further page is on its way.
+  scroll,
+
+  /// Only the current page is visible. A compact footer offers previous and
+  /// next navigation, the visible range and an optional page-size choice.
+  ///
+  /// The page size follows [LdPaginator.pageSize]. Provide [pageSizeOptions]
+  /// together with [onPageSizeChanged] to let the user change it; the callback
+  /// receives the requested size and is expected to rebuild the paginator with
+  /// that size. The table resets to the first page when the size changes.
+  paged,
 }
 
 /// Builds the empty state of an `LdDataTable`.
@@ -102,6 +124,14 @@ typedef LdDataTableRowPressed<T> = void Function(BuildContext context, T row);
 /// table keeps its own selection. Changes are reported as a `Set<IdType>` of
 /// row ids. Selected ids are never pruned when a Row is no longer loaded, so
 /// changing page or refreshing cannot silently drop a selection.
+///
+/// Pagination defaults to [LdDataTablePaginationMode.scroll], which renders a
+/// skeleton for every unloaded slot up to [LdPaginator.totalItems] and asks the
+/// paginator for the page behind it as the slot becomes visible. Set
+/// [pagination] to [LdDataTablePaginationMode.paged] to show one page at a time
+/// with previous/next navigation, the visible range and an optional page-size
+/// choice. Sorting, filtering (through a paginator refresh) or changing the
+/// page size returns paging to the first page; selected ids are kept.
 ///
 /// Column widths are content-driven: each Column is as wide as the widest of its
 /// header label and all loaded Cells, clamped to [LdDataTableColumn.maxWidth].
@@ -191,6 +221,28 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
   /// Retry configuration for the error state.
   final LdRetryConfig? retryConfig;
 
+  /// How the table moves through a paginated data source.
+  ///
+  /// Defaults to [LdDataTablePaginationMode.scroll], which loads further pages
+  /// as the user reaches the end. [LdDataTablePaginationMode.paged] shows one
+  /// page at a time with a footer for navigation.
+  final LdDataTablePaginationMode pagination;
+
+  /// Page sizes offered in the paged mode footer.
+  ///
+  /// Only used together with [onPageSizeChanged]. The table itself never
+  /// mutates [LdPaginator.pageSize]; the callback lets the caller rebuild or
+  /// replace the paginator with the requested size. The table resets to the
+  /// first page when the size changes.
+  final List<int>? pageSizeOptions;
+
+  /// Called when the user picks a page size from the paged mode footer.
+  ///
+  /// Rebuild the paginator with the new [LdPaginator.pageSize] in response. The
+  /// table already reset its page index to the first page before this callback
+  /// runs.
+  final ValueChanged<int>? onPageSizeChanged;
+
   /// Number of skeleton rows rendered while no rows are available.
   final int loadingRowCount;
 
@@ -226,6 +278,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     this.loadingBuilder,
     this.errorBuilder,
     this.retryConfig,
+    this.pagination = LdDataTablePaginationMode.scroll,
+    this.pageSizeOptions,
+    this.onPageSizeChanged,
     this.loadingRowCount = 5,
     this.showSeparators = true,
     this.layout = LdDataTableLayout.auto,
@@ -255,6 +310,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
     LdDataTableLoadingBuilder<T>? loadingBuilder,
     LdDataTableErrorBuilder? errorBuilder,
     LdRetryConfig? retryConfig,
+    LdDataTablePaginationMode pagination = LdDataTablePaginationMode.scroll,
+    List<int>? pageSizeOptions,
+    ValueChanged<int>? onPageSizeChanged,
     int loadingRowCount = 5,
     bool showSeparators = true,
     LdDataTableLayout layout = LdDataTableLayout.auto,
@@ -276,6 +334,9 @@ class LdDataTable<T extends Identifiable<IdType>, IdType> extends StatefulWidget
       loadingBuilder: loadingBuilder,
       errorBuilder: errorBuilder,
       retryConfig: retryConfig,
+      pagination: pagination,
+      pageSizeOptions: pageSizeOptions,
+      onPageSizeChanged: onPageSizeChanged,
       loadingRowCount: loadingRowCount,
       showSeparators: showSeparators,
       layout: layout,
@@ -314,24 +375,23 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   bool get _showSelectionControls =>
       widget.onSelectionChange != null && widget.showSelectionControls;
 
-  /// Whether every loaded Row is selected.
+  /// Whether every Row the user can currently see is selected.
   bool get _allLoadedSelected {
-    final rows = _loadedRows();
+    final rows = _displayRows();
     return rows.isNotEmpty && rows.every((row) => _selection.contains(row.id));
   }
 
-  /// The ids of the loaded Rows between [anchor] and [target], inclusive.
+  /// The ids of the visible Rows between [anchor] and [target], inclusive.
   ///
   /// Indices come from the display order, so a range works in a sorted table.
   Set<IdType> _rangeIds(IdType anchor, IdType target) {
-    final rows = _loadedRows();
+    final rows = _displayRows();
     final start = rows.indexWhere((row) => row.id == anchor);
     final end = rows.indexWhere((row) => row.id == target);
     if (start < 0 || end < 0) return <IdType>{};
 
     return {
-      for (var index = math.min(start, end); index <= math.max(start, end); index++)
-        rows[index].id,
+      for (var index = math.min(start, end); index <= math.max(start, end); index++) rows[index].id,
     };
   }
 
@@ -369,9 +429,9 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     _applySelection(next);
   }
 
-  /// Selects or deselects every loaded Row, leaving unloaded ids untouched.
+  /// Selects or deselects every visible Row, leaving other ids untouched.
   void _onSelectAllChanged(bool selected) {
-    final ids = {for (final row in _loadedRows()) row.id};
+    final ids = {for (final row in _displayRows()) row.id};
     if (ids.isEmpty) return;
 
     final next = {..._selection};
@@ -427,6 +487,52 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// measured from scratch.
   int? _measuredTotalItems;
 
+  /// Drives gap-fill requests in scroll mode and page requests in paged mode.
+  ///
+  /// Reuses the same helper as [LdList], so page-size normalization and the
+  /// paginator's debounce behavior are identical in both components.
+  late LdPaginatorScrollTrigger<T, IdType> _scrollTrigger;
+
+  /// Zero-based index of the visible page in [LdDataTablePaginationMode.paged].
+  ///
+  /// Ignored in scroll mode. The effective page size is always
+  /// [LdPaginator.pageSize].
+  int _pageIndex = 0;
+
+  /// Whether the last build saw an error, used to re-arm page requests after
+  /// the error clears.
+  bool _hadError = false;
+
+  /// Whether a controlled refresh was already observed.
+  ///
+  /// A refresh replaces the result set (filters, sort or manual refresh), so
+  /// paging has to start over even when the total happens to stay the same.
+  bool _wasControlledRefresh = false;
+
+  /// Number of loaded Rows at the last build.
+  ///
+  /// A change means a page was inserted or the data set was replaced, so gap
+  /// requests may target new pages and the trigger has to be re-armed.
+  int? _loadedItemCount;
+
+  int get _pageSize => widget.paginator.pageSize;
+
+  int get _pageCount {
+    final total = widget.paginator.totalItems;
+    if (total <= 0) return 1;
+    return math.max(1, (total + _pageSize - 1) ~/ _pageSize);
+  }
+
+  int get _pageOffset => _pageIndex * _pageSize;
+
+  bool get _isPaged => widget.pagination == LdDataTablePaginationMode.paged;
+
+  /// Whether the paged footer is rendered.
+  ///
+  /// The footer needs a known range, so it is hidden while loading the first
+  /// page, in the empty state and on error — the header stays visible instead.
+  bool get _showPagedFooter => _isPaged && widget.paginator.totalItems > 0 && !widget.paginator.hasError;
+
   @override
   void initState() {
     super.initState();
@@ -436,6 +542,10 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
     _didAttemptInitialFetch = _paginatorHasData;
     _measuredTotalItems = widget.paginator.totalItems;
+    _hadError = widget.paginator.hasError;
+    _wasControlledRefresh = widget.paginator.isControlledRefresh;
+    _loadedItemCount = widget.paginator.currentItemCount;
+    _scrollTrigger = LdPaginatorScrollTrigger<T, IdType>(widget.paginator);
     widget.paginator.addListener(_onPaginatorChanged);
   }
 
@@ -458,14 +568,48 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       // the starting point for the table's own state.
       _internalSelection = {...oldWidget.selectedIds!};
     }
+    if (!_sameSort(oldWidget.sort, widget.sort)) {
+      // A new sort means a new result set, so paging has to start over.
+      _resetPageIndex();
+    }
+    if (!identical(oldWidget.paginator, widget.paginator) || oldWidget.pagination != widget.pagination) {
+      _resetPageIndex();
+    }
     if (!identical(oldWidget.paginator, widget.paginator)) {
       oldWidget.paginator.removeListener(_onPaginatorChanged);
       widget.paginator.addListener(_onPaginatorChanged);
+      _scrollTrigger = LdPaginatorScrollTrigger<T, IdType>(widget.paginator);
       _initialFetchScheduled = false;
       _didAttemptInitialFetch = _paginatorHasData;
       _measuredTotalItems = widget.paginator.totalItems;
+      _hadError = widget.paginator.hasError;
+      _wasControlledRefresh = widget.paginator.isControlledRefresh;
+      _loadedItemCount = widget.paginator.currentItemCount;
       _invalidateMeasurements();
       _scheduleInitialFetch();
+    }
+  }
+
+  /// Whether two options represent the same sort state.
+  bool _sameSort(LdSortOption<T, IdType>? a, LdSortOption<T, IdType>? b) {
+    if (a == null || b == null) return a == b;
+    return a.name == b.name && a.isOn == b.isOn && a.direction == b.direction;
+  }
+
+  /// Returns to the first page and forgets queued page requests.
+  void _resetPageIndex() {
+    _pageIndex = 0;
+    _scrollTrigger.reset();
+  }
+
+  /// Clamps the page index into the current result set.
+  void _clampPageIndex() {
+    final lastPage = _pageCount - 1;
+    if (_pageIndex > lastPage) {
+      _pageIndex = lastPage;
+    }
+    if (_pageIndex < 0) {
+      _pageIndex = 0;
     }
   }
 
@@ -485,7 +629,27 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     if (_measuredTotalItems != widget.paginator.totalItems) {
       _measuredTotalItems = widget.paginator.totalItems;
       _invalidateMeasurements();
+      // A replaced or reset data set invalidates both gap memory and page math.
+      _scrollTrigger.reset();
+      _clampPageIndex();
     }
+    if (_hadError != widget.paginator.hasError) {
+      _hadError = widget.paginator.hasError;
+      // Re-arm gap/page requests so a successful retry can fill them.
+      _scrollTrigger.reset();
+    }
+    if (_loadedItemCount != widget.paginator.currentItemCount) {
+      _loadedItemCount = widget.paginator.currentItemCount;
+      // A page arrived or the data set was replaced: new gaps may be exposed.
+      _scrollTrigger.reset();
+    }
+    if (widget.paginator.isControlledRefresh && !_wasControlledRefresh) {
+      // A refresh replaces the result set (for example after filtering), so
+      // paging has to start from the first page again.
+      _pageIndex = 0;
+      _scrollTrigger.reset();
+    }
+    _wasControlledRefresh = widget.paginator.isControlledRefresh;
     _updateRetryState();
     setState(() {});
   }
@@ -550,6 +714,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
             isOn: true,
           );
 
+    _resetPageIndex();
     widget.onSortChange?.call(next);
     if (widget.sort == null) {
       setState(() => _internalSort = next);
@@ -585,6 +750,130 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return directed != 0 ? directed : a.compareTo(b);
     });
     return [for (final index in order) rows[index]];
+  }
+
+  /// Whether rows are reordered locally instead of by a sort callback.
+  bool get _sortsLocally {
+    final sort = _effectiveSort;
+    return sort != null && sort.isOn && widget.onSortChange == null && _columnForSort(sort)?.comparator != null;
+  }
+
+  /// The Rows the user can currently act on.
+  ///
+  /// In scroll mode that is every loaded Row; in paged mode only the current
+  /// page. Selection ranges and the header select-all use this so they never
+  /// reach into a page the user cannot see.
+  List<T> _displayRows() {
+    if (!_isPaged) return _loadedRows();
+    return _pageRows();
+  }
+
+  /// The loaded Rows of the current page, in display order.
+  List<T> _pageRows() {
+    final map = widget.paginator.itemsMap;
+    final total = widget.paginator.totalItems;
+    final start = _pageOffset;
+    final end = math.min(start + _pageSize, total);
+
+    final rows = <T>[
+      for (var position = start; position < end; position++)
+        if (map[position]?.value != null) map[position]!.value as T,
+    ];
+
+    final sort = _effectiveSort;
+    if (_sortsLocally) {
+      final comparator = _columnForSort(sort!)!.comparator!;
+      return _stableSort(rows, comparator, sort.direction);
+    }
+    return rows;
+  }
+
+  /// The page slots the body renders, including not-yet-loaded gaps.
+  List<_LdDataTableSlot<T>> _slots() {
+    return _isPaged ? _pagedSlots() : _scrollSlots();
+  }
+
+  /// Slots for one page: only `[offset, offset + pageSize)` positions.
+  ///
+  /// A local sort reorders the loaded slots of this page; gaps keep their real
+  /// position so a pending fetch still targets the right page.
+  List<_LdDataTableSlot<T>> _pagedSlots() {
+    final map = widget.paginator.itemsMap;
+    final total = widget.paginator.totalItems;
+    final start = _pageOffset;
+    final end = math.min(start + _pageSize, total);
+
+    final slots = [
+      for (var position = start; position < end; position++)
+        _LdDataTableSlot<T>(position: position, item: map[position]),
+    ];
+
+    if (!_sortsLocally) return slots;
+
+    final sort = _effectiveSort!;
+    final comparator = _columnForSort(sort)!.comparator!;
+    final loaded = slots.where((slot) => slot.item?.value != null).toList()
+      ..sort((a, b) {
+        final result = comparator(a.item!.value as T, b.item!.value as T);
+        final directed = sort.direction == LdSortOptionDirection.desc ? -result : result;
+        return directed != 0 ? directed : a.position.compareTo(b.position);
+      });
+
+    return [
+      ...loaded,
+      ...slots.where((slot) => slot.item?.value == null),
+    ];
+  }
+
+  /// Slots for the whole loaded range, with a placeholder for every gap.
+  ///
+  /// Without a local sort the global position order is kept so a gap appears
+  /// exactly where its Row will land. With a local sort the loaded Rows move to
+  /// the top but keep their paginator position for pending-refresh requests;
+  /// the remaining slots still map to their real position.
+  List<_LdDataTableSlot<T>> _scrollSlots() {
+    final map = widget.paginator.itemsMap;
+    final total = widget.paginator.totalItems;
+
+    if (!_sortsLocally) {
+      return [
+        for (var position = 0; position < total; position++)
+          _LdDataTableSlot<T>(position: position, item: map[position]),
+      ];
+    }
+
+    final sort = _effectiveSort!;
+    final comparator = _columnForSort(sort)!.comparator!;
+    final loaded = map.entries.where((entry) => entry.value.value != null).toList()
+      ..sort((a, b) {
+        final result = comparator(a.value.value as T, b.value.value as T);
+        final directed = sort.direction == LdSortOptionDirection.desc ? -result : result;
+        return directed != 0 ? directed : a.key.compareTo(b.key);
+      });
+
+    return [
+      for (final entry in loaded) _LdDataTableSlot<T>(position: entry.key, item: entry.value),
+      for (var position = 0; position < total; position++)
+        if (map[position]?.value == null) _LdDataTableSlot<T>(position: position),
+    ];
+  }
+
+  /// Moves to [pageIndex] in paged mode, clamped to the available pages.
+  void _goToPage(int pageIndex) {
+    final clamped = pageIndex.clamp(0, _pageCount - 1).toInt();
+    if (clamped == _pageIndex) return;
+    setState(() => _pageIndex = clamped);
+    _scrollTrigger.reset();
+  }
+
+  /// Resets to the first page and reports the requested page size.
+  void _onPageSizeChanged(int size) {
+    if (size <= 0) return;
+    if (_pageIndex != 0) {
+      setState(() => _pageIndex = 0);
+    }
+    _scrollTrigger.reset();
+    widget.onPageSizeChanged?.call(size);
   }
 
   void _updateRetryState() {
@@ -725,7 +1014,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           final hasFiller = viewportWidth.isFinite && contentWidth < viewportWidth;
           final tableWidth = viewportWidth.isFinite ? math.max(viewportWidth, contentWidth) : contentWidth;
 
-          return Stack(
+          final table = Stack(
             children: [
               // Header and body live in a single horizontal viewport, so their
               // horizontal offsets can never drift apart. Only the body scrolls
@@ -777,6 +1066,19 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
               _buildMeasurementTree(context, theme, rows),
             ],
           );
+
+          if (!_showPagedFooter) return table;
+
+          // The footer spans the viewport rather than the (possibly wider)
+          // table content, so it never drifts with horizontal scrolling.
+          return Column(
+            mainAxisSize: hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasBoundedHeight) Expanded(child: table) else table,
+              _buildPaginationFooter(context),
+            ],
+          );
         },
       ),
     );
@@ -807,10 +1109,21 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// the table body so a Compact Row list works both as a pane and inside a
   /// scrolling page.
   Widget _buildCompactLayout(BuildContext context, {required bool bounded}) {
-    return CustomScrollView(
+    final scrollView = CustomScrollView(
       shrinkWrap: !bounded,
       physics: bounded ? null : const NeverScrollableScrollPhysics(),
       slivers: _buildCompactSlivers(context),
+    );
+
+    if (!_showPagedFooter) return scrollView;
+
+    return Column(
+      mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (bounded) Expanded(child: scrollView) else scrollView,
+        _buildPaginationFooter(context),
+      ],
     );
   }
 
@@ -830,11 +1143,13 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
-    final rows = _loadedRows();
-    if (rows.isEmpty) {
+    final slots = _slots();
+    if (slots.isEmpty) {
       return _buildCompactLoadingSlivers(theme);
     }
 
+    final loadedCount = slots.where((slot) => slot.item?.value != null).length;
+    final showEndLoader = !_isPaged && widget.paginator.busy && loadedCount < widget.paginator.totalItems;
     final gap = theme.paddingSize(size: LdSize.s);
     return [
       if (_showSelectionControls && widget.selectionMode == LdDataTableSelectionMode.multi)
@@ -856,11 +1171,27 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       SliverPadding(
         padding: theme.pad(size: LdSize.m),
         sliver: SliverList.builder(
-          itemCount: rows.length,
+          itemCount: slots.length,
           itemBuilder: (context, index) {
-            final row = rows[index];
+            final slot = slots[index];
+            final row = slot.item?.value;
+            final padding = EdgeInsets.only(top: index == 0 ? 0 : gap);
+
+            if (row == null) {
+              _scrollTrigger.requestPageForPosition(context, slot.position);
+              return Padding(
+                key: ValueKey('ld-data-table-slot-${slot.position}'),
+                padding: padding,
+                child: _LdDataTableCompactSkeleton(
+                  density: widget.density,
+                  lineCount: math.max(_compactColumns(widget.columns).length - 1, 0),
+                ),
+              );
+            }
+
+            _scrollTrigger.requestPendingRefresh(context, slot.position, slot.item!.state);
             return Padding(
-              padding: EdgeInsets.only(top: index == 0 ? 0 : gap),
+              padding: padding,
               child: _LdDataTableCompactRow<T, IdType>(
                 key: ValueKey<IdType>(row.id),
                 row: row,
@@ -877,6 +1208,12 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
           },
         ),
       ),
+      if (showEndLoader)
+        const SliverToBoxAdapter(
+          child: _LdDataTableLoadingMore(
+            key: ValueKey('ld-data-table-loading-more'),
+          ),
+        ),
     ];
   }
 
@@ -1057,8 +1394,8 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       return [SliverToBoxAdapter(child: _buildEmpty(context))];
     }
 
-    final rows = _loadedRows();
-    if (rows.isEmpty) {
+    final slots = _slots();
+    if (slots.isEmpty) {
       return _buildLoadingSlivers(
         context,
         widths: widths,
@@ -1066,36 +1403,86 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       );
     }
 
+    final loadedCount = slots.where((slot) => slot.item?.value != null).length;
+    final showEndLoader = !_isPaged && widget.paginator.busy && loadedCount < widget.paginator.totalItems;
+
     return [
       SliverList.builder(
-        itemCount: rows.length,
-        itemBuilder: (context, index) {
-          final row = rows[index];
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.showSeparators && index > 0) const LdDivider(),
-              _LdDataTableRow<T, IdType>(
-                key: ValueKey<IdType>(row.id),
-                row: row,
-                columns: widget.columns,
-                density: widget.density,
-                widths: widths,
-                selectionWidth: selectionWidth,
-                hasFiller: hasFiller,
-                isOdd: index.isOdd,
-                onRowPressed: widget.onRowPressed,
-                showSelectionControl: _showSelectionControls,
-                selectionMode: widget.selectionMode,
-                isSelected: _selection.contains(row.id),
-                onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
-              ),
-            ],
-          );
-        },
+        itemCount: slots.length,
+        itemBuilder: (context, index) => _buildSlot(
+          context,
+          slots[index],
+          index,
+          widths: widths,
+          selectionWidth: selectionWidth,
+          hasFiller: hasFiller,
+        ),
       ),
+      if (showEndLoader)
+        const SliverToBoxAdapter(
+          child: _LdDataTableLoadingMore(
+            key: ValueKey('ld-data-table-loading-more'),
+          ),
+        ),
     ];
+  }
+
+  /// Renders one global slot: a loaded Row or a skeleton with a gap request.
+  Widget _buildSlot(
+    BuildContext context,
+    _LdDataTableSlot<T> slot,
+    int index, {
+    required List<double> widths,
+    required double selectionWidth,
+    required bool hasFiller,
+  }) {
+    final item = slot.item;
+    final row = item?.value;
+
+    if (row == null) {
+      // Rendering a gap is what drives scroll pagination. The shared trigger
+      // collapses every slot of the same page into a single request.
+      _scrollTrigger.requestPageForPosition(context, slot.position);
+      return Column(
+        key: ValueKey('ld-data-table-slot-${slot.position}'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.showSeparators && index > 0) const LdDivider(),
+          _LdDataTableSkeletonRow<T>(
+            columns: widget.columns,
+            density: widget.density,
+            widths: widths,
+            selectionWidth: selectionWidth,
+          ),
+        ],
+      );
+    }
+
+    _scrollTrigger.requestPendingRefresh(context, slot.position, item!.state);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.showSeparators && index > 0) const LdDivider(),
+        _LdDataTableRow<T, IdType>(
+          key: ValueKey<IdType>(row.id),
+          row: row,
+          columns: widget.columns,
+          density: widget.density,
+          widths: widths,
+          selectionWidth: selectionWidth,
+          hasFiller: hasFiller,
+          isOdd: index.isOdd,
+          onRowPressed: widget.onRowPressed,
+          showSelectionControl: _showSelectionControls,
+          selectionMode: widget.selectionMode,
+          isSelected: _selection.contains(row.id),
+          onSelectionChanged: (selected) => _onRowSelectionChanged(row, selected),
+        ),
+      ],
+    );
   }
 
   Widget _buildEmpty(BuildContext context) {
@@ -1127,6 +1514,80 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     ];
   }
 
+  /// Compact footer for [LdDataTablePaginationMode.paged].
+  Widget _buildPaginationFooter(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final localizations = LiquidLocalizations.of(context);
+    final total = widget.paginator.totalItems;
+    final start = total == 0 ? 0 : math.min(_pageOffset + 1, total);
+    final end = math.min(_pageOffset + _pageSize, total);
+    final canGoPrevious = _pageIndex > 0;
+    final canGoNext = _pageIndex < _pageCount - 1;
+    final pageSizeOptions = widget.pageSizeOptions;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.surface,
+        border: Border(
+          top: BorderSide(color: theme.border, width: theme.borderWidth),
+        ),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.paddingSize(size: LdSize.s),
+        vertical: theme.paddingSize(size: LdSize.xs),
+      ),
+      child: Row(
+        children: [
+          LdText.ls(
+            localizations.paginationRange(start, end, total),
+            key: const ValueKey('ld-data-table-range'),
+          ),
+          const Spacer(),
+          if (pageSizeOptions != null && pageSizeOptions.isNotEmpty && widget.onPageSizeChanged != null) ...[
+            SizedBox(
+              width: 96,
+              child: LdSelect<int>(
+                key: const ValueKey('ld-data-table-page-size'),
+                size: LdSize.s,
+                value: _pageSize,
+                items: [
+                  for (final size in _pageSizeChoices(pageSizeOptions))
+                    LdSelectItem<int>(
+                      value: size,
+                      child: LdText.ps('$size'),
+                    ),
+                ],
+                onChanged: _onPageSizeChanged,
+              ),
+            ),
+            ldSpacerM,
+          ],
+          _PaginationButton(
+            buttonKey: const ValueKey('ld-data-table-previous-page'),
+            icon: LucideIcons.chevronLeft,
+            semanticsLabel: localizations.previousPage,
+            enabled: canGoPrevious,
+            onPressed: canGoPrevious ? () => _goToPage(_pageIndex - 1) : null,
+          ),
+          ldSpacerS,
+          _PaginationButton(
+            buttonKey: const ValueKey('ld-data-table-next-page'),
+            icon: LucideIcons.chevronRight,
+            semanticsLabel: localizations.nextPage,
+            enabled: canGoNext,
+            onPressed: canGoNext ? () => _goToPage(_pageIndex + 1) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Declared page sizes, always including the paginator's current page size.
+  List<int> _pageSizeChoices(List<int> options) {
+    final choices = {...options, _pageSize}.toList()..sort();
+    return choices;
+  }
+
   Widget _buildError(BuildContext context, LdException error) {
     if (widget.errorBuilder != null) {
       return widget.errorBuilder!(context, error, _onRefresh);
@@ -1138,6 +1599,72 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
         retryController: _retryController,
       ),
     ).padL();
+  }
+}
+
+/// One position in the table body.
+///
+/// A slot either holds a paginator item whose value is loaded, or it is a gap
+/// that renders a skeleton and requests the page behind [position].
+class _LdDataTableSlot<T extends Identifiable> {
+  final int position;
+  final LdPaginatorItem<T>? item;
+
+  const _LdDataTableSlot({required this.position, this.item});
+}
+
+/// Centered indicator appended below the Rows while another page loads.
+class _LdDataTableLoadingMore extends StatelessWidget {
+  const _LdDataTableLoadingMore({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Padding(
+      padding: theme.pad(size: LdSize.m),
+      child: Center(
+        child: LdAnimatedLoadingGradient(
+          height: theme.labelSize(LdSize.s),
+          width: theme.labelSize(LdSize.s) * 6,
+        ),
+      ),
+    );
+  }
+}
+
+/// Icon-only previous/next button of the paged footer.
+class _PaginationButton extends StatelessWidget {
+  final Key buttonKey;
+  final IconData icon;
+  final String semanticsLabel;
+  final bool enabled;
+  final VoidCallback? onPressed;
+
+  const _PaginationButton({
+    required this.buttonKey,
+    required this.icon,
+    required this.semanticsLabel,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: LdButton.outline(
+          key: buttonKey,
+          size: LdSize.s,
+          disabled: !enabled,
+          onPressed: onPressed ?? () {},
+          child: Icon(icon),
+        ),
+      ),
+    );
   }
 }
 

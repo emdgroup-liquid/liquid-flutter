@@ -158,6 +158,17 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get sortDescending => 'absteigend';
 
   @override
+  String paginationRange(Object start, Object end, Object total) {
+    return '$start–$end von $total';
+  }
+
+  @override
+  String get previousPage => 'Vorherige Seite';
+
+  @override
+  String get nextPage => 'Nächste Seite';
+
+  @override
   String get minimize => 'Minimize';
 
   @override
