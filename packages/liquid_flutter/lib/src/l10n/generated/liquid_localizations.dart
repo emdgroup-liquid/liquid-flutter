@@ -360,6 +360,18 @@ abstract class LiquidLocalizations {
   /// **'descending'**
   String get sortDescending;
 
+  /// No description provided for @notSorted.
+  ///
+  /// In en, this message translates to:
+  /// **'not sorted'**
+  String get notSorted;
+
+  /// No description provided for @rowMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Row moved to position {position}'**
+  String rowMoved(Object position);
+
   /// No description provided for @paginationRange.
   ///
   /// In en, this message translates to:

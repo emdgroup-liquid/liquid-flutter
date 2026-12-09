@@ -161,6 +161,14 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get sortDescending => 'absteigend';
 
   @override
+  String get notSorted => 'nicht sortiert';
+
+  @override
+  String rowMoved(Object position) {
+    return 'Zeile an Position $position verschoben';
+  }
+
+  @override
   String paginationRange(Object start, Object end, Object total) {
     return '$start–$end von $total';
   }
