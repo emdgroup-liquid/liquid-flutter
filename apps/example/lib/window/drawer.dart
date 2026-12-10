@@ -258,6 +258,12 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                       child: const Text("Movie"),
                     ),
                     LdDrawerItemSection(
+                      active: GoRouterState.of(context).uri.path.startsWith("/movie-table-demo"),
+                      leading: const Icon(LucideIcons.table),
+                      onPressed: () => _showPage(context, "/movie-table-demo"),
+                      child: const Text("Movie (Data Table)"),
+                    ),
+                    LdDrawerItemSection(
                       active: GoRouterState.of(context).uri.path.startsWith("/projects"),
                       leading: const Icon(LucideIcons.folder),
                       onPressed: () => _showPage(context, "/projects"),
