@@ -39,13 +39,8 @@ class _MonkeyArchDiagram extends StatelessWidget {
     final arrowColor = theme.textMuted;
     return Column(
       children: [
-        const _ArchLayer(
-          label: "Router / URL layer",
-          items: ["GoRouter", "URL state", "location lock", "deep links"],
-        ),
-        Center(
-          child: Icon(LucideIcons.arrowDown, color: arrowColor, size: 20),
-        ),
+        const _ArchLayer(label: "Router / URL layer", items: ["GoRouter", "URL state", "location lock", "deep links"]),
+        Center(child: Icon(LucideIcons.arrowDown, color: arrowColor, size: 20)),
         const _ArchLayer(
           label: "Widget layer",
           items: [
@@ -56,9 +51,7 @@ class _MonkeyArchDiagram extends StatelessWidget {
             "LdMonkeyBareChildAction",
           ],
         ),
-        Center(
-          child: Icon(LucideIcons.arrowDown, color: arrowColor, size: 20),
-        ),
+        Center(child: Icon(LucideIcons.arrowDown, color: arrowColor, size: 20)),
         const _ArchLayer(
           label: "Data layer",
           items: [
@@ -148,6 +141,12 @@ class MonkeyDemo extends StatelessWidget {
                   title: Text("Movie Demo"),
                   onPressed: () {
                     context.push("/movie-demo");
+                  },
+                ),
+                LdListItem.trailingForward(
+                  title: Text("Movie Demo (Data Table)"),
+                  onPressed: () {
+                    context.push("/movie-table-demo");
                   },
                 ),
               ],

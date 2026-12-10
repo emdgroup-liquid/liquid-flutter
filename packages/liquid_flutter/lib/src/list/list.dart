@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/intersperse.dart';
+import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:liquid_flutter/src/list/shuttle_safe_key.dart';
 import 'package:provider/provider.dart';
 
@@ -228,7 +229,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
   late final LdRetryController _retryController;
 
   final Map<IdType, GlobalKey> _itemKeys = {};
-  final Set<int> _pendingGapOffsets = {};
+  late LdPaginatorScrollTrigger<T, IdType> _scrollTrigger;
 
   @override
   void initState() {
@@ -242,6 +243,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
       _scrollController = ScrollController();
     }
 
+    _scrollTrigger = LdPaginatorScrollTrigger<T, IdType>(widget.paginator);
     _initializeRetryController();
     _setupDataListener();
   }
@@ -284,6 +286,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
     if (_shouldUpdateDataListener(oldWidget)) {
       oldWidget.paginator.removeListener(_onDataChange);
       widget.paginator.addListener(_onDataChange);
+      _scrollTrigger = LdPaginatorScrollTrigger<T, IdType>(widget.paginator);
     }
 
     if (widget.header != oldWidget.header) {
@@ -368,7 +371,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
     await Future.delayed(Duration.zero);
     if (!mounted) return;
 
-    _pendingGapOffsets.clear();
+    _scrollTrigger.reset();
     _updateRetryControllerState();
     _updateGroupedItems();
   }
@@ -503,11 +506,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
       return const SizedBox.shrink();
     }
 
-    final pageSize = widget.paginator.pageSize;
-    final normalizedOffset = (position ~/ pageSize) * pageSize;
-    if (_pendingGapOffsets.add(normalizedOffset)) {
-      widget.paginator.fetchPageAtOffset(context, position);
-    }
+    _scrollTrigger.requestPageForPosition(context, position);
 
     return _buildLoader(context, position);
   }
@@ -521,9 +520,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
 
     _itemKeys[item.value.id] ??= GlobalKey(debugLabel: "list${item.value.id}");
 
-    if (listEntry.item!.state == LdPaginatorItemState.pendingRefresh && !widget.paginator.isControlledRefresh) {
-      widget.paginator.fetchPageAtOffset(context, listEntry.position!);
-    }
+    _scrollTrigger.requestPendingRefresh(context, listEntry.position!, listEntry.item!.state);
 
     return LdShuttleSafeKey(
       childKey: _itemKeys[item.value.id]!,

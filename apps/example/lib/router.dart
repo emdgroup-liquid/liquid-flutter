@@ -154,6 +154,20 @@ class AppRouter {
             modelBuilder: (context, state) => movieModel(context),
           ),
 
+          ...buildMonkeyRoutes<MovieDemo, int>(
+            masterPath: "/movie-table-demo",
+            // A distinct item name keeps the generated route names unique
+            // (`movie-master` is already used by the list demo).
+            routeConfig: LdMonkeyRouteConfig.identifiableInt<MovieDemo>(itemName: "movieTable"),
+            sortOptionsBuilder: (_) async => movieSortOptions,
+            actions: movieActions,
+            filtersBuilder: buildMovieFilters,
+            detailPage: MovieDetailPage(),
+            detailInDialog: true,
+            masterPage: MovieTableMasterPage(),
+            modelBuilder: (context, state) => movieModel(context),
+          ),
+
           ...buildMonkeyRouteTree<Project, int>(
             masterPath: "/projects",
             root: MonkeyRouteNode<Project, int>(
@@ -375,7 +389,8 @@ class AppRouter {
           ),
           GoRoute(
             path: "/components/tooltip",
-            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
           ),
           GoRoute(
             path: "/components/avatar",

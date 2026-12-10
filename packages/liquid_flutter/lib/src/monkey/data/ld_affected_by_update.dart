@@ -1,22 +1,19 @@
-import 'package:flutter/widgets.dart';
-import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Returns whether changing [before] to [after] might change list membership or
-/// sort order for views that use this filter or sort option.
-///
-/// Used for cache invalidation and paginator layout decisions. Bias toward `true`
-/// — false negatives cause visible glitches.
-typedef LdAffectedByUpdate<T> = bool Function(T? before, T? after);
+import '../../core/identifiable.dart';
+import '../../core/ld_affected_by_update.dart';
+import '../../core/ld_sort_option.dart';
+import '../filter/ld_filter_option.dart';
+import '../monkey_sort_and_filter_state.dart';
+import 'ld_list_cache_key.dart';
 
-/// Evaluates [predicate], defaulting to `true` when unset (conservative).
-bool evaluateAffectedByUpdate<T>(
-  LdAffectedByUpdate<T>? predicate,
-  T? before,
-  T? after,
-) {
-  return predicate?.call(before, after) ?? true;
-}
+/// Re-export shim for backwards compatibility.
+///
+/// [LdAffectedByUpdate] and [evaluateAffectedByUpdate] now live in the neutral
+/// core module. Import `package:liquid_flutter/src/core/ld_affected_by_update.dart`
+/// for new code.
+export '../../core/ld_affected_by_update.dart';
 
 /// Whether an update may change list layout for the active filter/sort query.
 bool isLayoutAffectedByUpdate<T extends Identifiable<IdType>, IdType>({

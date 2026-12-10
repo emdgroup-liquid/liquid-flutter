@@ -66,13 +66,72 @@ List<MovieDemo> applyMovieFilters(List<MovieDemo> data, Set<LdFilterOption<Movie
   return ldFuzzySearchFromFilters<MovieDemo, int>(items: filtered, filters: filters, searchText: movieSearchText);
 }
 
+/// Applies the active Monkey sort options to [data], in declaration order.
+///
+/// Mirrors the task demo repository: the model owns the sort, so the table only
+/// reports the requested direction and never reorders rows itself.
+List<MovieDemo> applyMovieSorting(List<MovieDemo> data, List<LdSortOption<MovieDemo, int>> sortOptions) {
+  for (final sortOption in sortOptions.where((option) => option.isOn)) {
+    final ascending = sortOption.direction != LdSortOptionDirection.desc;
+    int compare(MovieDemo a, MovieDemo b) => switch (sortOption.name) {
+      "title" => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      "genre" => a.genre.compareTo(b.genre),
+      "rating" => a.rating.compareTo(b.rating),
+      "updated" => a.lastUpdate.compareTo(b.lastUpdate),
+      _ => 0,
+    };
+    data.sort((a, b) => ascending ? compare(a, b) : -compare(a, b));
+  }
+  return data;
+}
+
+/// Filters and sorts the movie list for a paginated request.
+List<MovieDemo> applyMovieQuery(
+  List<MovieDemo> data,
+  Set<LdFilterOption<MovieDemo, int>> filters,
+  List<LdSortOption<MovieDemo, int>> sortOptions,
+) {
+  return applyMovieSorting(applyMovieFilters(data, filters), sortOptions);
+}
+
+/// Sorting options shared by the Movie demos.
+///
+/// Names match the `sortKey`s of the table columns, so the Monkey adapter can
+/// map a sort option to a header.
+List<LdSortOption<MovieDemo, int>> movieSortOptions = [
+  LdSortOption<MovieDemo, int>(
+    name: "title",
+    label: (context) => "Title",
+    icon: (context) => const Icon(LucideIcons.arrowUpZA),
+    affectedByUpdate: (before, after) => before?.title != after?.title,
+  ),
+  LdSortOption<MovieDemo, int>(
+    name: "genre",
+    label: (context) => "Genre",
+    icon: (context) => const Icon(LucideIcons.film),
+    affectedByUpdate: (before, after) => before?.genre != after?.genre,
+  ),
+  LdSortOption<MovieDemo, int>(
+    name: "rating",
+    label: (context) => "Rating",
+    icon: (context) => const Icon(LucideIcons.star),
+    affectedByUpdate: (before, after) => before?.rating != after?.rating,
+  ),
+  LdSortOption<MovieDemo, int>(
+    name: "updated",
+    label: (context) => "Last updated",
+    icon: (context) => const Icon(LucideIcons.clock),
+    affectedByUpdate: (before, after) => before?.lastUpdate != after?.lastUpdate,
+  ),
+];
+
 LdCallbackModel<MovieDemo, int, MovieDemo, MovieDemo> movieModel(BuildContext context) =>
     LdCallbackModel<MovieDemo, int, MovieDemo, MovieDemo>(
       pageSize: 5,
       getOffsetByIdFn: (parameters) async {
         await Future.delayed(const Duration(seconds: 1));
 
-        final filtered = applyMovieFilters(movieData, parameters.filters);
+        final filtered = applyMovieQuery(movieData, parameters.filters, parameters.sortOptions);
 
         return filtered.indexWhere((element) => element.id == parameters.id);
       },
@@ -82,7 +141,7 @@ LdCallbackModel<MovieDemo, int, MovieDemo, MovieDemo> movieModel(BuildContext co
 
       fetchListWithParameters: (FetchPageParameters<MovieDemo, int> parameters) async {
         await Future.delayed(const Duration(milliseconds: 50));
-        final filtered = applyMovieFilters(movieData, parameters.filters);
+        final filtered = applyMovieQuery(movieData, parameters.filters, parameters.sortOptions);
         return LdListPage<MovieDemo>(
           newItems: filtered.skip(parameters.offset).take(parameters.pageSize).toList(),
           hasMore: parameters.offset + parameters.pageSize < filtered.length,
@@ -265,6 +324,94 @@ class MovieDetailPage extends StatelessWidget {
   }
 }
 
+List<LdFilterChipConfig<MovieDemo, int>> movieFilterBarConfig() => [
+  LdFilterChipConfig.range(filterName: 'rating'),
+  LdFilterChipConfig.anyOf(
+    filterName: 'genre',
+    groupLabel: (context) => 'Genre',
+    presentation: LdFilterChipChoicePresentation.inline,
+    optionChild: (context, genre) => Text(genre as String),
+  ),
+];
+
+/// The Movie demo rendered as an [LdMonkeyDataTable].
+///
+/// Same model, filters and actions as [MovieMasterPage]; only the list slot
+/// changes. Selection, sort and filters stay in the URL, and sorting is applied
+/// by [movieModel] from the active [LdSortOption]s.
+class MovieTableMasterPage extends StatelessWidget {
+  const MovieTableMasterPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Provider.value(
+      value: LdMonkeyMasterAppbarConfig(appbarConfig: LdAppBarConfig(title: LdText.h('Movies'))),
+      child: LdMonkeyMasterPage<MovieDemo, int>(
+        filterBarConfig: movieFilterBarConfig(),
+        buildList: (context, repository) =>
+            LdMonkeyDataTable<MovieDemo, int>(columns: movieTableColumns(context), striped: true),
+      ),
+    );
+  }
+}
+
+/// Columns for the Movie [LdMonkeyDataTable] demo.
+///
+/// Each sortable column's [LdDataTableColumn.sortKey] matches the name of a
+/// [movieSortOptions] entry, which is what lets the Monkey adapter map a header
+/// tap onto URL sort state.
+List<LdDataTableColumn<MovieDemo>> movieTableColumns(BuildContext context) => [
+  LdDataTableColumn<MovieDemo>(
+    name: 'title',
+    header: (context) => const Text('Title'),
+    cell: (context, row) => Text(row.title),
+    sortKey: 'title',
+    semanticsLabel: 'Title',
+    maxWidth: 360,
+  ),
+  LdDataTableColumn<MovieDemo>(
+    name: 'genre',
+    header: (context) => const Text('Genre'),
+    cell: (context, row) => Text(row.genre),
+    sortKey: 'genre',
+    semanticsLabel: 'Genre',
+  ),
+  LdDataTableColumn<MovieDemo>(
+    name: 'rating',
+    header: (context) => const Text('Rating'),
+    cell: (context, row) => _MovieRatingTag(rating: row.rating),
+    sortKey: 'rating',
+    semanticsLabel: 'Rating',
+    alignment: Alignment.centerRight,
+  ),
+  LdDataTableColumn<MovieDemo>(
+    name: 'updated',
+    header: (context) => const Text('Updated'),
+    cell: (context, row) => Text(Jiffy.parseFromDateTime(row.lastUpdate).fromNow()),
+    sortKey: 'updated',
+    semanticsLabel: 'Updated',
+    alignment: Alignment.centerRight,
+  ),
+];
+
+class _MovieRatingTag extends StatelessWidget {
+  final int rating;
+
+  const _MovieRatingTag({required this.rating});
+
+  @override
+  Widget build(BuildContext context) {
+    return LdTag(
+      color: switch (rating) {
+        1 => LdTheme.of(context).error,
+        2 || 3 => LdTheme.of(context).warning,
+        _ => LdTheme.of(context).success,
+      },
+      child: Row(children: [Text('$rating'), Icon(LucideIcons.star)]).spaceXS(),
+    );
+  }
+}
+
 class MovieMasterPage extends StatelessWidget {
   const MovieMasterPage({super.key});
 
@@ -273,27 +420,12 @@ class MovieMasterPage extends StatelessWidget {
     return Provider.value(
       value: LdMonkeyMasterAppbarConfig(appbarConfig: LdAppBarConfig(title: LdText.h('Movies'))),
       child: LdMonkeyMasterPage<MovieDemo, int>(
-        filterBarConfig: [
-          LdFilterChipConfig.range(filterName: 'rating'),
-          LdFilterChipConfig.anyOf(
-            filterName: 'genre',
-            groupLabel: (context) => 'Genre',
-            presentation: LdFilterChipChoicePresentation.inline,
-            optionChild: (context, genre) => Text(genre as String),
-          ),
-        ],
+        filterBarConfig: movieFilterBarConfig(),
 
         buildItem: (context, item) => LdListItem(
           title: Text(item.value!.title),
           subtitle: Text(item.value!.genre),
-          trailing: LdTag(
-            color: switch (item.value!.rating) {
-              1 => LdTheme.of(context).error,
-              2 || 3 => LdTheme.of(context).warning,
-              _ => LdTheme.of(context).success,
-            },
-            child: Row(children: [Text("${item.value!.rating}"), Icon(LucideIcons.star)]).spaceXS(),
-          ),
+          trailing: _MovieRatingTag(rating: item.value!.rating),
         ),
       ),
     );

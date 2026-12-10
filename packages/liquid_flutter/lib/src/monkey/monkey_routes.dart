@@ -3,7 +3,7 @@ import 'dart:core';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/src/monkey/actions/actions.dart';
-import 'package:liquid_flutter/src/monkey/data/identifiable.dart';
+import 'package:liquid_flutter/src/core/identifiable.dart';
 import 'package:liquid_flutter/src/monkey/data/ld_model.dart';
 import 'package:liquid_flutter/src/monkey/ld_monkey_route_definitions.dart';
 import 'package:liquid_flutter/src/monkey/monkey_layout_mode.dart';

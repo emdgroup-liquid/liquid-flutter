@@ -41,10 +41,30 @@
   },
   "edit": "Edit",
   "select": "Select",
+  "reorderRow": "Reorder row",
   "filter": "Filter",
   "apply": "Apply",
   "activeFilters": "Active Filters",
   "sort": "Sort",
+  "sortAscending": "ascending",
+  "sortDescending": "descending",
+  "notSorted": "not sorted",
+  "rowMoved": "Row moved to position {position}",
+  "@rowMoved": {
+    "placeholders": {
+      "position": {}
+    }
+  },
+  "paginationRange": "{start}–{end} of {total}",
+  "@paginationRange": {
+    "placeholders": {
+      "start": {},
+      "end": {},
+      "total": {}
+    }
+  },
+  "previousPage": "Previous page",
+  "nextPage": "Next page",
   "minimize": "Minimize",
   "maximize": "Maximize",
   "showDrawer": "Show Sidebar",

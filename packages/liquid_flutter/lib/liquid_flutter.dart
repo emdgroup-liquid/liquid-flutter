@@ -16,6 +16,7 @@ export 'src/choose/choose_input_trigger.dart';
 export 'src/choose/choose_linked_list_trigger.dart';
 export 'src/choose/choose_list_item_trigger.dart';
 export 'src/collapse.dart';
+export 'src/core/index.dart';
 export 'src/counter.dart';
 export 'src/color/color.dart';
 export 'src/color/palette.dart';
@@ -112,6 +113,8 @@ export 'src/submit/submit_loading_indicator.dart';
 export 'src/surface.dart';
 export 'src/switch.dart';
 export 'src/table.dart';
+export 'src/table/ld_data_table.dart';
+export 'src/table/ld_data_table_column.dart';
 export 'src/list/table_row.dart';
 
 export 'src/tag.dart';

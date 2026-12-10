@@ -140,6 +140,9 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get select => 'Select';
 
   @override
+  String get reorderRow => 'Zeile verschieben';
+
+  @override
   String get filter => 'Filter';
 
   @override
@@ -149,7 +152,32 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get activeFilters => 'Active Filters';
 
   @override
-  String get sort => 'Sort';
+  String get sort => 'Sortieren';
+
+  @override
+  String get sortAscending => 'aufsteigend';
+
+  @override
+  String get sortDescending => 'absteigend';
+
+  @override
+  String get notSorted => 'nicht sortiert';
+
+  @override
+  String rowMoved(Object position) {
+    return 'Zeile an Position $position verschoben';
+  }
+
+  @override
+  String paginationRange(Object start, Object end, Object total) {
+    return '$start–$end von $total';
+  }
+
+  @override
+  String get previousPage => 'Vorherige Seite';
+
+  @override
+  String get nextPage => 'Nächste Seite';
 
   @override
   String get minimize => 'Minimize';

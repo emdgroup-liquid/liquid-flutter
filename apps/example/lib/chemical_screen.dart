@@ -32,10 +32,13 @@ class ReflowHeader extends StatelessWidget {
   }
 }
 
-class _Potion {
+class _Potion with Identifiable<String> {
   String name;
   String description;
   _Potion(this.name, this.description);
+
+  @override
+  String get id => name;
 }
 
 var potions = [
@@ -233,31 +236,44 @@ class _OtherPotions extends StatelessWidget {
   Widget build(BuildContext context) {
     return LdCard(
       padding: EdgeInsets.zero,
-      child: LdTable<_Potion>(
-        header: Row(
-          children: [
-            Flexible(child: LdText.l("Other potions")),
-            const Spacer(),
-            LdButton(
-              mode: LdButtonMode.outline,
-              onPressed: () {
-                LdNotificationsController.of(
-                  context,
-                ).addNotification(LdNotification(type: LdNotificationType.info, message: "Redirecting to shop"));
-              },
-              child: const Text("Shop for more"),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Flexible(child: LdText.l("Other potions")),
+                const Spacer(),
+                LdButton(
+                  mode: LdButtonMode.outline,
+                  onPressed: () {
+                    LdNotificationsController.of(
+                      context,
+                    ).addNotification(LdNotification(type: LdNotificationType.info, message: "Redirecting to shop"));
+                  },
+                  child: const Text("Shop for more"),
+                ),
+              ],
             ),
-          ],
-        ),
-        columns: [
-          LdCol(title: "Name"),
-          LdCol(title: "Description"),
+          ),
+          LdDataTable<_Potion, String>.fromList(
+            rows: potions,
+            columns: [
+              LdDataTableColumn<_Potion>(
+                name: "name",
+                header: (context) => const Text("Name"),
+                cell: (context, potion) => LdText.ps(potion.name),
+              ),
+              LdDataTableColumn<_Potion>(
+                name: "description",
+                header: (context) => const Text("Description"),
+                cell: (context, potion) => LdText.ps(potion.description),
+                maxLines: 2,
+              ),
+            ],
+          ),
         ],
-        rows: potions,
-        rowCount: potions.length,
-        buildRow: (potion) {
-          return [LdText.ps(potion.name), LdText.ps(potion.description)];
-        },
       ),
     );
   }
