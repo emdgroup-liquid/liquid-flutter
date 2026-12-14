@@ -21,6 +21,16 @@
   (`LdSortOption`, `LdSortOptionDirection`, `LdAffectedByUpdate`) into neutral
   core modules and re-export them from their previous locations.
 
+### Bug Fixes
+
+- **liquid_flutter:** re-arm `LdDataTable` gap requests after every paginator
+  change, so a page requested while a controlled refresh (sort, filter,
+  refresh) was running is fetched once the refresh commits instead of leaving
+  skeleton Rows behind.
+- **liquid_flutter:** keep `LdMonkeySingleDetailPage` rendering while its
+  viewing items are momentarily empty (for example while a sort refresh
+  replaces the result set) instead of failing in the app bar title builder.
+
 ### Deprecations
 
 - **liquid_flutter:** deprecate `LdTable` and `LdCol` in favour of `LdDataTable`

@@ -40,7 +40,10 @@ class LdMonkeySingleDetailPage<T extends Identifiable<IdType>, IdType> extends S
     return LdScaffold(
       body: LdMonkeyViewingBuilder<T, IdType>(
         builder: (context, items) => LdWrapConditional(
-          condition: titleBuilder != null,
+          // The viewing items can be empty for a frame or two while a refresh
+          // replaces the result set (for example after a sort). Keep the
+          // previous title instead of reading the first item then.
+          condition: titleBuilder != null && items.isNotEmpty && items.first.value != null,
           builder: (context, child) {
             final existingConfig = context.watch<LdMonkeyDetailAppbarConfig?>() ??
                 LdMonkeyDetailAppbarConfig(appbarConfig: LdAppBarConfig());

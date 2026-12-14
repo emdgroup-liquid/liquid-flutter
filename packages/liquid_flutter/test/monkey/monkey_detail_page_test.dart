@@ -36,9 +36,7 @@ void main() {
         );
 
         final detailPage = LdMonkeyScrollableDetailPage<TestItem, int>(
-          builder: (context, items) => items
-              .map((item) => Text('Detail: ${item.value?.name ?? ''}'))
-              .toList(),
+          builder: (context, items) => items.map((item) => Text('Detail: ${item.value?.name ?? ''}')).toList(),
         );
 
         await tester.pumpWidget(
@@ -84,6 +82,64 @@ void main() {
         await _pumpStream(tester);
         expect(find.text('Detail: Item 1'), findsOneWidget);
       });
+
+      testWidgets('single page with a title builder survives empty viewing items', (WidgetTester tester) async {
+        final repository = createTestListController(
+          initialItems: [
+            createTestItem(1, name: 'Item 1'),
+            createTestItem(2, name: 'Item 2'),
+          ],
+        );
+
+        final detailPage = LdMonkeySingleDetailPage<TestItem, int>(
+          titleBuilder: (context, item) => Text('Title: ${item.value?.name ?? ''}'),
+          builder: (context, item) => Text('Detail: ${item.value?.name ?? ''}'),
+        );
+
+        // No item is being viewed yet (for example while a deep link is being
+        // resolved): the page must show its loader instead of reading the
+        // first of an empty list.
+        await tester.pumpWidget(
+          wrapMonkeyDetailPage(
+            repository: repository,
+            selection: LdMonkeySelection<TestItem, int>(
+              selection: {},
+              viewing: {},
+              showSelectionControls: false,
+            ),
+            child: detailPage,
+          ),
+        );
+
+        await _pumpStream(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LdLoader), findsOneWidget);
+
+        // The viewing item can also disappear for a frame or two while a
+        // refresh (for example a sort) replaces the result set.
+        await tester.pumpWidget(
+          wrapMonkeyDetailPage(
+            repository: repository,
+            selection: LdMonkeySelection<TestItem, int>(
+              selection: {},
+              viewing: {1},
+              showSelectionControls: false,
+            ),
+            child: detailPage,
+          ),
+        );
+        await _pumpStream(tester);
+        expect(find.text('Detail: Item 1'), findsOneWidget);
+
+        repository.removeItemById(1);
+        // Any later item update makes the detail page rebuild with the viewing
+        // set that no longer resolves to an item.
+        repository.setItemState(2, LdPaginatorItemState.loaded);
+        await _pumpStream(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LdLoader), findsOneWidget);
+      });
     });
 
     group('Stream Selection', () {
@@ -110,9 +166,7 @@ void main() {
                     value: currentSelection,
                     child: LdMonkeyViewingBuilder<TestItem, int>(
                       builder: (context, items) => Column(
-                        children: items
-                            .map((item) => Text(item.value?.name ?? ''))
-                            .toList(),
+                        children: items.map((item) => Text(item.value?.name ?? '')).toList(),
                       ),
                     ),
                   ),
@@ -156,9 +210,7 @@ void main() {
                   child: LdMonkeyViewingBuilder<TestItem, int>(
                     builder: (context, items) => Column(
                       key: const ValueKey('viewing-items'),
-                      children: items
-                          .map((item) => Text(item.value?.name ?? ''))
-                          .toList(),
+                      children: items.map((item) => Text(item.value?.name ?? '')).toList(),
                     ),
                   ),
                 ),
@@ -308,9 +360,7 @@ void main() {
         );
 
         final detailPage = LdMonkeyScrollableDetailPage<TestItem, int>(
-          builder: (context, items) => items
-              .map((item) => Text('Detail: ${item.value?.name ?? ''}'))
-              .toList(),
+          builder: (context, items) => items.map((item) => Text('Detail: ${item.value?.name ?? ''}')).toList(),
         );
 
         Widget buildTree() => wrapMonkeyDetailPage(
@@ -349,9 +399,7 @@ void main() {
         );
 
         final detailPage = LdMonkeyScrollableDetailPage<TestItem, int>(
-          builder: (context, items) => items
-              .map((item) => Text('Detail: ${item.value?.name ?? ''}'))
-              .toList(),
+          builder: (context, items) => items.map((item) => Text('Detail: ${item.value?.name ?? ''}')).toList(),
         );
 
         await tester.pumpWidget(
@@ -381,9 +429,7 @@ void main() {
         );
 
         final detailPage = LdMonkeyScrollableDetailPage<TestItem, int>(
-          builder: (context, items) => items
-              .map((item) => Text('Detail: ${item.value?.name ?? ''}'))
-              .toList(),
+          builder: (context, items) => items.map((item) => Text('Detail: ${item.value?.name ?? ''}')).toList(),
         );
 
         await tester.pumpWidget(

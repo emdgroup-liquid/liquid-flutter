@@ -971,21 +971,11 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
   /// [LdPaginator.pageSize].
   int _pageIndex = 0;
 
-  /// Whether the last build saw an error, used to re-arm page requests after
-  /// the error clears.
-  bool _hadError = false;
-
   /// Whether a controlled refresh was already observed.
   ///
   /// A refresh replaces the result set (filters, sort or manual refresh), so
   /// paging has to start over even when the total happens to stay the same.
   bool _wasControlledRefresh = false;
-
-  /// Number of loaded Rows at the last build.
-  ///
-  /// A change means a page was inserted or the data set was replaced, so gap
-  /// requests may target new pages and the trigger has to be re-armed.
-  int? _loadedItemCount;
 
   int get _pageSize => widget.paginator.pageSize;
 
@@ -1014,9 +1004,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     );
     _didAttemptInitialFetch = _paginatorHasData;
     _measuredTotalItems = widget.paginator.totalItems;
-    _hadError = widget.paginator.hasError;
     _wasControlledRefresh = widget.paginator.isControlledRefresh;
-    _loadedItemCount = widget.paginator.currentItemCount;
     _scrollTrigger = LdPaginatorScrollTrigger<T, IdType>(widget.paginator);
     widget.paginator.addListener(_onPaginatorChanged);
   }
@@ -1063,9 +1051,7 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
       _initialFetchScheduled = false;
       _didAttemptInitialFetch = _paginatorHasData;
       _measuredTotalItems = widget.paginator.totalItems;
-      _hadError = widget.paginator.hasError;
       _wasControlledRefresh = widget.paginator.isControlledRefresh;
-      _loadedItemCount = widget.paginator.currentItemCount;
       _invalidateMeasurements();
       _scheduleInitialFetch();
     }
@@ -1114,27 +1100,19 @@ class _LdDataTableState<T extends Identifiable<IdType>, IdType> extends State<Ld
     if (_measuredTotalItems != widget.paginator.totalItems) {
       _measuredTotalItems = widget.paginator.totalItems;
       _invalidateMeasurements();
-      // A replaced or reset data set invalidates both gap memory and page math.
-      _scrollTrigger.reset();
       _clampPageIndex();
-    }
-    if (_hadError != widget.paginator.hasError) {
-      _hadError = widget.paginator.hasError;
-      // Re-arm gap/page requests so a successful retry can fill them.
-      _scrollTrigger.reset();
-    }
-    if (_loadedItemCount != widget.paginator.currentItemCount) {
-      _loadedItemCount = widget.paginator.currentItemCount;
-      // A page arrived or the data set was replaced: new gaps may be exposed.
-      _scrollTrigger.reset();
     }
     if (widget.paginator.isControlledRefresh && !_wasControlledRefresh) {
       // A refresh replaces the result set (for example after filtering), so
       // paging has to start from the first page again.
       _pageIndex = 0;
-      _scrollTrigger.reset();
     }
     _wasControlledRefresh = widget.paginator.isControlledRefresh;
+    // Every paginator change can expose or re-expose a gap, and the paginator
+    // drops page requests issued while a controlled refresh runs. Forgetting
+    // the requested pages mirrors [LdList], so the next build re-requests the
+    // gaps that are still visible; the paginator de-duplicates the fetches.
+    _scrollTrigger.reset();
     _updateRetryState();
     setState(() {});
   }

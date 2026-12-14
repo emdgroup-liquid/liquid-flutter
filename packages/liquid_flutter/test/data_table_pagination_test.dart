@@ -351,6 +351,57 @@ void main() {
       );
     });
 
+    testWidgets('fills a gap that was requested while a controlled refresh was running', (tester) async {
+      final requested = <int>[];
+      final refreshGate = Completer<void>();
+      final paginator = LdPaginator<_Person, int>(
+        pageSize: 20,
+        debounceTime: Duration.zero,
+        initialItems: _people.sublist(0, 20),
+        fetchListFunction: (parameters) async {
+          requested.add(parameters.offset);
+          if (parameters.reason == LdFetchReason.filter) {
+            await refreshGate.future;
+          }
+          final end = math.min(parameters.offset + parameters.pageSize, _people.length);
+          return LdListPage<_Person>(
+            newItems: _people.sublist(parameters.offset, end),
+            hasMore: end < _people.length,
+            total: _people.length,
+          );
+        },
+      )..totalItems = _people.length;
+
+      await tester.pumpWidget(
+        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns()), height: 240),
+      );
+      await tester.pumpAndSettle();
+      expect(requested, isEmpty, reason: 'the preloaded page needs no fetch');
+
+      // Start a controlled refresh that stays in flight. Meanwhile scroll so a
+      // gap becomes visible: the paginator drops that page request, but the
+      // table has to request it again once the refresh commits. The refresh
+      // re-fetches the same 20 items, so the loaded count and total do not
+      // change — the trigger must not rely on those changes to re-arm.
+      final context = tester.element(find.byType(LdDataTable<_Person, int>));
+      unawaited(paginator.refreshList(context: context, reason: LdFetchReason.filter));
+      await tester.pump();
+
+      await tester.drag(_verticalScrollView, const Offset(0, -1200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(requested, isNot(contains(20)), reason: 'gap fetches are deferred during a controlled refresh');
+
+      refreshGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        requested,
+        contains(20),
+        reason: 'a gap rendered during a controlled refresh has to be fetched after it commits',
+      );
+    });
+
     testWidgets('selection ids survive page changes', (tester) async {
       final requested = <int>[];
       final reported = <Set<int>>[];
