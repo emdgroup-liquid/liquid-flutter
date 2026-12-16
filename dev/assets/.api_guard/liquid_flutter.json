@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-19",
+    "packageVersion": "23.0.0-20",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -132087,6 +132087,19 @@
           "annotations": []
         },
         {
+          "name": "_disposed",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_error",
           "type": {
             "name": "LdException?",
@@ -133563,7 +133576,23 @@
             "superTypes": [],
             "isNullable": false
           },
-          "signature": [],
+          "signature": [
+            {
+              "name": "notify",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            }
+          ],
           "features": [],
           "description": "",
           "annotations": [],
@@ -166454,6 +166483,19 @@
           "annotations": []
         },
         {
+          "name": "_disposed",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_error",
           "type": {
             "name": "LdException?",
@@ -168128,7 +168170,23 @@
             "superTypes": [],
             "isNullable": false
           },
-          "signature": [],
+          "signature": [
+            {
+              "name": "notify",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            }
+          ],
           "features": [],
           "description": "",
           "annotations": [],
