@@ -33,19 +33,25 @@ class LdAccordion extends StatefulWidget {
   ///
   /// When provided, the accordion applies this value whenever it changes
   /// (e.g. on [didUpdateWidget]), while still letting users expand and
-  /// collapse items by tapping on them. [onOpenIndexChanged] is called
-  /// whenever the open indexes change, whether triggered by the UI or by a
-  /// subsequent update of this property.
+  /// collapse items by tapping on them. [onOpenIndexChanged] is only called
+  /// for user-driven changes (taps), not when [openIndex] is updated
+  /// externally.
   ///
   /// This is not a fully controlled widget: the accordion keeps track of
   /// its own open indexes internally and only re-applies [openIndex] when
-  /// it no longer matches, so you don't have to store every tap in your own
-  /// state if you don't care about it.
+  /// the property value differs from the value passed on the previous build,
+  /// so you don't have to store every tap in your own state if you don't
+  /// care about it. As a consequence, passing the same [openIndex] value
+  /// again after the user changed the open items internally does not reset
+  /// them; provide a different value or use a new [Key] to remount the
+  /// accordion when you need to force a specific state.
   final Set<int>? openIndex;
 
-  /// Called whenever the set of open indexes changes, whether that change
-  /// was triggered by the user tapping a header or by [openIndex] being
-  /// updated.
+  /// Called when the user expands or collapses an item by tapping its header.
+  ///
+  /// Programmatic updates from [openIndex] (or deprecated [initialOpenIndex])
+  /// and changes caused by toggling [allowMultipleOpen] do not invoke this
+  /// callback.
   final ValueChanged<Set<int>>? onOpenIndexChanged;
 
   /// The padding to apply to the header.
@@ -101,6 +107,9 @@ class LdAccordion extends StatefulWidget {
       bool allowMultipleOpen = false,
       required Widget child,
       required Widget header,
+      @Deprecated(
+        "Use openIndex instead. This still works as an initial value when openIndex is not provided.",
+      )
       bool initialOpen = false,
       Set<int>? openIndex,
       ValueChanged<Set<int>>? onOpenIndexChanged}) {
@@ -314,7 +323,6 @@ class _LdAccordionState extends State<LdAccordion> {
     super.didUpdateWidget(oldWidget);
 
     var next = Set<int>.from(openIndex);
-    var external = false;
 
     if (widget.openIndex != null) {
       // Controlled: only re-apply the provided set when it actually changed
@@ -323,7 +331,6 @@ class _LdAccordionState extends State<LdAccordion> {
       // for some unrelated reason.
       if (!setEquals(widget.openIndex, oldWidget.openIndex)) {
         next = Set<int>.from(widget.openIndex!);
-        external = true;
       }
       // ignore: deprecated_member_use_from_same_package
     } else if (!setEquals(widget.initialOpenIndex, oldWidget.initialOpenIndex)) {
@@ -332,15 +339,22 @@ class _LdAccordionState extends State<LdAccordion> {
       // the caller keeps changing it.
       // ignore: deprecated_member_use_from_same_package
       next = Set<int>.from(widget.initialOpenIndex);
-      external = true;
     }
 
-    // if allowMultiple is changed to false and there are several items open we close all but the last
-    if (!widget.allowMultipleOpen && next.length > 1) {
+    // If allowMultiple is false and several items are open, close all but
+    // the last. For the deprecated initialOpenIndex path, preserve the
+    // historical behavior of only enforcing this when allowMultipleOpen
+    // itself changes.
+    final allowMultipleChanged = widget.allowMultipleOpen != oldWidget.allowMultipleOpen;
+    final enforceSingleOpen = !widget.allowMultipleOpen && (widget.openIndex != null || allowMultipleChanged);
+    if (enforceSingleOpen && next.length > 1) {
       next = {next.last};
     }
 
-    _applyOpenIndex(next, notify: !external);
+    // Never notify from didUpdateWidget: this runs during the build phase,
+    // and invoking a parent callback that calls setState would throw.
+    // Callbacks are reserved for user-driven changes in [_onTap].
+    _applyOpenIndex(next, notify: false);
   }
 
   @override
