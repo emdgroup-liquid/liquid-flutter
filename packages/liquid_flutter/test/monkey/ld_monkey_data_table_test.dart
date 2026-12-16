@@ -57,24 +57,14 @@ Widget _masterPage({
   LdMonkeyInteractionMode? interactionMode,
 }) {
   Widget page = LdMonkeyMasterPage<TestItem, int>(
-    buildList: (context, repository) => LdMonkeyDataTable<TestItem, int>(
-      columns: _columns(),
-      layout: layout,
-    ),
+    buildList: (context, repository) => LdMonkeyDataTable<TestItem, int>(columns: _columns(), layout: layout),
   );
 
   if (interactionMode != null) {
-    page = Provider<LdMonkeyInteractionMode>.value(
-      value: interactionMode,
-      child: page,
-    );
+    page = Provider<LdMonkeyInteractionMode>.value(value: interactionMode, child: page);
   }
 
-  return wrapMonkeyMasterPage(
-    repository: repository,
-    shellState: shellState,
-    child: page,
-  );
+  return wrapMonkeyMasterPage(repository: repository, shellState: shellState, child: page);
 }
 
 /// Whether the selection control of [id] is checked.
@@ -85,12 +75,7 @@ bool _rowSelected(WidgetTester tester, int id) {
 /// The icon rendered by the sortable header of [column].
 IconData? _sortIcon(WidgetTester tester, String column) {
   final icon = tester.widget<Icon>(
-    find
-        .descendant(
-          of: find.byKey(ValueKey('ld-data-table-sort-$column')),
-          matching: find.byType(Icon),
-        )
-        .first,
+    find.descendant(of: find.byKey(ValueKey('ld-data-table-sort-$column')), matching: find.byType(Icon)).first,
   );
   return icon.icon;
 }
@@ -105,12 +90,7 @@ void main() {
         ],
       );
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: repository,
-          shellState: TestSortAndFilterState<TestItem, int>(),
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: TestSortAndFilterState<TestItem, int>()));
       await tester.pumpAndSettle();
 
       expect(find.byType(LdDataTable<TestItem, int>), findsOneWidget);
@@ -144,9 +124,7 @@ void main() {
           ..updateSelection(MockBuildContext(), {1})
           ..updateShowSelectionControls(MockBuildContext(), true);
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         expect(_rowSelected(tester, 1), isTrue);
@@ -160,9 +138,7 @@ void main() {
           ..updateSelection(MockBuildContext(), {1})
           ..updateShowSelectionControls(MockBuildContext(), true);
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('ld-data-table-select-2')));
@@ -179,9 +155,7 @@ void main() {
           ..updateSelection(MockBuildContext(), {1, 2})
           ..updateShowSelectionControls(MockBuildContext(), true);
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('ld-data-table-select-2')));
@@ -196,9 +170,7 @@ void main() {
         final shellState = TestSortAndFilterState<TestItem, int>()
           ..updateShowSelectionControls(MockBuildContext(), true);
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('ld-data-table-select-all')));
@@ -222,9 +194,7 @@ void main() {
           ],
         );
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         // The declared active sort drives the controlled header indicators.
@@ -248,6 +218,39 @@ void main() {
         expect(_sortIcon(tester, 'name'), LucideIcons.arrowUp);
       });
 
+      testWidgets('the third header activation clears the declared Monkey sort', (tester) async {
+        final repository = createTestListController(initialItems: _items());
+        bool predicate(TestItem? before, TestItem? after) => true;
+        final shellState = TestSortAndFilterState<TestItem, int>(
+          sortOptions: [
+            _sortOption('name'),
+            _sortOption(
+              'value',
+              isOn: true,
+              direction: LdSortOptionDirection.desc,
+              supportsReorder: true,
+              affectedByUpdate: predicate,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
+        await tester.pumpAndSettle();
+        expect(_sortIcon(tester, 'value'), LucideIcons.arrowDown);
+
+        // The table cycles active -> unsorted, which must clear the declared
+        // option rather than collide with a column name.
+        await tester.tap(find.byKey(const ValueKey('ld-data-table-sort-value')));
+        await tester.pumpAndSettle();
+
+        final updated = shellState.state.sortOptions;
+        expect(updated.every((option) => !option.isOn), isTrue);
+        final value = updated.firstWhere((option) => option.name == 'value');
+        expect(value.supportsReorder, isTrue);
+        expect(identical(value.affectedByUpdate, predicate), isTrue);
+        expect(_sortIcon(tester, 'value'), LucideIcons.arrowUpDown);
+      });
+
       testWidgets('restores the controlled sort after a remount', (tester) async {
         final repository = createTestListController(initialItems: _items());
         final shellState = TestSortAndFilterState<TestItem, int>(
@@ -257,16 +260,12 @@ void main() {
           ],
         );
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
         expect(_sortIcon(tester, 'name'), LucideIcons.arrowDown);
 
         // A remount (reload / navigation) keeps the Monkey sort state.
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         expect(_sortIcon(tester, 'name'), LucideIcons.arrowDown);
@@ -279,9 +278,7 @@ void main() {
         final repository = createTestListController(initialItems: _items());
         final shellState = TestSortAndFilterState<TestItem, int>();
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('ld-data-table-row-1')));
@@ -297,11 +294,7 @@ void main() {
         final shellState = TestSortAndFilterState<TestItem, int>();
 
         await tester.pumpWidget(
-          _masterPage(
-            repository: repository,
-            shellState: shellState,
-            interactionMode: LdMonkeyInteractionMode.pick,
-          ),
+          _masterPage(repository: repository, shellState: shellState, interactionMode: LdMonkeyInteractionMode.pick),
         );
         await tester.pumpAndSettle();
 
@@ -318,9 +311,7 @@ void main() {
         final shellState = TestSortAndFilterState<TestItem, int>()
           ..updateShowSelectionControls(MockBuildContext(), true);
 
-        await tester.pumpWidget(
-          _masterPage(repository: repository, shellState: shellState),
-        );
+        await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('ld-data-table-row-3')));
@@ -338,10 +329,8 @@ void main() {
           masterPath: '/t',
           routeConfig: routeConfig,
           masterPage: LdMonkeyMasterPage<TestItem, int>(
-            buildList: (context, repository) => LdMonkeyDataTable<TestItem, int>(
-              columns: _columns(),
-              layout: LdDataTableLayout.table,
-            ),
+            buildList: (context, repository) =>
+                LdMonkeyDataTable<TestItem, int>(columns: _columns(), layout: LdDataTableLayout.table),
           ),
           detailPage: const Text('Detail'),
           modelBuilder: (context, state) => createTestModel(initialItems: _items(12)),
@@ -355,10 +344,7 @@ void main() {
 
         await tester.pumpWidget(
           LdThemeProvider(
-            child: MaterialApp.router(
-              localizationsDelegates: liquidLocalizationsDelegates,
-              routerConfig: router,
-            ),
+            child: MaterialApp.router(localizationsDelegates: liquidLocalizationsDelegates, routerConfig: router),
           ),
         );
         await pumpPastSubmitMountDelay(tester);
@@ -392,11 +378,7 @@ void main() {
       for (final entity in directory.listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final source = entity.readAsStringSync();
-        expect(
-          source.contains('src/monkey'),
-          isFalse,
-          reason: '${entity.path} must not import the Monkey library.',
-        );
+        expect(source.contains('src/monkey'), isFalse, reason: '${entity.path} must not import the Monkey library.');
       }
     });
   });

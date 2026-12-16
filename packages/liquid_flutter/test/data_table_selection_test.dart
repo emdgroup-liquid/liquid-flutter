@@ -18,11 +18,7 @@ class _Person with Identifiable<int> {
 Finder get _marquee => find.byKey(const ValueKey('ld-data-table-marquee'));
 
 /// Deliberately not in alphabetical order so local sorting is observable.
-const _people = [
-  _Person(1, 'Christina', 7),
-  _Person(2, 'Bob', 12),
-  _Person(3, 'Alice', 3),
-];
+const _people = [_Person(1, 'Christina', 7), _Person(2, 'Bob', 12), _Person(3, 'Alice', 3)];
 
 const _allIds = {1, 2, 3};
 
@@ -112,9 +108,8 @@ bool _isChecked(WidgetTester tester, Finder finder) {
 
 /// Vertical position of each Row's name, used to assert display order.
 List<String> _visibleOrder(WidgetTester tester) {
-  final entries = [
-    for (final person in _people) MapEntry(person.name, tester.getTopLeft(find.text(person.name)).dy),
-  ]..sort((a, b) => a.value.compareTo(b.value));
+  final entries = [for (final person in _people) MapEntry(person.name, tester.getTopLeft(find.text(person.name)).dy)]
+    ..sort((a, b) => a.value.compareTo(b.value));
   return [for (final entry in entries) entry.key];
 }
 
@@ -148,22 +143,13 @@ void main() {
     testWidgets('single-select renders radios and keeps one selected id', (tester) async {
       final reported = <Set<int>>[];
       await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectionMode: LdDataTableSelectionMode.single,
-            onSelectionChange: reported.add,
-          ),
-        ),
+        _wrap(_table(selectionMode: LdDataTableSelectionMode.single, onSelectionChange: reported.add)),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(LdRadio), findsNWidgets(_people.length));
       expect(find.byType(LdCheckbox), findsNothing);
-      expect(
-        _selectAllControl,
-        findsNothing,
-        reason: 'selecting all Rows would contradict single-select',
-      );
+      expect(_selectAllControl, findsNothing, reason: 'selecting all Rows would contradict single-select');
 
       await tester.tap(_rowRadio(1));
       await tester.pumpAndSettle();
@@ -181,12 +167,7 @@ void main() {
       _Person? pressed;
       final reported = <Set<int>>[];
       await tester.pumpWidget(
-        _wrap(
-          _table(
-            onSelectionChange: reported.add,
-            onRowPressed: (context, row) => pressed = row,
-          ),
-        ),
+        _wrap(_table(onSelectionChange: reported.add, onRowPressed: (context, row) => pressed = row)),
       );
       await tester.pumpAndSettle();
 
@@ -202,12 +183,7 @@ void main() {
       _Person? pressed;
       final reported = <Set<int>>[];
       await tester.pumpWidget(
-        _wrap(
-          _table(
-            onSelectionChange: reported.add,
-            onRowPressed: (context, row) => pressed = row,
-          ),
-        ),
+        _wrap(_table(onSelectionChange: reported.add, onRowPressed: (context, row) => pressed = row)),
       );
       await tester.pumpAndSettle();
 
@@ -254,24 +230,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
 
-      expect(
-        reported.last,
-        _allIds,
-        reason: 'the range runs from the anchor to the shift-clicked Row',
-      );
+      expect(reported.last, _allIds, reason: 'the range runs from the anchor to the shift-clicked Row');
       expect(_isChecked(tester, _rowControl(1)), isTrue);
     });
 
     testWidgets('reflects controlled ids and reports changes without mutating them', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectedIds: const {2},
-            onSelectionChange: reported.add,
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(selectedIds: const {2}, onSelectionChange: reported.add)));
       await tester.pumpAndSettle();
 
       expect(_isChecked(tester, _rowControl(1)), isTrue);
@@ -287,27 +252,33 @@ void main() {
         reason: 'a controlled selection only changes when the parent provides new ids',
       );
 
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectedIds: reported.last,
-            onSelectionChange: reported.add,
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(selectedIds: reported.last, onSelectionChange: reported.add)));
       await tester.pumpAndSettle();
 
       expect(_isChecked(tester, _rowControl(0)), isTrue);
       expect(_isChecked(tester, _rowControl(1)), isTrue);
     });
 
+    testWidgets('releasing a controlled selection keeps the last controlled ids internally', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(_wrap(_table(selectedIds: const {2}, onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+      expect(_isChecked(tester, _rowControl(1)), isTrue);
+
+      // Drop control: the table seeds its internal selection with the ids it
+      // was displaying and continues to operate on them.
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add)));
+      await tester.pumpAndSettle();
+      expect(_isChecked(tester, _rowControl(1)), isTrue);
+
+      await tester.tap(find.text('Christina'));
+      await tester.pumpAndSettle();
+      expect(reported.last, {1, 2});
+    });
+
     testWidgets('the select-all control only covers loaded Rows', (tester) async {
       final reported = <Set<int>>[];
-      final all = [
-        ..._people,
-        const _Person(4, 'Dora', 1),
-        const _Person(5, 'Elias', 2),
-      ];
+      final all = [..._people, const _Person(4, 'Dora', 1), const _Person(5, 'Elias', 2)];
       final paginator = LdPaginator<_Person, int>(
         pageSize: 2,
         debounceTime: Duration.zero,
@@ -341,11 +312,7 @@ void main() {
       await tester.tap(_selectAllControl);
       await tester.pumpAndSettle();
 
-      expect(
-        reported.last,
-        {1, 2},
-        reason: 'select-all must not reach Rows on pages that are not loaded',
-      );
+      expect(reported.last, {1, 2}, reason: 'select-all must not reach Rows on pages that are not loaded');
     });
 
     testWidgets('the selection column keeps the header and rows aligned', (tester) async {
@@ -383,11 +350,7 @@ void main() {
       await tester.tap(_rowControl(0));
       await tester.pumpAndSettle();
 
-      expect(
-        reported.last,
-        {3},
-        reason: 'the topmost Row after sorting is Alice with id 3',
-      );
+      expect(reported.last, {3}, reason: 'the topmost Row after sorting is Alice with id 3');
       expect(_isChecked(tester, _rowControl(2)), isFalse);
     });
 
@@ -407,12 +370,7 @@ void main() {
 
     testWidgets('compact rows render selection controls and a select-all', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(
-          _table(onSelectionChange: reported.add),
-          platform: LdPlatform.ios,
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios));
       await tester.pumpAndSettle();
 
       expect(find.byType(LdCard), findsNWidgets(_people.length));
@@ -433,10 +391,7 @@ void main() {
       final reported = <Set<int>>[];
       await tester.pumpWidget(
         _wrap(
-          _table(
-            selectionMode: LdDataTableSelectionMode.single,
-            onSelectionChange: reported.add,
-          ),
+          _table(selectionMode: LdDataTableSelectionMode.single, onSelectionChange: reported.add),
           platform: LdPlatform.ios,
         ),
       );
@@ -456,10 +411,7 @@ void main() {
       final reported = <Set<int>>[];
       await tester.pumpWidget(
         _wrap(
-          _table(
-            onSelectionChange: reported.add,
-            onRowPressed: (context, row) => pressed = row,
-          ),
+          _table(onSelectionChange: reported.add, onRowPressed: (context, row) => pressed = row),
           platform: LdPlatform.ios,
         ),
       );
@@ -470,6 +422,27 @@ void main() {
 
       expect(pressed?.id, 2);
       expect(reported, isEmpty);
+    });
+
+    testWidgets('compact selection controls still render alongside a primary Row action', (tester) async {
+      _Person? pressed;
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(
+          _table(onSelectionChange: reported.add, onRowPressed: (context, row) => pressed = row),
+          platform: LdPlatform.ios,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LdCard), findsNWidgets(_people.length));
+      expect(find.byType(LdCheckbox), findsNWidgets(_people.length + 1));
+
+      await tester.tap(_rowControl(1));
+      await tester.pumpAndSettle();
+
+      expect(reported.last, {2});
+      expect(pressed, isNull, reason: 'tapping the selection control must not activate the primary action');
     });
 
     testWidgets('the whole header selection cell toggles select-all', (tester) async {
@@ -504,9 +477,7 @@ void main() {
 
     testWidgets('a compact Row selection cell is tappable next to the control', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
-      );
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios));
       await tester.pumpAndSettle();
 
       final control = tester.getRect(_rowControl(1));
@@ -518,9 +489,7 @@ void main() {
 
     testWidgets('a compact Row selection cell spans the whole card height', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
-      );
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios));
       await tester.pumpAndSettle();
 
       final control = tester.getRect(_rowControl(1));
@@ -547,11 +516,7 @@ void main() {
       await tester.tap(_rowControl(1));
       await tester.pumpAndSettle();
 
-      expect(
-        ring,
-        findsNothing,
-        reason: 'the Row ring follows primary focus, not a focused descendant',
-      );
+      expect(ring, findsNothing, reason: 'the Row ring follows primary focus, not a focused descendant');
     });
 
     testWidgets('selected Rows are tinted in light and dark themes', (tester) async {
@@ -571,11 +536,7 @@ void main() {
           return container.color!;
         }
 
-        expect(
-          rowColor('Bob'),
-          isNot(rowColor('Christina')),
-          reason: 'the selected Row is tinted in $brightness',
-        );
+        expect(rowColor('Bob'), isNot(rowColor('Christina')), reason: 'the selected Row is tinted in $brightness');
         expect(rowColor('Christina'), rowColor('Alice'));
       }
     });
@@ -641,12 +602,7 @@ void main() {
       final reported = <Set<int>>[];
       _Person? pressed;
       await tester.pumpWidget(
-        _wrap(
-          _table(
-            onSelectionChange: reported.add,
-            onRowPressed: (context, row) => pressed = row,
-          ),
-        ),
+        _wrap(_table(onSelectionChange: reported.add, onRowPressed: (context, row) => pressed = row)),
       );
       await tester.pumpAndSettle();
 
@@ -659,9 +615,7 @@ void main() {
 
     testWidgets('Compact Rows support a shift-click range', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios),
-      );
+      await tester.pumpWidget(_wrap(_table(onSelectionChange: reported.add), platform: LdPlatform.ios));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Christina'));
@@ -701,9 +655,7 @@ void main() {
 
     testWidgets('a marquee unions with the selection at drag start', (tester) async {
       final reported = <Set<int>>[];
-      await tester.pumpWidget(
-        _wrap(_table(selectedIds: const {3}, onSelectionChange: reported.add)),
-      );
+      await tester.pumpWidget(_wrap(_table(selectedIds: const {3}, onSelectionChange: reported.add)));
       await tester.pumpAndSettle();
 
       final start = tester.getCenter(find.text('Christina'));
@@ -721,12 +673,7 @@ void main() {
     testWidgets('single-select does not marquee', (tester) async {
       final reported = <Set<int>>[];
       await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectionMode: LdDataTableSelectionMode.single,
-            onSelectionChange: reported.add,
-          ),
-        ),
+        _wrap(_table(selectionMode: LdDataTableSelectionMode.single, onSelectionChange: reported.add)),
       );
       await tester.pumpAndSettle();
 

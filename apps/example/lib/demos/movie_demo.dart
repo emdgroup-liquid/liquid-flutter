@@ -71,6 +71,7 @@ List<MovieDemo> applyMovieFilters(List<MovieDemo> data, Set<LdFilterOption<Movie
 /// Mirrors the task demo repository: the model owns the sort, so the table only
 /// reports the requested direction and never reorders rows itself.
 List<MovieDemo> applyMovieSorting(List<MovieDemo> data, List<LdSortOption<MovieDemo, int>> sortOptions) {
+  final sorted = [...data];
   for (final sortOption in sortOptions.where((option) => option.isOn)) {
     final ascending = sortOption.direction != LdSortOptionDirection.desc;
     int compare(MovieDemo a, MovieDemo b) => switch (sortOption.name) {
@@ -80,9 +81,9 @@ List<MovieDemo> applyMovieSorting(List<MovieDemo> data, List<LdSortOption<MovieD
       "updated" => a.lastUpdate.compareTo(b.lastUpdate),
       _ => 0,
     };
-    data.sort((a, b) => ascending ? compare(a, b) : -compare(a, b));
+    sorted.sort((a, b) => ascending ? compare(a, b) : -compare(a, b));
   }
-  return data;
+  return sorted;
 }
 
 /// Filters and sorts the movie list for a paginated request.
@@ -349,7 +350,7 @@ class MovieTableMasterPage extends StatelessWidget {
       child: LdMonkeyMasterPage<MovieDemo, int>(
         filterBarConfig: movieFilterBarConfig(),
         buildList: (context, repository) =>
-            LdMonkeyDataTable<MovieDemo, int>(columns: movieTableColumns(context), striped: true),
+            LdMonkeyDataTable<MovieDemo, int>(columns: movieTableColumns(), striped: true),
       ),
     );
   }
@@ -360,11 +361,11 @@ class MovieTableMasterPage extends StatelessWidget {
 /// Each sortable column's [LdDataTableColumn.sortKey] matches the name of a
 /// [movieSortOptions] entry, which is what lets the Monkey adapter map a header
 /// tap onto URL sort state.
-List<LdDataTableColumn<MovieDemo>> movieTableColumns(BuildContext context) => [
+List<LdDataTableColumn<MovieDemo>> movieTableColumns() => [
   LdDataTableColumn<MovieDemo>(
     name: 'title',
     header: (context) => const Text('Title'),
-    cell: (context, row) => Text(row.title),
+    cell: (context, row) => LdText.ps(row.title),
     sortKey: 'title',
     semanticsLabel: 'Title',
     maxWidth: 360,
@@ -372,7 +373,7 @@ List<LdDataTableColumn<MovieDemo>> movieTableColumns(BuildContext context) => [
   LdDataTableColumn<MovieDemo>(
     name: 'genre',
     header: (context) => const Text('Genre'),
-    cell: (context, row) => Text(row.genre),
+    cell: (context, row) => LdText.ps(row.genre),
     sortKey: 'genre',
     semanticsLabel: 'Genre',
   ),
@@ -387,7 +388,7 @@ List<LdDataTableColumn<MovieDemo>> movieTableColumns(BuildContext context) => [
   LdDataTableColumn<MovieDemo>(
     name: 'updated',
     header: (context) => const Text('Updated'),
-    cell: (context, row) => Text(Jiffy.parseFromDateTime(row.lastUpdate).fromNow()),
+    cell: (context, row) => LdText.ps(Jiffy.parseFromDateTime(row.lastUpdate).fromNow()),
     sortKey: 'updated',
     semanticsLabel: 'Updated',
     alignment: Alignment.centerRight,

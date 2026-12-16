@@ -15,11 +15,7 @@ class _Person with Identifiable<int> {
 
 /// Deliberately not in alphabetical or numeric order, so a local sort has an
 /// observable effect.
-const _people = [
-  _Person(1, 'Christina', 7),
-  _Person(2, 'Alice', 3),
-  _Person(3, 'Bob', 12),
-];
+const _people = [_Person(1, 'Christina', 7), _Person(2, 'Alice', 3), _Person(3, 'Bob', 12)];
 
 const _loadedOrder = ['Christina', 'Alice', 'Bob'];
 
@@ -49,12 +45,7 @@ List<LdDataTableColumn<_Person>> _columns({
   ];
 }
 
-Widget _wrap(
-  Widget child, {
-  LdPlatform platform = LdPlatform.macos,
-  double width = 800,
-  double height = 420,
-}) {
+Widget _wrap(Widget child, {LdPlatform platform = LdPlatform.macos, double width = 800, double height = 420}) {
   ldDisableAnimations = true;
   return MaterialApp(
     localizationsDelegates: const [LiquidLocalizations.delegate],
@@ -80,9 +71,8 @@ LdPaginator<_Person, int> _paginator() {
 
 /// The names of the loaded rows ordered by their vertical position.
 List<String> _visibleOrder(WidgetTester tester) {
-  final entries = [
-    for (final name in _loadedOrder) MapEntry(name, tester.getTopLeft(find.text(name)).dy),
-  ]..sort((a, b) => a.value.compareTo(b.value));
+  final entries = [for (final name in _loadedOrder) MapEntry(name, tester.getTopLeft(find.text(name)).dy)]
+    ..sort((a, b) => a.value.compareTo(b.value));
   return [for (final entry in entries) entry.key];
 }
 
@@ -109,13 +99,7 @@ void main() {
     testWidgets('cycles unsorted, ascending, descending and unsorted', (tester) async {
       final reported = <LdSortOption<_Person, int>>[];
       await tester.pumpWidget(
-        _wrap(
-          LdDataTable<_Person, int>.fromList(
-            rows: _people,
-            columns: _columns(),
-            onSortChange: reported.add,
-          ),
-        ),
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSortChange: reported.add)),
       );
       await tester.pumpAndSettle();
 
@@ -128,11 +112,7 @@ void main() {
       expect(reported, hasLength(1));
       expect(reported.last.isOn, isTrue);
       expect(reported.last.direction, LdSortOptionDirection.asc);
-      expect(
-        reported.last.name,
-        'person_name',
-        reason: 'the wire name prefers the sortKey over the column name',
-      );
+      expect(reported.last.name, 'person_name', reason: 'the wire name prefers the sortKey over the column name');
 
       await tapNameHeader();
       expect(reported, hasLength(2));
@@ -141,11 +121,7 @@ void main() {
 
       await tapNameHeader();
       expect(reported, hasLength(3));
-      expect(
-        reported.last.isOn,
-        isFalse,
-        reason: 'the third activation returns to the unsorted state',
-      );
+      expect(reported.last.isOn, isFalse, reason: 'the third activation returns to the unsorted state');
 
       await tapNameHeader();
       expect(reported, hasLength(4));
@@ -153,16 +129,55 @@ void main() {
       expect(reported.last.direction, LdSortOptionDirection.asc);
     });
 
+    testWidgets('comparator-only columns report their column name as the sort name', (tester) async {
+      final reported = <LdSortOption<_Person, int>>[];
+      final columns = [
+        LdDataTableColumn<_Person>(
+          name: 'person_name',
+          header: (context) => const Text('Name'),
+          cell: (context, row) => Text(row.name),
+          comparator: (a, b) => a.name.compareTo(b.name),
+          semanticsLabel: 'Name',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: columns, onSortChange: reported.add)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Name'));
+      await tester.pumpAndSettle();
+
+      expect(reported.single.name, 'person_name');
+      expect(columns.single.sortName, 'person_name');
+    });
+
+    testWidgets('releasing a controlled sort keeps the last controlled state internally', (tester) async {
+      final paginator = _paginator();
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>(
+            paginator: paginator,
+            columns: _columns(),
+            sort: _sortOption(direction: LdSortOptionDirection.asc),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_visibleOrder(tester), ['Alice', 'Bob', 'Christina']);
+
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())));
+      await tester.pumpAndSettle();
+
+      expect(_visibleOrder(tester), ['Alice', 'Bob', 'Christina']);
+      expect(find.byIcon(LucideIcons.arrowUp), findsOneWidget);
+    });
+
     testWidgets('only one column is active at a time', (tester) async {
       final reported = <LdSortOption<_Person, int>>[];
       await tester.pumpWidget(
-        _wrap(
-          LdDataTable<_Person, int>.fromList(
-            rows: _people,
-            columns: _columns(),
-            onSortChange: reported.add,
-          ),
-        ),
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSortChange: reported.add)),
       );
       await tester.pumpAndSettle();
 
@@ -183,28 +198,14 @@ void main() {
 
       final quantityControl = _sortControl('quantity');
       final nameControl = _sortControl('name');
-      expect(
-        find.descendant(of: quantityControl, matching: find.byIcon(LucideIcons.arrowUp)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: nameControl, matching: find.byIcon(LucideIcons.arrowUpDown)),
-        findsOneWidget,
-      );
+      expect(find.descendant(of: quantityControl, matching: find.byIcon(LucideIcons.arrowUp)), findsOneWidget);
+      expect(find.descendant(of: nameControl, matching: find.byIcon(LucideIcons.arrowUpDown)), findsOneWidget);
     });
 
-    testWidgets('reports the sort without sorting loaded rows when a callback is present', (
-      tester,
-    ) async {
+    testWidgets('reports the sort without sorting loaded rows when a callback is present', (tester) async {
       final reported = <LdSortOption<_Person, int>>[];
       await tester.pumpWidget(
-        _wrap(
-          LdDataTable<_Person, int>.fromList(
-            rows: _people,
-            columns: _columns(),
-            onSortChange: reported.add,
-          ),
-        ),
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSortChange: reported.add)),
       );
       await tester.pumpAndSettle();
 
@@ -219,14 +220,8 @@ void main() {
       );
     });
 
-    testWidgets('sorts loaded rows locally and restores the loaded order when unsorted', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _wrap(
-          LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns()),
-        ),
-      );
+    testWidgets('sorts loaded rows locally and restores the loaded order when unsorted', (tester) async {
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns())));
       await tester.pumpAndSettle();
 
       expect(_visibleOrder(tester), _loadedOrder);
@@ -294,24 +289,15 @@ void main() {
           LdDataTable<_Person, int>(
             paginator: paginator,
             columns: _columns(),
-            sort: _sortOption(
-              direction: LdSortOptionDirection.asc,
-              isOn: false,
-            ),
+            sort: _sortOption(direction: LdSortOptionDirection.asc, isOn: false),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        _visibleOrder(tester),
-        _loadedOrder,
-        reason: 'a controlled option with isOn false is explicitly unsorted',
-      );
+      expect(_visibleOrder(tester), _loadedOrder, reason: 'a controlled option with isOn false is explicitly unsorted');
 
       // Dropping the controlled option makes the table own its sort state again.
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())));
       await tester.pumpAndSettle();
       expect(_visibleOrder(tester), _loadedOrder);
 
@@ -323,21 +309,12 @@ void main() {
     testWidgets('announces the active column and direction', (tester) async {
       final semantics = tester.ensureSemantics();
       try {
-        await tester.pumpWidget(
-          _wrap(
-            LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns()),
-          ),
-        );
+        await tester.pumpWidget(_wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns())));
         await tester.pumpAndSettle();
 
         expect(
           tester.getSemantics(find.bySemanticsLabel('Name')),
-          isSemantics(
-            label: 'Name',
-            hint: 'Sort',
-            isButton: true,
-            hasTapAction: true,
-          ),
+          isSemantics(label: 'Name', hint: 'Sort', isButton: true, hasTapAction: true),
         );
 
         await tester.tap(find.text('Name'));
@@ -345,12 +322,7 @@ void main() {
 
         expect(
           tester.getSemantics(find.bySemanticsLabel('Name')),
-          isSemantics(
-            label: 'Name',
-            value: 'ascending',
-            isButton: true,
-            hasTapAction: true,
-          ),
+          isSemantics(label: 'Name', value: 'ascending', isButton: true, hasTapAction: true),
         );
 
         await tester.tap(find.text('Name'));
@@ -358,12 +330,7 @@ void main() {
 
         expect(
           tester.getSemantics(find.bySemanticsLabel('Name')),
-          isSemantics(
-            label: 'Name',
-            value: 'descending',
-            isButton: true,
-            hasTapAction: true,
-          ),
+          isSemantics(label: 'Name', value: 'descending', isButton: true, hasTapAction: true),
         );
       } finally {
         semantics.dispose();
@@ -373,13 +340,7 @@ void main() {
     testWidgets('header sort controls are keyboard activatable', (tester) async {
       final reported = <LdSortOption<_Person, int>>[];
       await tester.pumpWidget(
-        _wrap(
-          LdDataTable<_Person, int>.fromList(
-            rows: _people,
-            columns: _columns(),
-            onSortChange: reported.add,
-          ),
-        ),
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSortChange: reported.add)),
       );
       await tester.pumpAndSettle();
 

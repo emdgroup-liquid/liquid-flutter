@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/intersperse.dart';
-import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:liquid_flutter/src/list/shuttle_safe_key.dart';
 import 'package:provider/provider.dart';
 

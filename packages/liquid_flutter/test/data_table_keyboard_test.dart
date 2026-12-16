@@ -13,11 +13,7 @@ class _Person with Identifiable<int> {
   final String name;
 }
 
-const _people = [
-  _Person(1, 'Christina'),
-  _Person(2, 'Bob'),
-  _Person(3, 'Alice'),
-];
+const _people = [_Person(1, 'Christina'), _Person(2, 'Bob'), _Person(3, 'Alice')];
 
 const _allIds = {1, 2, 3};
 
@@ -100,6 +96,11 @@ Future<void> _focusRow(WidgetTester tester, int id) async {
 
 bool _hasPrimaryFocus(WidgetTester tester, int id) => _rowNode(tester, id).hasPrimaryFocus;
 
+FocusNode _selectionRowNode(WidgetTester tester, int id) {
+  final focus = tester.widget<Focus>(find.descendant(of: _rowFinder(id), matching: find.byType(Focus)).first);
+  return focus.focusNode!;
+}
+
 /// The number of Rows that currently hold primary focus.
 int _focusedRowCount(WidgetTester tester) {
   var count = 0;
@@ -109,11 +110,7 @@ int _focusedRowCount(WidgetTester tester) {
   return count;
 }
 
-Future<void> _pressModifierWith(
-  WidgetTester tester,
-  LogicalKeyboardKey modifier,
-  LogicalKeyboardKey key,
-) async {
+Future<void> _pressModifierWith(WidgetTester tester, LogicalKeyboardKey modifier, LogicalKeyboardKey key) async {
   await tester.sendKeyDownEvent(modifier);
   await tester.sendKeyEvent(key);
   await tester.sendKeyUpEvent(modifier);
@@ -142,11 +139,7 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(
-        _hasPrimaryFocus(tester, 3),
-        isTrue,
-        reason: 'arrowing past the last loaded Row keeps focus on it',
-      );
+      expect(_hasPrimaryFocus(tester, 3), isTrue, reason: 'arrowing past the last loaded Row keeps focus on it');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
@@ -190,13 +183,7 @@ void main() {
 
     testWidgets('Enter and Space activate the focused Row', (tester) async {
       final pressed = <int>[];
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            onRowPressed: (context, row) => pressed.add(row.id),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(onRowPressed: (context, row) => pressed.add(row.id))));
       await tester.pumpAndSettle();
 
       await _focusRow(tester, 2);
@@ -219,10 +206,7 @@ void main() {
     testWidgets('Compact Rows activate on Enter too', (tester) async {
       final pressed = <int>[];
       await tester.pumpWidget(
-        _wrap(
-          _table(onRowPressed: (context, row) => pressed.add(row.id)),
-          platform: LdPlatform.ios,
-        ),
+        _wrap(_table(onRowPressed: (context, row) => pressed.add(row.id)), platform: LdPlatform.ios),
       );
       await tester.pumpAndSettle();
 
@@ -231,6 +215,45 @@ void main() {
       await tester.pump();
 
       expect(pressed, [3]);
+    });
+
+    testWidgets('Enter and Space activate a selection-only Row', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSelectionChange: reported.add)),
+      );
+      await tester.pumpAndSettle();
+
+      final node = _selectionRowNode(tester, 2);
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(reported.last, {2});
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(reported.last, isEmpty);
+    });
+
+    testWidgets('Enter activates a selection-only Compact Row', (tester) async {
+      final reported = <Set<int>>[];
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>.fromList(rows: _people, columns: _columns(), onSelectionChange: reported.add),
+          platform: LdPlatform.ios,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final node = _selectionRowNode(tester, 2);
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(reported.last, {2});
     });
 
     testWidgets('Tab reaches the Rows from outside the table', (tester) async {
@@ -246,7 +269,7 @@ void main() {
       expect(
         [
           for (final person in _people)
-            if (_hasPrimaryFocus(tester, person.id)) person.id
+            if (_hasPrimaryFocus(tester, person.id)) person.id,
         ],
         hasLength(1),
         reason: 'the table is keyboard reachable',
@@ -295,11 +318,7 @@ void main() {
       await _pressModifierWith(tester, LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyA);
 
       expect(reported.last, _allIds);
-      expect(
-        _hasPrimaryFocus(tester, 2),
-        isTrue,
-        reason: 'selecting must not move focus out of the focused Row',
-      );
+      expect(_hasPrimaryFocus(tester, 2), isTrue, reason: 'selecting must not move focus out of the focused Row');
       expect(_focusedRowCount(tester), 1);
     });
 
@@ -340,11 +359,7 @@ void main() {
 
     testWidgets('Cmd+A only covers loaded Rows', (tester) async {
       final reported = <Set<int>>[];
-      final all = [
-        ..._people,
-        const _Person(4, 'Dora'),
-        const _Person(5, 'Elias'),
-      ];
+      final all = [..._people, const _Person(4, 'Dora'), const _Person(5, 'Elias')];
       final paginator = LdPaginator<_Person, int>(
         pageSize: 2,
         debounceTime: Duration.zero,
@@ -380,26 +395,12 @@ void main() {
 
   group('LdDataTable focus persistence', () {
     testWidgets('focus survives a selection change', (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectedIds: const {},
-            onSelectionChange: (_) {},
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(selectedIds: const {}, onSelectionChange: (_) {})));
       await tester.pumpAndSettle();
 
       await _focusRow(tester, 2);
 
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            selectedIds: const {2},
-            onSelectionChange: (_) {},
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(selectedIds: const {2}, onSelectionChange: (_) {})));
       await tester.pumpAndSettle();
 
       expect(_hasPrimaryFocus(tester, 2), isTrue);
@@ -412,25 +413,14 @@ void main() {
 
       await _focusRow(tester, 2);
 
-      await tester.pumpWidget(
-        _wrap(
-          _table(
-            rows: [..._people, const _Person(4, 'Dora')],
-          ),
-        ),
-      );
+      await tester.pumpWidget(_wrap(_table(rows: [..._people, const _Person(4, 'Dora')])));
       await tester.pumpAndSettle();
 
       expect(_hasPrimaryFocus(tester, 2), isTrue);
     });
 
     testWidgets('focus falls back to the nearest loaded Row when it disappears', (tester) async {
-      final all = [
-        ..._people,
-        const _Person(4, 'Dora'),
-        const _Person(5, 'Elias'),
-        const _Person(6, 'Finn'),
-      ];
+      final all = [..._people, const _Person(4, 'Dora'), const _Person(5, 'Elias'), const _Person(6, 'Finn')];
       final paginator = LdPaginator<_Person, int>(
         pageSize: 3,
         debounceTime: Duration.zero,
@@ -463,11 +453,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_rowFinder(2), findsNothing, reason: 'the focused Row left the page');
-      expect(
-        _hasPrimaryFocus(tester, 5),
-        isTrue,
-        reason: 'the Row at the same position of the new page takes focus',
-      );
+      expect(_hasPrimaryFocus(tester, 5), isTrue, reason: 'the Row at the same position of the new page takes focus');
       expect(_focusedRowCount(tester), 1);
     });
   });

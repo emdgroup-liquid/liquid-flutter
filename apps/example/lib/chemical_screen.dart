@@ -240,7 +240,7 @@ class _OtherPotions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: LdTheme.of(context).pad(size: LdSize.s),
             child: Row(
               children: [
                 Flexible(child: LdText.l("Other potions")),

@@ -39,11 +39,7 @@ List<LdDataTableColumn<_Person>> _columns({bool sortable = false}) {
   ];
 }
 
-Widget _wrap(
-  Widget child, {
-  double width = 800,
-  double height = 320,
-}) {
+Widget _wrap(Widget child, {double width = 800, double height = 320}) {
   ldDisableAnimations = true;
   // The theme provider sits above MaterialApp so routes opened by the table
   // (for example the page-size menu) inherit it too.
@@ -67,22 +63,14 @@ Widget _wrap(
 
 /// A paginator whose fetch calls are recorded so tests can assert which
 /// offsets the table requested.
-LdPaginator<_Person, int> _paginator({
-  required List<int> requestedOffsets,
-  int pageSize = 10,
-  int total = 42,
-}) {
+LdPaginator<_Person, int> _paginator({required List<int> requestedOffsets, int pageSize = 10, int total = 42}) {
   return LdPaginator<_Person, int>(
     pageSize: pageSize,
     debounceTime: Duration.zero,
     fetchListFunction: (parameters) async {
       requestedOffsets.add(parameters.offset);
       final end = math.min(parameters.offset + parameters.pageSize, total);
-      return LdListPage<_Person>(
-        newItems: _people.sublist(parameters.offset, end),
-        hasMore: end < total,
-        total: total,
-      );
+      return LdListPage<_Person>(newItems: _people.sublist(parameters.offset, end), hasMore: end < total, total: total);
     },
   );
 }
@@ -128,10 +116,7 @@ class _PagedHostState extends State<_PagedHost> {
       onPageSizeChanged: (size) {
         setState(() {
           widget.requestedOffsets.clear();
-          _paginatorInstance = _paginator(
-            requestedOffsets: widget.requestedOffsets,
-            pageSize: size,
-          );
+          _paginatorInstance = _paginator(requestedOffsets: widget.requestedOffsets, pageSize: size);
         });
       },
     );
@@ -144,9 +129,7 @@ void main() {
       final requested = <int>[];
       final paginator = _paginator(requestedOffsets: requested);
 
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())));
       await tester.pumpAndSettle();
 
       expect(requested.first, 0);
@@ -154,16 +137,8 @@ void main() {
 
       await _scrollDown(tester, times: 10);
 
-      expect(
-        requested,
-        [0, 10, 20, 30, 40],
-        reason: 'scroll mode must fetch every page up to the authoritative total',
-      );
-      expect(
-        requested,
-        isNot(contains(50)),
-        reason: 'the table must not fetch beyond totalItems',
-      );
+      expect(requested, [0, 10, 20, 30, 40], reason: 'scroll mode must fetch every page up to the authoritative total');
+      expect(requested, isNot(contains(50)), reason: 'the table must not fetch beyond totalItems');
       expect(find.text('Person 42'), findsOneWidget);
     });
 
@@ -187,9 +162,7 @@ void main() {
         },
       );
 
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())));
       await tester.pumpAndSettle();
 
       for (var index = 0; index < 4; index++) {
@@ -274,14 +247,88 @@ void main() {
       await tester.tap(find.text('20', skipOffstage: false).last);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('1–20 of 42'),
-        findsOneWidget,
-        reason: 'changing the page size returns to the first page',
-      );
+      expect(find.text('1–20 of 42'), findsOneWidget, reason: 'changing the page size returns to the first page');
       expect(find.text('Person 1'), findsOneWidget);
       expect(find.text('Person 21'), findsNothing);
       expect(requested.first, 0);
+    });
+
+    testWidgets('reports the chosen page size without mutating the paginator', (tester) async {
+      final requested = <int>[];
+      final reportedSizes = <int>[];
+      final paginator = _paginator(requestedOffsets: requested);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>(
+            paginator: paginator,
+            columns: _columns(),
+            pagination: LdDataTablePaginationMode.paged,
+            pageSizeOptions: const [10, 20],
+            onPageSizeChanged: reportedSizes.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(_nextPage);
+      await tester.pumpAndSettle();
+      expect(find.text('11–20 of 42'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ld-data-table-page-size')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20', skipOffstage: false).last);
+      await tester.pumpAndSettle();
+
+      expect(reportedSizes, [20]);
+      expect(paginator.pageSize, 10, reason: 'the caller owns the paginator');
+      expect(find.text('1–10 of 42'), findsOneWidget, reason: 'picking a size returns to the first page');
+    });
+
+    testWidgets('clamps the page when the result set shrinks', (tester) async {
+      final requested = <int>[];
+      var total = 42;
+      final paginator = LdPaginator<_Person, int>(
+        pageSize: 10,
+        debounceTime: Duration.zero,
+        fetchListFunction: (parameters) async {
+          requested.add(parameters.offset);
+          if (parameters.offset >= 30) {
+            total = 12;
+            return LdListPage<_Person>(newItems: const [], hasMore: false, total: 12);
+          }
+          final end = math.min(parameters.offset + parameters.pageSize, total);
+          return LdListPage<_Person>(
+            newItems: _people.sublist(parameters.offset, end),
+            hasMore: end < total,
+            total: total,
+          );
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          LdDataTable<_Person, int>(
+            paginator: paginator,
+            columns: _columns(),
+            pagination: LdDataTablePaginationMode.paged,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (var index = 0; index < 3; index++) {
+        await tester.tap(_nextPage);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.text('11–12 of 12'),
+        findsOneWidget,
+        reason: 'the page index is clamped to the last page of the new result set',
+      );
+      expect(find.text('Person 11'), findsOneWidget);
+      expect(find.text('Person 12'), findsOneWidget);
     });
 
     testWidgets('sorting resets paging to the first page', (tester) async {
@@ -317,6 +364,62 @@ void main() {
         reason: 'a new sort must not leave the user on an out-of-context page',
       );
       expect(find.text('Person 1'), findsOneWidget);
+    });
+
+    testWidgets('controlled sort metadata changes do not reset paging', (tester) async {
+      final requested = <int>[];
+      final paginator = _paginator(requestedOffsets: requested);
+      bool firstPredicate(_Person? before, _Person? after) => true;
+      bool secondPredicate(_Person? before, _Person? after) => true;
+      var sort = LdSortOption<_Person, int>(
+        name: 'person_name',
+        label: (context) => 'Name',
+        icon: (context) => const Icon(Icons.sort),
+        isOn: true,
+        direction: LdSortOptionDirection.asc,
+        affectedByUpdate: firstPredicate,
+      );
+      late StateSetter rebuild;
+
+      await tester.pumpWidget(
+        _wrap(
+          StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return LdDataTable<_Person, int>(
+                paginator: paginator,
+                columns: _columns(sortable: true),
+                pagination: LdDataTablePaginationMode.paged,
+                sort: sort,
+                onSortChange: (_) {},
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(_nextPage);
+      await tester.pumpAndSettle();
+      expect(find.text('11–20 of 42'), findsOneWidget);
+
+      rebuild(
+        () => sort = LdSortOption<_Person, int>(
+          name: 'person_name',
+          label: (context) => 'Name',
+          icon: (context) => const Icon(Icons.sort),
+          isOn: true,
+          direction: LdSortOptionDirection.asc,
+          affectedByUpdate: secondPredicate,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('11–20 of 42'),
+        findsOneWidget,
+        reason: 'only a change of the active sort state starts paging over',
+      );
     });
 
     testWidgets('a controlled refresh such as a filter resets paging', (tester) async {
@@ -372,9 +475,7 @@ void main() {
         },
       )..totalItems = _people.length;
 
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns()), height: 240),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns()), height: 240));
       await tester.pumpAndSettle();
       expect(requested, isEmpty, reason: 'the preloaded page needs no fetch');
 
@@ -434,9 +535,7 @@ void main() {
       await tester.tap(_previousPage);
       await tester.pumpAndSettle();
 
-      final first = tester.widget<LdCheckbox>(
-        find.byKey(const ValueKey('ld-data-table-select-1')),
-      );
+      final first = tester.widget<LdCheckbox>(find.byKey(const ValueKey('ld-data-table-select-1')));
       expect(first.checked, isTrue);
     });
 
@@ -447,11 +546,7 @@ void main() {
         debounceTime: Duration.zero,
         fetchListFunction: (parameters) async {
           await gated.future;
-          return LdListPage<_Person>(
-            newItems: _people.sublist(0, 10),
-            hasMore: true,
-            total: _people.length,
-          );
+          return LdListPage<_Person>(newItems: _people.sublist(0, 10), hasMore: true, total: _people.length);
         },
       );
 
@@ -477,20 +572,12 @@ void main() {
       final empty = LdPaginator<_Person, int>(
         pageSize: 10,
         debounceTime: Duration.zero,
-        fetchListFunction: (parameters) async => LdListPage<_Person>(
-          newItems: const [],
-          hasMore: false,
-          total: 0,
-        ),
+        fetchListFunction: (parameters) async => LdListPage<_Person>(newItems: const [], hasMore: false, total: 0),
       );
 
       await tester.pumpWidget(
         _wrap(
-          LdDataTable<_Person, int>(
-            paginator: empty,
-            columns: _columns(),
-            pagination: LdDataTablePaginationMode.paged,
-          ),
+          LdDataTable<_Person, int>(paginator: empty, columns: _columns(), pagination: LdDataTablePaginationMode.paged),
         ),
       );
       await tester.pumpAndSettle();
@@ -516,9 +603,7 @@ void main() {
         },
       );
 
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: paginator, columns: _columns())));
       await tester.pump();
 
       expect(find.text('Name'), findsOneWidget);
@@ -531,16 +616,10 @@ void main() {
       final empty = LdPaginator<_Person, int>(
         pageSize: 10,
         debounceTime: Duration.zero,
-        fetchListFunction: (parameters) async => LdListPage<_Person>(
-          newItems: const [],
-          hasMore: false,
-          total: 0,
-        ),
+        fetchListFunction: (parameters) async => LdListPage<_Person>(newItems: const [], hasMore: false, total: 0),
       );
 
-      await tester.pumpWidget(
-        _wrap(LdDataTable<_Person, int>(paginator: empty, columns: _columns())),
-      );
+      await tester.pumpWidget(_wrap(LdDataTable<_Person, int>(paginator: empty, columns: _columns())));
       await tester.pumpAndSettle();
 
       expect(find.text('Name'), findsOneWidget);

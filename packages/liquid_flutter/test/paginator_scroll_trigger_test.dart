@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/list/paginator_scroll_trigger.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Row with Identifiable<int> {
@@ -12,10 +11,30 @@ class _Row with Identifiable<int> {
   final int id;
 }
 
-LdPaginator<_Row, int> _createPaginator(
-  List<int> requestedOffsets, {
-  int total = 50,
-}) {
+/// A paginator whose page size can change after construction for tests.
+class _ResizablePaginator extends LdPaginator<_Row, int> {
+  _ResizablePaginator(this.requestedOffsets)
+    : super(
+        pageSize: 5,
+        debounceTime: Duration.zero,
+        fetchListFunction: (parameters) async {
+          requestedOffsets.add(parameters.offset);
+          return LdListPage<_Row>(
+            newItems: [for (var index = 0; index < parameters.pageSize; index++) _Row(index)],
+            hasMore: true,
+            total: 50,
+          );
+        },
+      );
+
+  final List<int> requestedOffsets;
+  int currentPageSize = 5;
+
+  @override
+  int get pageSize => currentPageSize;
+}
+
+LdPaginator<_Row, int> _createPaginator(List<int> requestedOffsets, {int total = 50}) {
   return LdPaginator<_Row, int>(
     pageSize: 5,
     debounceTime: Duration.zero,
@@ -23,9 +42,7 @@ LdPaginator<_Row, int> _createPaginator(
       requestedOffsets.add(parameters.offset);
       final end = (parameters.offset + parameters.pageSize).clamp(0, total);
       return LdListPage<_Row>(
-        newItems: [
-          for (var index = parameters.offset; index < end; index++) _Row(index),
-        ],
+        newItems: [for (var index = parameters.offset; index < end; index++) _Row(index)],
         hasMore: end < total,
         total: total,
       );
@@ -52,10 +69,7 @@ Future<BuildContext> _pumpContext(WidgetTester tester) async {
 /// position the paginator has not loaded yet and asks the shared trigger to
 /// fetch the corresponding page.
 class _ScrollHarness extends StatefulWidget {
-  const _ScrollHarness({
-    required this.paginator,
-    required this.trigger,
-  });
+  const _ScrollHarness({required this.paginator, required this.trigger});
 
   final LdPaginator<_Row, int> paginator;
   final LdPaginatorScrollTrigger<_Row, int> trigger;
@@ -166,6 +180,90 @@ void main() {
       expect(requestedOffsets, equals([5, 5]));
     });
 
+    testWidgets('respects the paginator debounce for page requests', (tester) async {
+      final requestedOffsets = <int>[];
+      final paginator = LdPaginator<_Row, int>(
+        pageSize: 5,
+        debounceTime: const Duration(milliseconds: 80),
+        fetchListFunction: (parameters) async {
+          requestedOffsets.add(parameters.offset);
+          return LdListPage<_Row>(newItems: List.generate(5, _Row.new), hasMore: false, total: 5);
+        },
+      );
+      final context = await _pumpContext(tester);
+      final trigger = LdPaginatorScrollTrigger<_Row, int>(paginator);
+
+      expect(trigger.requestPageForPosition(context, 7), isTrue);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(requestedOffsets, isEmpty, reason: 'the paginator debounces gap requests');
+
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(requestedOffsets, [5]);
+    });
+
+    testWidgets('does not record page requests made during a controlled refresh', (tester) async {
+      final gate = Completer<void>();
+      final requestedOffsets = <int>[];
+      final paginator = LdPaginator<_Row, int>(
+        pageSize: 5,
+        debounceTime: Duration.zero,
+        initialItems: List.generate(10, _Row.new),
+        fetchListFunction: (parameters) async {
+          requestedOffsets.add(parameters.offset);
+          if (parameters.reason == LdFetchReason.refresh) {
+            await gate.future;
+          }
+          return LdListPage<_Row>(
+            newItems: [for (var index = 0; index < 5; index++) _Row(parameters.offset + index)],
+            hasMore: parameters.offset + 5 < 10,
+            total: 10,
+          );
+        },
+      )..totalItems = 10;
+      final context = await _pumpContext(tester);
+      final trigger = LdPaginatorScrollTrigger<_Row, int>(paginator);
+
+      final refreshFuture = paginator.refreshList(context: context);
+      await tester.pump();
+      expect(paginator.isControlledRefresh, isTrue);
+
+      expect(
+        trigger.requestPageForPosition(context, 7),
+        isFalse,
+        reason: 'the paginator would ignore and drop the request during a refresh',
+      );
+
+      gate.complete();
+      await refreshFuture;
+      await tester.pumpAndSettle();
+      expect(paginator.isControlledRefresh, isFalse);
+
+      // A dropped request must still be allowed afterwards.
+      expect(trigger.requestPageForPosition(context, 7), isTrue);
+      await tester.pumpAndSettle();
+      expect(requestedOffsets, contains(5));
+    });
+
+    testWidgets('clears remembered pages when the page size changes', (tester) async {
+      final requestedOffsets = <int>[];
+      final paginator = _ResizablePaginator(requestedOffsets);
+      final context = await _pumpContext(tester);
+      final trigger = LdPaginatorScrollTrigger<_Row, int>(paginator);
+
+      // Position 2 belongs to offset 0 at page size 5.
+      expect(trigger.requestPageForPosition(context, 2), isTrue);
+      await tester.pumpAndSettle();
+      expect(requestedOffsets, [0]);
+      expect(trigger.requestPageForPosition(context, 2), isFalse);
+
+      paginator.currentPageSize = 10;
+      // The same offset must be allowed again after the page size changed.
+      expect(trigger.requestPageForPosition(context, 2), isTrue);
+      await tester.pumpAndSettle();
+      expect(requestedOffsets, [0, 0]);
+    });
+
     testWidgets('requests pending-refresh pages unless a controlled refresh runs', (tester) async {
       final gate = Completer<void>();
       final requestedOffsets = <int>[];
@@ -177,11 +275,7 @@ void main() {
           if (parameters.reason == LdFetchReason.refresh) {
             await gate.future;
           }
-          return LdListPage<_Row>(
-            newItems: List.generate(5, _Row.new),
-            hasMore: false,
-            total: 5,
-          );
+          return LdListPage<_Row>(newItems: List.generate(5, _Row.new), hasMore: false, total: 5);
         },
       );
       final context = await _pumpContext(tester);
@@ -191,24 +285,15 @@ void main() {
       await tester.pump();
       expect(paginator.isControlledRefresh, isTrue);
 
-      expect(
-        trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.pendingRefresh),
-        isFalse,
-      );
-      expect(
-        trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.loaded),
-        isFalse,
-      );
+      expect(trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.pendingRefresh), isFalse);
+      expect(trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.loaded), isFalse);
 
       gate.complete();
       await refreshFuture;
       await tester.pumpAndSettle();
 
       expect(paginator.isControlledRefresh, isFalse);
-      expect(
-        trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.pendingRefresh),
-        isTrue,
-      );
+      expect(trigger.requestPendingRefresh(context, 3, LdPaginatorItemState.pendingRefresh), isTrue);
       await tester.pumpAndSettle();
 
       expect(requestedOffsets.last, equals(0));

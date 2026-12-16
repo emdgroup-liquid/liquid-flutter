@@ -183,6 +183,28 @@ void main() {
       expect(state.sortOptions[1].direction, equals(LdSortOptionDirection.asc));
     });
 
+    test('matches sort names containing hyphens', () {
+      final hyphenSort = LdSortOption<TestItem, int>(
+        name: 'created-at',
+        label: (context) => 'Created',
+        icon: (context) => const Icon(Icons.schedule),
+        isOn: false,
+        direction: LdSortOptionDirection.asc,
+      );
+
+      final state = LdMonkeyRouteStateParser.parseSortAndFilter<TestItem, int>(
+        routeConfig: routeConfig,
+        baseFilters: const {},
+        baseSortOptions: [hyphenSort, nameSort],
+        query: {routeConfig.sortQueryKey: 'created-at-desc'},
+      );
+
+      expect(state.sortOptions.first.name, equals('created-at'));
+      expect(state.sortOptions.first.isOn, isTrue);
+      expect(state.sortOptions.first.direction, equals(LdSortOptionDirection.desc));
+      expect(state.sortOptions.last.isOn, isFalse);
+    });
+
     test('ignores unknown sort names in query', () {
       final state = LdMonkeyRouteStateParser.parseSortAndFilter<TestItem, int>(
         routeConfig: routeConfig,
@@ -205,7 +227,9 @@ void main() {
       final selection = LdMonkeyRouteStateParser.parseSelection<TestItem, int>(
         routeConfig: routeConfig,
         query: query,
-        pathParameters: {routeConfig.viewingParamName: routeConfig.serialiseIdType({2})},
+        pathParameters: {
+          routeConfig.viewingParamName: routeConfig.serialiseIdType({2}),
+        },
       );
 
       final sortAndFilter = LdMonkeyRouteStateParser.parseSortAndFilter<TestItem, int>(

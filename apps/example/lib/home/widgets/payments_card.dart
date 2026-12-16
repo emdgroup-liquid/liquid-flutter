@@ -40,12 +40,12 @@ class HomePaymentsCard extends StatelessWidget {
               LdDataTableColumn<HomePayment>(
                 name: 'date',
                 header: (context) => const Text('Date'),
-                cell: (context, row) => Text(row.reference),
+                cell: (context, row) => LdText.ps(row.reference),
               ),
               LdDataTableColumn<HomePayment>(
                 name: 'amount',
                 header: (context) => const Text('Amount'),
-                cell: (context, row) => Text(row.amount.toString()),
+                cell: (context, row) => LdText.ps(row.amount.toString()),
                 alignment: Alignment.centerRight,
               ),
             ],

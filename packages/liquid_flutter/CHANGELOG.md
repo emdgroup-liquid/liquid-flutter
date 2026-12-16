@@ -45,7 +45,8 @@
 | `buildRow` | per-column `cell` builders |
 | `sort` | `sortKey`/`comparator` + `onSortChange` |
 | `selectedRows` / `onSelectionChanged` | `selectedIds` / `onSelectionChange` |
-| `rowCount` / `header` | `paginator` / `columns` (render the header above the table) |
+| `rowCount` | `paginator` (`LdPaginator.fromList` for in-memory rows) |
+| `header` | no header slot; render the header above the table |
 | `density` | `density` (same `LdTableDensity`) |
 | Monkey list | `LdMonkeyDataTable` via `LdMonkeyMasterPage.buildList` |
 

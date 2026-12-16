@@ -57,17 +57,9 @@ LdMonkeyBareChildAction<TestItem, int> _action({
   required void Function(LdMonkeyActionContext<TestItem, int> ctx) onTrigger,
 }) {
   return LdMonkeyBareChildAction<TestItem, int>(
-    visibility: {
-      LdMonkeyActionVisibility(
-        location: location,
-        minSelectionCount: minSelectionCount,
-      ),
-    },
+    visibility: {LdMonkeyActionVisibility(location: location, minSelectionCount: minSelectionCount)},
     shortcutActivators: shortcuts,
-    builder: (ctx, trigger) => LdButton.ghost(
-      onPressed: trigger,
-      child: Text(label),
-    ),
+    builder: (ctx, trigger) => LdButton.ghost(onPressed: trigger, child: Text(label)),
     onTrigger: (ctx) async => onTrigger(ctx),
   );
 }
@@ -98,9 +90,7 @@ Widget _masterPage({
 
 /// The focus node of the row's touchable surface, the way clicking would focus it.
 FocusNode _rowNode(WidgetTester tester, int id) {
-  final surface = tester.widget<LdTouchableSurface>(
-    find.byKey(ValueKey('ld-data-table-row-$id')),
-  );
+  final surface = tester.widget<LdTouchableSurface>(find.byKey(ValueKey('ld-data-table-row-$id')));
   return surface.focusNode!;
 }
 
@@ -109,11 +99,7 @@ Future<void> _focusRow(WidgetTester tester, int id) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pressModifierWith(
-  WidgetTester tester,
-  LogicalKeyboardKey modifier,
-  LogicalKeyboardKey key,
-) async {
+Future<void> _pressModifierWith(WidgetTester tester, LogicalKeyboardKey modifier, LogicalKeyboardKey key) async {
   await tester.sendKeyDownEvent(modifier);
   await tester.sendKeyEvent(key);
   await tester.sendKeyUpEvent(modifier);
@@ -129,19 +115,19 @@ class _FetchSpy {
 
   late final LdCallbackModel<TestItem, int, TestItem, TestItem> model =
       LdCallbackModel<TestItem, int, TestItem, TestItem>(
-    fetchListWithParameters: (parameters) async {
-      calls++;
-      final end = parameters.offset + parameters.pageSize;
-      final cappedEnd = end < items.length ? end : items.length;
-      return LdListPage<TestItem>(
-        newItems: items.sublist(parameters.offset, cappedEnd),
-        hasMore: cappedEnd < items.length,
-        total: items.length,
+        fetchListWithParameters: (parameters) async {
+          calls++;
+          final end = parameters.offset + parameters.pageSize;
+          final cappedEnd = end < items.length ? end : items.length;
+          return LdListPage<TestItem>(
+            newItems: items.sublist(parameters.offset, cappedEnd),
+            hasMore: cappedEnd < items.length,
+            total: items.length,
+          );
+        },
+        getById: (context, id) async => items.firstWhere((item) => item.id == id),
+        initialItems: items,
       );
-    },
-    getById: (context, id) async => items.firstWhere((item) => item.id == id),
-    initialItems: items,
-  );
 }
 
 /// A master page for a full Monkey route mount.
@@ -155,17 +141,11 @@ Widget _routedMasterPage({Key? searchFocusKey}) {
       return Column(
         children: [
           if (searchFocusKey != null)
-            Focus(
-              key: searchFocusKey,
-              focusNode: search.focusNode,
-              child: const SizedBox(height: 1),
-            ),
+            Focus(key: searchFocusKey, focusNode: search.focusNode, child: const SizedBox(height: 1)),
           Expanded(
             child: LdMonkeyMasterPage<TestItem, int>(
-              buildList: (context, repository) => LdMonkeyDataTable<TestItem, int>(
-                columns: _columns(),
-                layout: LdDataTableLayout.table,
-              ),
+              buildList: (context, repository) =>
+                  LdMonkeyDataTable<TestItem, int>(columns: _columns(), layout: LdDataTableLayout.table),
             ),
           ),
         ],
@@ -198,10 +178,7 @@ Future<void> _pumpRoutedTable(
 
   await tester.pumpWidget(
     LdThemeProvider(
-      child: MaterialApp.router(
-        localizationsDelegates: liquidLocalizationsDelegates,
-        routerConfig: router,
-      ),
+      child: MaterialApp.router(localizationsDelegates: liquidLocalizationsDelegates, routerConfig: router),
     ),
   );
   await pumpPastSubmitMountDelay(tester);
@@ -221,19 +198,10 @@ void main() {
         ),
       ];
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: repository,
-          shellState: shellState,
-          actions: actions,
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState, actions: actions));
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('ld-data-table-row-2')),
-        buttons: kSecondaryButton,
-      );
+      await tester.tap(find.byKey(const ValueKey('ld-data-table-row-2')), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
 
       expect(find.text('Archive'), findsOneWidget);
@@ -263,20 +231,11 @@ void main() {
         ),
       ];
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: repository,
-          shellState: shellState,
-          actions: actions,
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState, actions: actions));
       await tester.pumpAndSettle();
 
       // Clicking a row that is part of the selection keeps the multi-selection.
-      await tester.tap(
-        find.byKey(const ValueKey('ld-data-table-row-2')),
-        buttons: kSecondaryButton,
-      );
+      await tester.tap(find.byKey(const ValueKey('ld-data-table-row-2')), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Archive'));
@@ -292,28 +251,13 @@ void main() {
       final shellState = TestSortAndFilterState<TestItem, int>()
         ..updateSelection(MockBuildContext(), {1, 2})
         ..updateShowSelectionControls(MockBuildContext(), true);
-      final actions = [
-        _action(
-          label: 'Archive',
-          location: LdMonkeyActionLocation.context,
-          onTrigger: (ctx) {},
-        ),
-      ];
+      final actions = [_action(label: 'Archive', location: LdMonkeyActionLocation.context, onTrigger: (ctx) {})];
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: repository,
-          shellState: shellState,
-          actions: actions,
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState, actions: actions));
       await tester.pumpAndSettle();
 
       // Row three is not part of the selection, so its menu stays disabled.
-      await tester.tap(
-        find.byKey(const ValueKey('ld-data-table-row-3')),
-        buttons: kSecondaryButton,
-      );
+      await tester.tap(find.byKey(const ValueKey('ld-data-table-row-3')), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
 
       expect(find.text('Archive'), findsNothing);
@@ -334,10 +278,8 @@ void main() {
               onTrigger: (ctx) => reported.add(ctx.selectedIds),
             ),
           ],
-          contextMenuBuilder: (context, row, child) => KeyedSubtree(
-            key: ValueKey('caller-wrapper-${row.id}'),
-            child: child,
-          ),
+          contextMenuBuilder: (context, row, child) =>
+              KeyedSubtree(key: ValueKey('caller-wrapper-${row.id}'), child: child),
         ),
       );
       await tester.pumpAndSettle();
@@ -345,10 +287,7 @@ void main() {
       expect(find.byKey(const ValueKey('caller-wrapper-2')), findsOneWidget);
 
       // The Monkey menu keeps the trigger even with a caller wrapper present.
-      await tester.tap(
-        find.byKey(const ValueKey('ld-data-table-row-2')),
-        buttons: kSecondaryButton,
-      );
+      await tester.tap(find.byKey(const ValueKey('ld-data-table-row-2')), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archive'));
       await tester.pumpAndSettle();
@@ -373,9 +312,7 @@ void main() {
             _action(
               label: 'Edit',
               location: LdMonkeyActionLocation.masterAppBar,
-              shortcuts: const {
-                SingleActivator(LogicalKeyboardKey.keyE, meta: true),
-              },
+              shortcuts: const {SingleActivator(LogicalKeyboardKey.keyE, meta: true)},
               onTrigger: (ctx) => fired++,
             ),
           ],
@@ -398,9 +335,7 @@ void main() {
       final repository = createTestListController(initialItems: _items());
       final shellState = TestSortAndFilterState<TestItem, int>()..updateShowSelectionControls(MockBuildContext(), true);
 
-      await tester.pumpWidget(
-        _masterPage(repository: repository, shellState: shellState),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
       await tester.pumpAndSettle();
 
       await _focusRow(tester, 2);
@@ -416,9 +351,7 @@ void main() {
       final repository = createTestListController(initialItems: _items());
       final shellState = TestSortAndFilterState<TestItem, int>()..updateShowSelectionControls(MockBuildContext(), true);
 
-      await tester.pumpWidget(
-        _masterPage(repository: repository, shellState: shellState),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: shellState));
       await tester.pumpAndSettle();
 
       await _focusRow(tester, 1);
@@ -431,11 +364,7 @@ void main() {
     testWidgets('Cmd+R refreshes through the shell while a table row has focus', (tester) async {
       final fetchSpy = _FetchSpy(_items(12));
 
-      await _pumpRoutedTable(
-        tester,
-        model: fetchSpy.model,
-        masterPage: _routedMasterPage(),
-      );
+      await _pumpRoutedTable(tester, model: fetchSpy.model, masterPage: _routedMasterPage());
       final before = fetchSpy.calls;
 
       await _focusRow(tester, 1);
@@ -472,9 +401,7 @@ void main() {
           repository: repository,
           shellState: TestSortAndFilterState<TestItem, int>(),
           layoutMode: LdMonkeyEffectiveLayoutMode.master,
-          rowActions: (context, row) => [
-            Icon(LucideIcons.star, key: ValueKey('caller-action-${row.id}')),
-          ],
+          rowActions: (context, row) => [Icon(LucideIcons.star, key: ValueKey('caller-action-${row.id}'))],
         ),
       );
       await tester.pumpAndSettle();
@@ -506,9 +433,7 @@ void main() {
           repository: repository,
           shellState: TestSortAndFilterState<TestItem, int>(),
           layoutMode: LdMonkeyEffectiveLayoutMode.sideBySide,
-          rowActions: (context, row) => [
-            Icon(LucideIcons.star, key: ValueKey('caller-action-${row.id}')),
-          ],
+          rowActions: (context, row) => [Icon(LucideIcons.star, key: ValueKey('caller-action-${row.id}'))],
         ),
       );
       await tester.pumpAndSettle();
@@ -529,9 +454,7 @@ void main() {
       return Offset(rect.center.dx, rect.top + 2);
     }
 
-    LdListController<TestItem, int> reorderableController(
-      List<(int id, int from, int to)> calls,
-    ) {
+    LdListController<TestItem, int> reorderableController(List<(int id, int from, int to)> calls) {
       return createTestListController(
         initialItems: _items(),
         reorderItem: (context, item, from, to, sortOption) async {
@@ -543,21 +466,14 @@ void main() {
 
     TestSortAndFilterState<TestItem, int> reorderState({bool supportsReorder = true}) {
       return TestSortAndFilterState<TestItem, int>(
-        sortOptions: [
-          _sortOption('name', isOn: true, supportsReorder: supportsReorder),
-        ],
+        sortOptions: [_sortOption('name', isOn: true, supportsReorder: supportsReorder)],
       )..updateShowSelectionControls(MockBuildContext(), true);
     }
 
     testWidgets('the grip appears when the active sort and model support reordering', (tester) async {
       final calls = <(int id, int from, int to)>[];
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: reorderableController(calls),
-          shellState: reorderState(),
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: reorderableController(calls), shellState: reorderState()));
       await tester.pumpAndSettle();
 
       expect(grip(1), findsOneWidget);
@@ -569,9 +485,7 @@ void main() {
       final calls = <(int id, int from, int to)>[];
       final repository = reorderableController(calls);
 
-      await tester.pumpWidget(
-        _masterPage(repository: repository, shellState: reorderState()),
-      );
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: reorderState()));
       await tester.pumpAndSettle();
 
       final gesture = await tester.startGesture(tester.getCenter(grip(1)));
@@ -589,14 +503,56 @@ void main() {
       expect(repository.getItemIndexById(1), 2);
     });
 
+    testWidgets('a failed reorder rolls back the optimistic order', (tester) async {
+      final calls = <(int id, int from, int to)>[];
+      final repository = createTestListController(
+        initialItems: _items(),
+        reorderItem: (context, item, from, to, sortOption) async {
+          calls.add((item.id, from, to));
+          throw Exception('Reorder rejected');
+        },
+      );
+
+      await tester.pumpWidget(_masterPage(repository: repository, shellState: reorderState()));
+      await tester.pumpAndSettle();
+      expect(repository.getItemIndexById(1), 0);
+
+      final gesture = await tester.startGesture(tester.getCenter(grip(1)));
+      await tester.pump();
+      await gesture.moveTo(aboveRow(tester, 3));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // Flush the controller's reveal timer for the moved row.
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+
+      expect(calls, [(1, 0, 2)]);
+      expect(repository.getItemIndexById(1), 0, reason: 'a rejected persist must undo the optimistic move');
+
+      // Let the error notification expire so no test timer stays pending.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('no grip without an active sort', (tester) async {
+      final calls = <(int id, int from, int to)>[];
+      final shellState = TestSortAndFilterState<TestItem, int>(
+        sortOptions: [_sortOption('name', supportsReorder: true)],
+      )..updateShowSelectionControls(MockBuildContext(), true);
+
+      await tester.pumpWidget(_masterPage(repository: reorderableController(calls), shellState: shellState));
+      await tester.pumpAndSettle();
+
+      expect(grip(1), findsNothing);
+    });
+
     testWidgets('no grip when the active sort does not support reordering', (tester) async {
       final calls = <(int id, int from, int to)>[];
 
       await tester.pumpWidget(
-        _masterPage(
-          repository: reorderableController(calls),
-          shellState: reorderState(supportsReorder: false),
-        ),
+        _masterPage(repository: reorderableController(calls), shellState: reorderState(supportsReorder: false)),
       );
       await tester.pumpAndSettle();
 
@@ -621,12 +577,7 @@ void main() {
         ..updateSelection(MockBuildContext(), {1, 2})
         ..updateShowSelectionControls(MockBuildContext(), true);
 
-      await tester.pumpWidget(
-        _masterPage(
-          repository: reorderableController(calls),
-          shellState: shellState,
-        ),
-      );
+      await tester.pumpWidget(_masterPage(repository: reorderableController(calls), shellState: shellState));
       await tester.pumpAndSettle();
 
       expect(grip(1), findsNothing);

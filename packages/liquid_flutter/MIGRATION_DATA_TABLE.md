@@ -110,7 +110,8 @@ cell's `Row`.
 `LdCol.sort` both described the comparator and drove one client-side sort. The
 Data Table separates the two:
 
-- `comparator:` sorts the loaded rows locally (the old behaviour).
+- `comparator:` sorts the loaded rows locally in scroll mode (or the current
+  page in paged mode); this matches the old behaviour.
 - `sortKey:` identifies a server sort; pass `onSortChange` to let the server sort.
 
 A column is sortable when it declares `sortKey` and/or `comparator`, and sortable
@@ -138,8 +139,9 @@ Pass `selectedIds:` to keep selection under your own control (the old
 - `pagination: LdDataTablePaginationMode.paged` shows one page at a time with
   previous/next and the visible range; the default `scroll` mode loads further
   pages as the user scrolls.
-- Empty, loading and error states keep the header visible; override them with
-  `emptyBuilder:`, `loadingBuilder:` and `errorBuilder:`.
+- In the table layout, empty, loading and error states keep the header visible
+  (Compact Rows render their states directly); override them with `emptyBuilder:`,
+  `loadingBuilder:` and `errorBuilder:`.
 
 ### 6. Header widget
 
@@ -171,7 +173,9 @@ master pane) to Compact Rows.
 New capabilities, opt-in:
 
 - `reorderable: true` with `onReorder: (row, fromIndex, toIndex)` adds a drag grip
-  and reports global paginator indices.
+  and reports global paginator indices when combined with a controlled `sort:`
+  that is active and declares `supportsReorder: true`; without that sort the
+  grips stay hidden because there is no reorder-owned order to report against.
 - `rowActions: (context, row) => [ … ]` renders actions in a trailing column,
   overflowing into a menu when space is tight.
 - `rowContextMenuBuilder:` wraps a row so callers can attach a context menu.

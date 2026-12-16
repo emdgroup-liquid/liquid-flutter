@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
@@ -167,7 +169,9 @@ class LdMonkeyDataTable<T extends Identifiable<IdType>, IdType> extends Stateful
 
 class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends State<LdMonkeyDataTable<T, IdType>> {
   /// Name of the synthesized option that represents "no active Monkey sort".
-  static const String unsortedSortName = '';
+  ///
+  /// Contains a NUL prefix so it cannot collide with a real column name.
+  static const String unsortedSortName = '\u0000__ld_monkey_unsorted__';
 
   /// The table invalidates its measured widths when the action builder
   /// identity changes, so keep one stable tear-off instead of a fresh closure
@@ -175,13 +179,10 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
   /// fallback widths for a frame on every selection or sort change.
   late final LdDataTableRowActions<T> _rowActions = _buildRowActions;
 
-  /// The name a [LdDataTableColumn] reports on [LdSortOption.name].
-  String _sortName(LdDataTableColumn<T> column) => column.sortKey ?? column.name;
-
   /// The sortable column matching [name], by sort key first, then by name.
   LdDataTableColumn<T>? _columnForName(List<LdDataTableColumn<T>> columns, String name) {
     for (final column in columns) {
-      if (column.isSortable && _sortName(column) == name) return column;
+      if (column.isSortable && column.sortName == name) return column;
     }
     for (final column in columns) {
       if (column.isSortable && column.name == name) return column;
@@ -203,9 +204,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
   ///
   /// The option is re-stamped with the column's sort-key name so the table can
   /// match it even when the declared option uses the column name instead.
-  LdSortOption<T, IdType> _tableSort(
-    LdMonkeySortAndFilterState<T, IdType> sortState,
-  ) {
+  LdSortOption<T, IdType> _tableSort(LdMonkeySortAndFilterState<T, IdType> sortState) {
     final active = sortState.activeSortOptions.isEmpty ? null : sortState.activeSortOptions.first;
     if (active == null) return _unsortedSort();
 
@@ -213,7 +212,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
     if (column == null) return _unsortedSort();
 
     return LdSortOption<T, IdType>(
-      name: _sortName(column),
+      name: column.sortName,
       label: active.label,
       icon: active.icon,
       isOn: active.isOn,
@@ -246,9 +245,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
   bool _sameSortState(List<LdSortOption<T, IdType>> a, List<LdSortOption<T, IdType>> b) {
     if (a.length != b.length) return false;
     for (var index = 0; index < a.length; index++) {
-      if (a[index].name != b[index].name) return false;
-      if (a[index].isOn != b[index].isOn) return false;
-      if (a[index].direction != b[index].direction) return false;
+      if (!a[index].hasSameState(b[index])) return false;
     }
     return true;
   }
@@ -271,23 +268,49 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
     LdMonkeySortAndFilterState.updateSortOptions<T, IdType>(context, next);
   }
 
+  /// The latest selection waiting to be forwarded to Monkey.
+  Set<IdType>? _pendingSelection;
+
+  /// Whether [_flushSelection] is already scheduled.
+  bool _selectionFlushScheduled = false;
+
   /// Reports a selection change to Monkey, mirroring the master page.
-  Future<void> _onSelectionChanged(BuildContext context, Set<IdType> selected) async {
+  ///
+  /// Changes are coalesced until after the control's tap finishes, and only
+  /// the latest selection is applied, so rapid consecutive events cannot
+  /// overwrite each other with stale snapshots.
+  void _onSelectionChanged(BuildContext context, Set<IdType> selected) {
+    _pendingSelection = selected;
+    if (_selectionFlushScheduled) return;
+    _selectionFlushScheduled = true;
+    unawaited(_flushSelection(context));
+  }
+
+  Future<void> _flushSelection(BuildContext context) async {
     // Let the control's tap (and the table's own rebuild) finish before the
     // router controller replaces the providers read below.
     await Future<void>.delayed(Duration.zero);
-    if (!context.mounted) return;
+    _selectionFlushScheduled = false;
+    final selected = _pendingSelection;
+    _pendingSelection = null;
+    if (selected == null || !context.mounted) return;
 
-    final selection = LdMonkeySelection.of<T, IdType>(context);
-    final interactionMode = context.read<LdMonkeyInteractionMode?>() ?? LdMonkeyInteractionMode.browse;
+    try {
+      final selection = LdMonkeySelection.of<T, IdType>(context);
+      final interactionMode = context.read<LdMonkeyInteractionMode?>() ?? LdMonkeyInteractionMode.browse;
 
-    if (interactionMode == LdMonkeyInteractionMode.pick || selected.length > 1 || selection.showSelectionControls) {
-      LdMonkeySelection.updateSelection<T, IdType>(context, selected);
-      if (selected.isNotEmpty) {
-        LdMonkeySelection.updateShowSelectionControls<T, IdType>(context, true);
+      if (interactionMode == LdMonkeyInteractionMode.pick || selected.length > 1 || selection.showSelectionControls) {
+        LdMonkeySelection.updateSelection<T, IdType>(context, selected);
+        if (selected.isNotEmpty && context.mounted) {
+          LdMonkeySelection.updateShowSelectionControls<T, IdType>(context, true);
+        }
+      } else {
+        LdMonkeySelection.updateViewing<T, IdType>(context, selected);
       }
-    } else {
-      LdMonkeySelection.updateViewing<T, IdType>(context, selected);
+    } catch (error) {
+      if (!context.mounted) return;
+      LdNotificationsController.maybeOf(context)
+          ?.error(LiquidLocalizations.of(context).failed, subMessage: error.toString());
     }
   }
 
@@ -325,12 +348,7 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
   ///
   /// The caller's [LdMonkeyDataTable.rowContextMenuBuilder] stays inside the
   /// Monkey context menu, so the Monkey menu keeps the right-click trigger.
-  Widget _wrapRow(
-    BuildContext context,
-    T row,
-    Widget child,
-    LdMonkeyActions<T, IdType> actions,
-  ) {
+  Widget _wrapRow(BuildContext context, T row, Widget child, LdMonkeyActions<T, IdType> actions) {
     final content = widget.rowContextMenuBuilder?.call(context, row, child) ?? child;
 
     return LdMonkeySingleShortcuts<T, IdType>(
@@ -341,6 +359,33 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
         child: content,
       ),
     );
+  }
+
+  /// Persists a reorder and rolls back the optimistic order when it fails.
+  Future<void> _persistReorder(
+    BuildContext context,
+    LdListController<T, IdType> repository,
+    T row,
+    int fromIndex,
+    int toIndex,
+    LdSortOption<T, IdType> activeSort,
+  ) async {
+    try {
+      await repository.reorder(
+        context,
+        id: row.id,
+        fromIndex: fromIndex,
+        toIndex: toIndex,
+        activeSortOption: activeSort,
+      );
+    } catch (error) {
+      // The controller already moved the item optimistically. Undo that so
+      // the UI does not claim an order the server rejected.
+      repository.reorderIndices(toIndex, fromIndex);
+      if (!context.mounted) return;
+      LdNotificationsController.maybeOf(context)
+          ?.error(LiquidLocalizations.of(context).failed, subMessage: error.toString());
+    }
   }
 
   @override
@@ -355,7 +400,10 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
     context.watch<LdMonkeyEffectiveLayoutMode?>();
 
     // Same gating as the master page's default list.
-    final canReorder = widget.reorderable &&
+    final activeSortOption = sortState.activeSortOptions.isEmpty ? null : sortState.activeSortOptions.first;
+    final canReorder =
+        widget.reorderable &&
+        activeSortOption != null &&
         sortState.canReorder &&
         repository.model.supportsReorder &&
         selection.selection.length <= 1 &&
@@ -399,13 +447,8 @@ class _LdMonkeyDataTableState<T extends Identifiable<IdType>, IdType> extends St
         onRowPressed: (rowContext, row) => _onRowPressed(context, row),
         reorderable: canReorder,
         onReorder: canReorder
-            ? (row, fromIndex, toIndex) => repository.reorder(
-                  context,
-                  id: row.id,
-                  fromIndex: fromIndex,
-                  toIndex: toIndex,
-                  activeSortOption: sortState.activeSortOptions.first,
-                )
+            ? (row, fromIndex, toIndex) =>
+                  unawaited(_persistReorder(context, repository, row, fromIndex, toIndex, activeSortOption))
             : null,
       ),
     );
