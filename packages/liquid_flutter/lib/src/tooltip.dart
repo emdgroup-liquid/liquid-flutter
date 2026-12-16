@@ -132,7 +132,7 @@ class _LdTooltipState extends State<LdTooltip> {
         align: LdWindowAlign.center,
         offset: Offset(0, widget.preferBelow ? 4 : -4),
       ),
-      constraints: const BoxConstraints(maxWidth: 360),
+      constraints: const BoxConstraints(maxWidth: 360, maxHeight: 300),
       providers: [
         ListenableProvider<LdTheme>.value(value: LdTheme.of(context)),
         if (notifications != null)

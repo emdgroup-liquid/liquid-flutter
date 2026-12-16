@@ -166,6 +166,10 @@ class LdContextMenuState extends State<LdContextMenu> {
     if (widget.windowMode == LdWindowMode.disabled) {
       return false;
     }
+    if (consumeNativePopupDismissal()) {
+      // This tap already closed the open menu; do not reopen it.
+      return true;
+    }
     final adapter = LdWindowingScope.maybeAdapter(context);
     if (adapter == null) {
       return false;

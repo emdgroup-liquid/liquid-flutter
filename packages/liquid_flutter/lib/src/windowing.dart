@@ -200,7 +200,7 @@ class _LdWindowRootState extends State<LdWindowRoot> {
     try {
       _controller = _createRegularWindowController(
         size: widget.size,
-        constraints: widget.constraints,
+        constraints: _normalizeWindowConstraints(widget.constraints),
         title: widget.title,
         delegate: _LdWindowRootDelegate(widget.onCloseRequested),
       );
@@ -220,22 +220,147 @@ class _LdWindowRootState extends State<LdWindowRoot> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _LdNativePopupDismisser(child: widget.child);
     final controller = _controller;
     if (controller != null) {
       return fw.WindowManager(
         initialWindows: [
-          fw.WindowEntry(
-            controller: controller,
-            builder: (_) => widget.child,
-          ),
+          fw.WindowEntry(controller: controller, builder: (_) => content),
         ],
       );
     }
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
     if (view != null) {
-      return View(view: view, child: widget.child);
+      return View(view: view, child: content);
     }
-    return widget.child;
+    return content;
+  }
+}
+
+/// Closes native popup windows when the user interacts with the app window.
+///
+/// Popup windows are separate operating-system windows, so a tap in the main
+/// window never reaches them. They also behave like native menus: the tap that
+/// dismisses them must not immediately reopen the menu.
+class _LdNativePopupDismisser extends StatefulWidget {
+  const _LdNativePopupDismisser({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LdNativePopupDismisser> createState() => _LdNativePopupDismisserState();
+}
+
+class _LdNativePopupDismisserState extends State<_LdNativePopupDismisser> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _LdPopupRegistry.dismissAll();
+      case AppLifecycleState.resumed:
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _LdPopupRegistry.dismissAll(
+      suppressNextTap: true,
+      except: fw.WindowScope.maybeOf(context),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      onPointerUp: (_) => _LdPopupRegistry.clearTapSuppression(),
+      child: widget.child,
+    );
+  }
+}
+
+/// Whether the current tap already dismissed a native popup window.
+///
+/// Components use this to keep the tap that closes a popup from reopening it,
+/// which matches how native menus behave.
+bool consumeNativePopupDismissal() => _LdPopupRegistry.consumeTapSuppression();
+
+/// Tracks open native popup windows in the current isolate.
+///
+/// Native windows are not part of the widget tree, so the handles are kept in a
+/// small registry that the app window uses to dismiss them.
+class _LdPopupRegistry {
+  static final Map<LdWindowHandle, DateTime> _open = <LdWindowHandle, DateTime>{};
+  static bool _suppressNextTap = false;
+
+  /// Popups created by the gesture that is currently being dispatched must not
+  /// be dismissed by that same gesture.
+  static const Duration _gestureGrace = Duration(milliseconds: 250);
+
+  static void track(LdWindowHandle handle) {
+    _open[handle] = DateTime.now();
+    unawaited(
+      handle.closed.whenComplete(() {
+        _open.remove(handle);
+      }),
+    );
+  }
+
+  static void clearTapSuppression() {
+    _suppressNextTap = false;
+  }
+
+  static void dismissAll({
+    bool suppressNextTap = false,
+    fw.BaseWindowController? except,
+  }) {
+    if (_open.isEmpty) {
+      return;
+    }
+    final now = DateTime.now();
+    final dismissable = _open.entries
+        .where((entry) => now.difference(entry.value) > _gestureGrace)
+        .where(
+          (entry) =>
+              except == null ||
+              entry.key is! _LdChildWindowHandle ||
+              (entry.key as _LdChildWindowHandle).controller != except,
+        )
+        .map((entry) => entry.key)
+        .toList(growable: false);
+    if (dismissable.isEmpty) {
+      return;
+    }
+    if (suppressNextTap) {
+      _suppressNextTap = true;
+    }
+    for (final handle in dismissable) {
+      _open.remove(handle);
+      handle.close();
+    }
+  }
+
+  /// Returns `true` when the current tap already dismissed a native popup.
+  static bool consumeTapSuppression() {
+    final suppressed = _suppressNextTap;
+    _suppressNextTap = false;
+    return suppressed;
   }
 }
 
@@ -252,6 +377,52 @@ class _LdWindowRootDelegate with fw.WindowControllerDelegate {
     }
     ServicesBinding.instance.exitApplication(AppExitType.required);
   }
+}
+
+// Popup and tooltip windows are transparent and sized to their content, so the
+// content needs room to draw the shadow and the outer border.
+const double _kNativeWindowShadowInset = 20;
+
+BoxConstraints _insetConstraints(BoxConstraints constraints, double inset) {
+  // The window starts out at 0x0 and grows to fit its content. A non-zero
+  // minimum makes that first metrics update invalid, so the window never
+  // receives its content size. Minimums are applied to the content instead.
+  return BoxConstraints(
+    maxWidth: constraints.hasBoundedWidth ? constraints.maxWidth + inset * 2 : double.infinity,
+    maxHeight: constraints.hasBoundedHeight ? constraints.maxHeight + inset * 2 : double.infinity,
+  );
+}
+
+// Aligns the visible content with the anchor after the shadow inset moved the
+// window edges outward.
+LdWindowPosition _insetPosition(LdWindowPosition position, double inset) {
+  final dx = switch (position.align) {
+    LdWindowAlign.start => -inset,
+    LdWindowAlign.center => 0.0,
+    LdWindowAlign.end => inset,
+  };
+  final dy = position.above ? inset : -inset;
+  return LdWindowPosition(
+    above: position.above,
+    align: position.align,
+    offset: position.offset + Offset(dx, dy),
+  );
+}
+
+// Flutter rejects window metrics outside the declared constraints. An
+// unbounded maximum (the default of `BoxConstraints(minWidth: ..)`) cannot be
+// represented natively, so give it a large finite bound.
+BoxConstraints? _normalizeWindowConstraints(BoxConstraints? constraints) {
+  if (constraints == null || (constraints.hasBoundedWidth && constraints.hasBoundedHeight)) {
+    return constraints;
+  }
+  const double maxFinite = 100000;
+  return BoxConstraints(
+    minWidth: constraints.minWidth,
+    minHeight: constraints.minHeight,
+    maxWidth: constraints.hasBoundedWidth ? constraints.maxWidth : maxFinite,
+    maxHeight: constraints.hasBoundedHeight ? constraints.maxHeight : maxFinite,
+  );
 }
 
 // Flutter renamed the regular window size/constraint parameters from
@@ -417,10 +588,11 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
         parent: parent,
         anchorRect: anchorRect,
         positioner: positioner,
-        constraints: constraints,
+        constraints: _insetConstraints(constraints, _kNativeWindowShadowInset),
         delegate: delegate as fw.PopupWindowControllerDelegate,
       ),
       createDelegate: _LdPopupWindowDelegate.new,
+      isPopup: true,
     );
   }
 
@@ -444,10 +616,11 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
         parent: parent,
         anchorRect: anchorRect,
         positioner: positioner,
-        constraints: constraints,
+        constraints: _insetConstraints(constraints, _kNativeWindowShadowInset),
         delegate: delegate as fw.TooltipWindowControllerDelegate,
       ),
       createDelegate: _LdTooltipWindowDelegate.new,
+      isPopup: false,
     );
   }
 
@@ -464,6 +637,7 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
       Object delegate,
     ) createController,
     required _LdChildWindowDelegate Function(VoidCallback onDestroyed) createDelegate,
+    required bool isPopup,
   }) {
     if (!LdWindowing.isCompiledIn || !LdWindowing.isSupportedPlatform) {
       return null;
@@ -480,7 +654,9 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
       final delegate = createDelegate(() => handle.handlePlatformDestroyed());
       final controller = createController(
         parent,
-        _toPositioner(position),
+        _toPositioner(
+          _insetPosition(position, _kNativeWindowShadowInset),
+        ),
         delegate,
       );
       final entry = fw.WindowEntry(
@@ -491,6 +667,14 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
           builder,
           onPop: (_) => handle.close(),
           ambient: ambient,
+          shadowInset: _kNativeWindowShadowInset,
+          contentConstraints: BoxConstraints(
+            minWidth: constraints.minWidth,
+            minHeight: constraints.minHeight,
+          ),
+          // Popups and tooltips size themselves to their content. A navigator
+          // would expand to the full window constraints and defeat that.
+          navigatorShim: false,
         ),
       );
       handle = _LdChildWindowHandle(
@@ -498,6 +682,9 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
         registry: registry,
         entry: entry,
       );
+      if (isPopup) {
+        _LdPopupRegistry.track(handle);
+      }
       registry.register(entry);
       return handle;
     } on UnsupportedError {
@@ -661,11 +848,13 @@ class _LdWindowAmbient {
     required this.delegates,
     required this.locale,
     required this.directionality,
+    required this.mediaQuery,
   });
 
   final List<LocalizationsDelegate<dynamic>>? delegates;
   final Locale? locale;
   final TextDirection directionality;
+  final MediaQueryData? mediaQuery;
 
   static _LdWindowAmbient capture(BuildContext context) {
     final localizations = context.findAncestorWidgetOfExactType<Localizations>();
@@ -673,6 +862,7 @@ class _LdWindowAmbient {
       delegates: localizations?.delegates.toList(growable: false),
       locale: Localizations.maybeLocaleOf(context),
       directionality: Directionality.maybeOf(context) ?? TextDirection.ltr,
+      mediaQuery: MediaQuery.maybeOf(context),
     );
   }
 }
@@ -683,12 +873,24 @@ Widget _wrapWindowContent(
   WidgetBuilder builder, {
   required void Function(Object? result) onPop,
   required _LdWindowAmbient ambient,
+  double shadowInset = 0,
+  bool navigatorShim = true,
+  BoxConstraints? contentConstraints,
 }) {
-  final content = _LdWindowNavigatorShim(
-    onPop: onPop,
-    child: Builder(builder: builder),
-  );
+  Widget content = Builder(builder: builder);
+  if (contentConstraints != null) {
+    content = ConstrainedBox(constraints: contentConstraints, child: content);
+  }
+  if (shadowInset > 0) {
+    content = Padding(padding: EdgeInsets.all(shadowInset), child: content);
+  }
+  if (navigatorShim) {
+    content = _LdWindowNavigatorShim(onPop: onPop, child: content);
+  }
   Widget result = providers.isEmpty ? content : MultiProvider(providers: providers, builder: (context, _) => content);
+  // A tap inside any window must dismiss popups opened from it, just like a
+  // tap in the app window. The window that receives the tap is excluded.
+  result = _LdNativePopupDismisser(child: result);
   if (providers.every((provider) => provider is! Provider<LdSurfaceInfo>)) {
     // Window content is rendered outside the app's tree, so provide the same
     // default surface information that `LdThemeProvider` installs at the root.
@@ -698,6 +900,9 @@ Widget _wrapWindowContent(
     );
   }
 
+  if (context.findAncestorWidgetOfExactType<MediaQuery>() == null && ambient.mediaQuery != null) {
+    result = MediaQuery(data: ambient.mediaQuery!, child: result);
+  }
   if (context.findAncestorWidgetOfExactType<Directionality>() == null) {
     result = Directionality(textDirection: ambient.directionality, child: result);
   }
@@ -803,6 +1008,8 @@ class _LdChildWindowHandle implements LdWindowHandle {
   final fw.BaseWindowController _controller;
   final fw.WindowRegistry _registry;
   final fw.WindowEntry _entry;
+
+  fw.BaseWindowController get controller => _controller;
   final Completer<void> _closed = Completer<void>();
   bool _isClosed = false;
 
@@ -848,9 +1055,11 @@ class _LdChildWindowHandle implements LdWindowHandle {
     if (!_closed.isCompleted) {
       _closed.complete();
     }
-    // Tearing down the window unmounts the widget tree rendered into it, which
-    // must not happen while that tree is handling the event that closed it.
-    scheduleMicrotask(() => _destroy(alreadyDestroyed: alreadyDestroyed));
+    // Tearing down the window unmounts the widget tree rendered into it. This
+    // must not happen while that tree is handling the event that closed it:
+    // destroying the native view from inside pointer event dispatch crashes.
+    // A zero-duration timer runs after the platform event has been handled.
+    Timer.run(() => _destroy(alreadyDestroyed: alreadyDestroyed));
   }
 
   void _destroy({required bool alreadyDestroyed}) {
@@ -970,8 +1179,9 @@ class _LdDialogWindowRoute<T> extends Route<T> {
     }
     _destroyScheduled = true;
     // Destroying the window unmounts the content rendered into it, which must
-    // not happen while the navigator is updating its history.
-    scheduleMicrotask(_destroy);
+    // not happen while the navigator updates its history or while a pointer
+    // event is being dispatched.
+    Timer.run(_destroy);
   }
 
   void _destroy() {
