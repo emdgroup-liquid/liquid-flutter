@@ -1,3 +1,23 @@
+## 23.0.0-21
+Released on: 12/16/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** ignore late paginator results after disposal ([91d9c15](commit/91d9c15))
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
+**`class` LdPaginator<T extends Identifiable<IdType>, IdType>** ([lib/src/list/list_paginator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-c279977c526f2e1ad42c33e9e9f5451f323d228e7974b6ae305a16daa9ff8dc8))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
 ## 23.0.0-20
 Released on: 12/9/2026, changelog automatically generated.
 
