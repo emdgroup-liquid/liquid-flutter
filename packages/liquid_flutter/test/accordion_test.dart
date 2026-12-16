@@ -151,4 +151,113 @@ void main() {
 
     expect(getCollapsed(), [true, false, true]);
   });
+
+  testWidgets('LdAccordion calls onOpenIndexChanged on tap', (WidgetTester test) async {
+    var theme = LdTheme();
+    final changes = <Set<int>>[];
+
+    await test.pumpWidget(LdThemeProvider(
+        theme: theme,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: LdAccordion(
+              childBuilder: (context, n) {
+                return SizedBox(height: 300, child: Text("Test $n"));
+              },
+              itemCount: 2,
+              onOpenIndexChanged: changes.add,
+              headerBuilder: (context, n) {
+                return Text("Header $n");
+              },
+            ),
+          ),
+        )));
+
+    await test.pumpAndSettle();
+
+    await test.tap(find.text("Header 0"));
+    await test.pumpAndSettle();
+
+    expect(changes, [
+      {0}
+    ]);
+
+    await test.tap(find.text("Header 0"));
+    await test.pumpAndSettle();
+
+    expect(changes, [
+      {0},
+      <int>{},
+    ]);
+  });
+
+  testWidgets('LdAccordion applies openIndex updates without becoming fully controlled', (WidgetTester test) async {
+    var theme = LdTheme();
+    var openIndex = <int>{0};
+    final changes = <Set<int>>[];
+
+    late StateSetter setParentState;
+
+    await test.pumpWidget(LdThemeProvider(
+        theme: theme,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                setParentState = setState;
+                return LdAccordion(
+                  childBuilder: (context, n) {
+                    return SizedBox(height: 300, child: Text("Test $n"));
+                  },
+                  itemCount: 2,
+                  openIndex: openIndex,
+                  onOpenIndexChanged: changes.add,
+                  headerBuilder: (context, n) {
+                    return Text("Header $n");
+                  },
+                );
+              },
+            ),
+          ),
+        )));
+
+    await test.pumpAndSettle();
+
+    List<bool> getCollapsed() {
+      return List<LdCollapse>.from(test.widgetList(find.byType(LdCollapse))).map((e) => e.collapsed).toList();
+    }
+
+    expect(getCollapsed(), [false, true]);
+
+    // Tapping still works, and reports the change, without the caller
+    // having to feed it back into openIndex.
+    await test.tap(find.text("Header 1"));
+    await test.pumpAndSettle();
+
+    expect(getCollapsed(), [true, false]);
+    expect(changes.last, {1});
+
+    // The caller never echoed the tap back into openIndex, so it's still
+    // {0}; rebuilding without changing it doesn't fight the tap.
+    setParentState(() {});
+    await test.pumpAndSettle();
+
+    expect(getCollapsed(), [true, false]);
+
+    // Changing openIndex to the value that already matches the current
+    // (tapped-to) state is a no-op...
+    setParentState(() => openIndex = {1});
+    await test.pumpAndSettle();
+
+    expect(getCollapsed(), [true, false]);
+
+    // ...but changing it again, to something new, is adopted even though
+    // the internal state had already drifted away from the original prop.
+    setParentState(() => openIndex = {0});
+    await test.pumpAndSettle();
+
+    expect(getCollapsed(), [false, true]);
+  });
 }

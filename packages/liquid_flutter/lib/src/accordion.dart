@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/haptics.dart';
@@ -15,8 +16,37 @@ class LdAccordion extends StatefulWidget {
   /// The number of items in the accordion.
   final int itemCount;
 
-  /// The index of the items that should be open by default.
+  /// Deprecated: use [openIndex] to control which items are open, together
+  /// with [onOpenIndexChanged] if you want to be notified of changes made
+  /// through the UI.
+  ///
+  /// Still works as before as a set-and-forget initial value when
+  /// [openIndex] is not provided. This parameter is ignored once
+  /// [openIndex] is provided.
+  @Deprecated(
+    "Use openIndex together with onOpenIndexChanged instead. "
+    "This still works as an initial value when openIndex is not provided.",
+  )
   final Set<int> initialOpenIndex;
+
+  /// The indexes of the items that should be open.
+  ///
+  /// When provided, the accordion applies this value whenever it changes
+  /// (e.g. on [didUpdateWidget]), while still letting users expand and
+  /// collapse items by tapping on them. [onOpenIndexChanged] is called
+  /// whenever the open indexes change, whether triggered by the UI or by a
+  /// subsequent update of this property.
+  ///
+  /// This is not a fully controlled widget: the accordion keeps track of
+  /// its own open indexes internally and only re-applies [openIndex] when
+  /// it no longer matches, so you don't have to store every tap in your own
+  /// state if you don't care about it.
+  final Set<int>? openIndex;
+
+  /// Called whenever the set of open indexes changes, whether that change
+  /// was triggered by the user tapping a header or by [openIndex] being
+  /// updated.
+  final ValueChanged<Set<int>>? onOpenIndexChanged;
 
   /// The padding to apply to the header.
   final EdgeInsets? headerPadding;
@@ -50,7 +80,10 @@ class LdAccordion extends StatefulWidget {
     this.childPadding,
     this.size,
     this.headerPadding,
+    // ignore: deprecated_member_use_from_same_package
     this.initialOpenIndex = const {},
+    this.openIndex,
+    this.onOpenIndexChanged,
     this.wrapActiveInCard = false,
     this.flatCard = true,
     this.speed = const Duration(milliseconds: 300),
@@ -68,7 +101,9 @@ class LdAccordion extends StatefulWidget {
       bool allowMultipleOpen = false,
       required Widget child,
       required Widget header,
-      bool initialOpen = false}) {
+      bool initialOpen = false,
+      Set<int>? openIndex,
+      ValueChanged<Set<int>>? onOpenIndexChanged}) {
     return LdAccordion(
       childBuilder: (context, n) => child,
       itemCount: 1,
@@ -80,7 +115,10 @@ class LdAccordion extends StatefulWidget {
       wrapActiveInCard: wrapActiveInCard,
       flatCard: flatCard,
       allowMultipleOpen: allowMultipleOpen,
+      // ignore: deprecated_member_use_from_same_package
       initialOpenIndex: initialOpen ? {0} : const {},
+      openIndex: openIndex,
+      onOpenIndexChanged: onOpenIndexChanged,
     );
   }
 
@@ -92,7 +130,13 @@ class LdAccordion extends StatefulWidget {
     bool flatCard = true,
     bool allowMultipleOpen = false,
     LdSize? size,
+    @Deprecated(
+      "Use openIndex together with onOpenIndexChanged instead. "
+      "This still works as an initial value when openIndex is not provided.",
+    )
     Set<int> initialOpenIndex = const {},
+    Set<int>? openIndex,
+    ValueChanged<Set<int>>? onOpenIndexChanged,
   }) {
     return LdAccordion(
         childBuilder: (context, n) => items[n].child,
@@ -102,7 +146,10 @@ class LdAccordion extends StatefulWidget {
         wrapActiveInCard: wrapActiveInCard,
         flatCard: flatCard,
         allowMultipleOpen: allowMultipleOpen,
+        // ignore: deprecated_member_use_from_same_package
         initialOpenIndex: initialOpenIndex,
+        openIndex: openIndex,
+        onOpenIndexChanged: onOpenIndexChanged,
         key: key);
   }
 
@@ -264,46 +311,63 @@ class _LdAccordionState extends State<LdAccordion> {
 
   @override
   void didUpdateWidget(covariant LdAccordion oldWidget) {
-    // if allowMultiple is changed to false and there are several items open we close all but the last
-    if (widget.allowMultipleOpen != oldWidget.allowMultipleOpen) {
-      if (!widget.allowMultipleOpen) {
-        if (openIndex.isNotEmpty) {
-          openIndex = {openIndex.last};
-        }
-      }
-    }
-
-    if (widget.initialOpenIndex != oldWidget.initialOpenIndex) {
-      setState(() {
-        openIndex = Set<int>.from(widget.initialOpenIndex);
-      });
-    }
-
     super.didUpdateWidget(oldWidget);
+
+    var next = Set<int>.from(openIndex);
+    var external = false;
+
+    if (widget.openIndex != null) {
+      // Controlled: only re-apply the provided set when it actually changed
+      // from the last build, so we don't stomp on taps the caller hasn't
+      // echoed back into openIndex (see [_onTap]) just because it rebuilt
+      // for some unrelated reason.
+      if (!setEquals(widget.openIndex, oldWidget.openIndex)) {
+        next = Set<int>.from(widget.openIndex!);
+        external = true;
+      }
+      // ignore: deprecated_member_use_from_same_package
+    } else if (!setEquals(widget.initialOpenIndex, oldWidget.initialOpenIndex)) {
+      // Deprecated path: initialOpenIndex is only re-applied when openIndex
+      // isn't provided, preserving the old set-and-forget behavior unless
+      // the caller keeps changing it.
+      // ignore: deprecated_member_use_from_same_package
+      next = Set<int>.from(widget.initialOpenIndex);
+      external = true;
+    }
+
+    // if allowMultiple is changed to false and there are several items open we close all but the last
+    if (!widget.allowMultipleOpen && next.length > 1) {
+      next = {next.last};
+    }
+
+    _applyOpenIndex(next, notify: !external);
   }
 
   @override
   void initState() {
-    setState(() {
-      openIndex = Set<int>.from(widget.initialOpenIndex);
-    });
     super.initState();
+    // ignore: deprecated_member_use_from_same_package
+    openIndex = Set<int>.from(widget.openIndex ?? widget.initialOpenIndex);
+  }
+
+  void _applyOpenIndex(Set<int> next, {bool notify = true}) {
+    if (setEquals(openIndex, next)) {
+      return;
+    }
+    setState(() {
+      openIndex = next;
+    });
+    if (notify) {
+      widget.onOpenIndexChanged?.call(Set<int>.from(openIndex));
+    }
   }
 
   void _onTap(int n) {
     LdHaptics.vibrate(HapticsType.selection);
     if (openIndex.contains(n)) {
-      setState(() {
-        openIndex.remove(n);
-      });
+      _applyOpenIndex(Set<int>.from(openIndex)..remove(n));
       return;
     }
-    setState(() {
-      if (widget.allowMultipleOpen) {
-        openIndex.add(n);
-      } else {
-        openIndex = {n};
-      }
-    });
+    _applyOpenIndex(widget.allowMultipleOpen ? (Set<int>.from(openIndex)..add(n)) : {n});
   }
 }
