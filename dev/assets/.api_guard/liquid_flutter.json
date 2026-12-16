@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-20",
+    "packageVersion": "23.0.0-21",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -245,6 +245,38 @@
               "annotations": []
             },
             {
+              "name": "openIndex",
+              "description": "",
+              "type": {
+                "name": "Set<int>?",
+                "superTypes": [
+                  "Object",
+                  "Iterable",
+                  "_SetIterable",
+                  "EfficientLengthIterable",
+                  "HideEfficientLengthIterable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "onOpenIndexChanged",
+              "description": "",
+              "type": {
+                "name": "void Function(Set<int>)?",
+                "superTypes": [],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
               "name": "wrapActiveInCard",
               "description": "",
               "type": {
@@ -484,6 +516,40 @@
               "named": true,
               "required": false,
               "defaultValue": "false",
+              "annotations": [
+                "@Deprecated(\"Use openIndex instead. This still works as an initial value when openIndex is not provided.\")"
+              ]
+            },
+            {
+              "name": "openIndex",
+              "description": "",
+              "type": {
+                "name": "Set<int>?",
+                "superTypes": [
+                  "Object",
+                  "Iterable",
+                  "_SetIterable",
+                  "EfficientLengthIterable",
+                  "HideEfficientLengthIterable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "onOpenIndexChanged",
+              "description": "",
+              "type": {
+                "name": "void Function(Set<int>)?",
+                "superTypes": [],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
               "annotations": []
             }
           ],
@@ -607,6 +673,40 @@
               "named": true,
               "required": false,
               "defaultValue": "const {}",
+              "annotations": [
+                "@Deprecated(\"Use openIndex together with onOpenIndexChanged instead. \" \"This still works as an initial value when openIndex is not provided.\")"
+              ]
+            },
+            {
+              "name": "openIndex",
+              "description": "",
+              "type": {
+                "name": "Set<int>?",
+                "superTypes": [
+                  "Object",
+                  "Iterable",
+                  "_SetIterable",
+                  "EfficientLengthIterable",
+                  "HideEfficientLengthIterable"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "onOpenIndexChanged",
+              "description": "",
+              "type": {
+                "name": "void Function(Set<int>)?",
+                "superTypes": [],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
               "annotations": []
             }
           ],
@@ -703,7 +803,41 @@
             ],
             "isNullable": false
           },
-          "description": " The index of the items that should be open by default.",
+          "description": " Deprecated: use [openIndex] to control which items are open, together\n with [onOpenIndexChanged] if you want to be notified of changes made\n through the UI.\n\n Still works as before as a set-and-forget initial value when\n [openIndex] is not provided. This parameter is ignored once\n [openIndex] is provided.",
+          "features": [
+            "final"
+          ],
+          "annotations": [
+            "@Deprecated(\"Use openIndex together with onOpenIndexChanged instead. \" \"This still works as an initial value when openIndex is not provided.\")"
+          ]
+        },
+        {
+          "name": "openIndex",
+          "type": {
+            "name": "Set<int>?",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_SetIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": true
+          },
+          "description": " The indexes of the items that should be open.\n\n When provided, the accordion applies this value whenever it changes\n (e.g. on [didUpdateWidget]), while still letting users expand and\n collapse items by tapping on them. [onOpenIndexChanged] is only called\n for user-driven changes (taps), not when [openIndex] is updated\n externally.\n\n This is not a fully controlled widget: the accordion keeps track of\n its own open indexes internally and only re-applies [openIndex] when\n the property value differs from the value passed on the previous build,\n so you don't have to store every tap in your own state if you don't\n care about it. As a consequence, passing the same [openIndex] value\n again after the user changed the open items internally does not reset\n them; provide a different value or use a new [Key] to remount the\n accordion when you need to force a specific state.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "onOpenIndexChanged",
+          "type": {
+            "name": "void Function(Set<int>)?",
+            "superTypes": [],
+            "isNullable": true
+          },
+          "description": " Called when the user expands or collapses an item by tapping its header.\n\n Programmatic updates from [openIndex] (or deprecated [initialOpenIndex])\n and changes caused by toggling [allowMultipleOpen] do not invoke this\n callback.",
           "features": [
             "final"
           ],
@@ -2542,6 +2676,54 @@
           ],
           "features": [],
           "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_applyOpenIndex",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "next",
+              "description": "",
+              "type": {
+                "name": "Set<int>",
+                "superTypes": [
+                  "Object",
+                  "Iterable",
+                  "_SetIterable",
+                  "EfficientLengthIterable",
+                  "HideEfficientLengthIterable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "notify",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
           "annotations": [],
           "typeParameters": []
         },
