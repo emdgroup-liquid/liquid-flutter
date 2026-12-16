@@ -137,7 +137,7 @@ class LdListCache<T extends Identifiable<IdType>, IdType> {
     T? before,
     T? after,
   }) {
-    if (kind == LdListMutationKind.create || kind == LdListMutationKind.delete) {
+    if (kind == LdListMutationKind.create || kind == LdListMutationKind.delete || kind == LdListMutationKind.reorder) {
       clear();
       return;
     }

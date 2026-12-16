@@ -4,6 +4,7 @@ enum LdListMutationKind {
   create,
   update,
   delete,
+  reorder,
 }
 
 /// Thrown by [LdCallbackModel.persistDeleteBatch] when the per-item fallback

@@ -1659,6 +1659,47 @@ void main() {
         expect(repository.getItemAt(2)?.value?.id, equals(4));
         expect(repository.getItemAt(3)?.value?.id, equals(2));
       });
+
+      testWidgets('reorder clears cached pages', (tester) async {
+        final items = List.generate(3, (index) => _TestItem(index + 1, 'Item ${index + 1}', index + 1));
+        final activeSortOption = LdSortOption<_TestItem, int>(
+          name: 'order',
+          label: (_) => 'Order',
+          icon: (_) => const Icon(Icons.sort),
+          supportsReorder: true,
+        );
+
+        final repository = LdListController.fromModel(LdCallbackModel<_TestItem, int, _TestItem, _TestItem>(
+          pageSize: 10,
+          initialItems: items,
+          reorderItem: (context, item, from, to, sortOption) async => item,
+          fetchListWithParameters: (parameters) async => LdListPage<_TestItem>(
+            newItems: items,
+            hasMore: false,
+            total: items.length,
+          ),
+          getById: (context, id) async => items.firstWhere((item) => item.id == id),
+        ));
+
+        final ctx = await _pumpAndGetContext(tester);
+        repository.cache.writePage(
+          'stale',
+          offset: 0,
+          items: items,
+          total: items.length,
+        );
+
+        await repository.reorder(
+          ctx,
+          id: 2,
+          fromIndex: 1,
+          toIndex: 2,
+          activeSortOption: activeSortOption,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(repository.cache.readPage('stale', 0), isNull);
+      });
     });
   });
 }

@@ -145,13 +145,20 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
       _controller?.init();
     });
 
-    _initialRenderTimer = Timer(Durations.medium1, () {
-      if (mounted) {
-        setState(() {
-          _isInitialRender = false;
-        });
-      }
-    });
+    // Only delay the first render for auto-trigger submits so the loader does
+    // not flash in. A plain submit button mounts immediately.
+    final isAutoTrigger = _controller?.config.autoTrigger ?? false;
+    if (isAutoTrigger && !widget.mountChildImmediately) {
+      _initialRenderTimer = Timer(Durations.medium1, () {
+        if (mounted) {
+          setState(() {
+            _isInitialRender = false;
+          });
+        }
+      });
+    } else {
+      _isInitialRender = false;
+    }
   }
 
   @override
