@@ -48,6 +48,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   // Tracks whether the paginator is currently fetching an item
   bool _busy = false;
+  bool _disposed = false;
 
   LdException? _error;
 
@@ -385,6 +386,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
     try {
       while (_offsetQueue.isNotEmpty && context.mounted && !_isControlledRefresh) {
         final changed = await _fetchItems(context: context);
+        if (_disposed) return;
         if (changed) {
           notifyListeners();
         }
@@ -569,6 +571,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
         offsets: fetchOffsets,
       );
 
+      if (_disposed) return;
       if (!context.mounted) {
         _revertControlledRefresh();
         return;
@@ -576,6 +579,11 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
       _commitRefreshState(pages);
     } catch (e, s) {
+      if (_disposed) return;
+      if (!context.mounted) {
+        _revertControlledRefresh(notify: false);
+        return;
+      }
       _setError(
         LdException(
           exception: e,
@@ -633,13 +641,18 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
     _updated(null);
   }
 
-  void _revertControlledRefresh() {
+  void _revertControlledRefresh({bool notify = true}) {
     for (final entry in _items.entries.toList()) {
       if (entry.value.state == LdPaginatorItemState.pendingRefresh) {
         _items[entry.key] = entry.value.copyWith(state: LdPaginatorItemState.loaded);
       }
     }
     _isControlledRefresh = false;
+    if (!notify) {
+      // The controller can outlive the context and be refreshed again.
+      _busy = false;
+      return;
+    }
     _setBusy(false);
     _updated(null);
   }
@@ -652,7 +665,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
     final results = <({int offset, LdListPage<T> page})>[];
 
     for (final offset in offsets) {
-      if (!context.mounted) {
+      if (_disposed || !context.mounted) {
         break;
       }
 
@@ -746,6 +759,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
           ),
         );
 
+        if (_disposed) return;
         totalItems = page.total;
         _insertPageItems(page, offset);
         hasMore = page.hasMore;
@@ -762,6 +776,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
       }
     }
 
+    if (_disposed) return;
     _pendingFetchReason = LdFetchReason.pagination;
     _setBusy(false);
     notifyListeners();
@@ -1005,6 +1020,10 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
         ),
       );
 
+      if (_disposed) {
+        _mutex.release();
+        return false;
+      }
       if (refresh) {
         _reset();
       }
@@ -1120,18 +1139,20 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
   }
 
   void _setBusy(bool isBusy) {
-    if (isBusy == _busy) return;
+    if (_disposed || isBusy == _busy) return;
     _busy = isBusy;
     notifyListeners();
   }
 
   void _setError(LdException? error) {
+    if (_disposed) return;
     _error = error;
     notifyListeners();
   }
 
   // Internal method to notify listeners that the items have been updated.
   Future<void> _updated(LdPaginatorItem<T>? item) async {
+    if (_disposed) return;
     _itemsStreamController.add(_items.values.toList());
 
     // Single item update
@@ -1148,6 +1169,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   @override
   void dispose() {
+    _disposed = true;
     _debounceTimer?.cancel();
     _itemsStreamController.close();
     _itemStreamController.close();

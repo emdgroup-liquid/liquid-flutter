@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -692,6 +694,23 @@ void main() {
     });
 
     group('refresh behavior', () {
+      testWidgets('refreshList ignores a fetch error after disposal', (tester) async {
+        final repository = createRepository();
+        final ctx = await _pumpAndGetContext(tester);
+        await _loadRepository(tester, repository, ctx);
+
+        final pending = Completer<LdListPage<_TestItem>>();
+        repository.fetchListFunction = (_) => pending.future;
+        final refresh = repository.refreshList(context: ctx, reason: LdFetchReason.filter);
+        expect(repository.isControlledRefresh, isTrue);
+
+        repository.dispose();
+        pending.completeError(StateError('fetch failed'));
+
+        await expectLater(refresh, completes);
+        expect(repository.hasError, isFalse);
+      });
+
       testWidgets('refreshList applies server order after backend reorder', (tester) async {
         var serverItems = <_TestItem>[
           _TestItem(1, 'Item 1', 10),

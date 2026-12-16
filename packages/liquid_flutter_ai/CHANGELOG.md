@@ -1,3 +1,13 @@
+## 0.0.1-8
+Released on: 12/16/2026, changelog automatically generated.
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-7..liquid_flutter_ai/v0.0.1-8#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-18` to `^23.0.0-22`
+
 ## 0.0.1-7
 Released on: 12/9/2026, changelog automatically generated.
 

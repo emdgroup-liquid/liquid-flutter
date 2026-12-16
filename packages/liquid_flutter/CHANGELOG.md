@@ -50,6 +50,58 @@
 | `density` | `density` (same `LdTableDensity`) |
 | Monkey list | `LdMonkeyDataTable` via `LdMonkeyMasterPage.buildList` |
 
+## 23.0.0-22
+Released on: 12/16/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** honor stop button in conversation demo ([13bcbca](commit/13bcbca))
+- **liquid_flutter:** harden LdAccordion open state handling ([4c0f0b1](commit/4c0f0b1))
+### Features
+
+- **liquid_flutter:** expose open state on LdAccordion ([bbcea17](commit/bbcea17))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdAccordion** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ❇️ Params added in default constructor: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Params added in constructor `single`: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Params added in constructor `fromList`: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Properties added: `openIndex`, `onOpenIndexChanged`
+
+#### 👀 Patch changes
+
+**`class` LdAccordion** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ➕ Param annotation added: `` (@Deprecated("Use openIndex instead. This still works as an initial value when openIndex is not provided."))
+- ➕ Param annotation added: `` (@Deprecated("Use openIndex together with onOpenIndexChanged instead. " "This still works as an initial value when openIndex is not provided."))
+- ➕ Property annotation added: `initialOpenIndex` (@Deprecated("Use openIndex together with onOpenIndexChanged instead. " "This still works as an initial value when openIndex is not provided."))
+
+**`class` _LdAccordionState** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ❇️ Method added: `_applyOpenIndex`
+
+## 23.0.0-21
+Released on: 12/16/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** ignore late paginator results after disposal ([91d9c15](commit/91d9c15))
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
+**`class` LdPaginator<T extends Identifiable<IdType>, IdType>** ([lib/src/list/list_paginator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-c279977c526f2e1ad42c33e9e9f5451f323d228e7974b6ae305a16daa9ff8dc8))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
 ## 23.0.0-20
 Released on: 12/9/2026, changelog automatically generated.
 
