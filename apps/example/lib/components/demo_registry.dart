@@ -3,6 +3,7 @@ import 'package:liquid/components/data_display/markdown_demos.dart';
 import 'package:liquid/components/feedback/hint_demos.dart';
 import 'package:liquid/components/form_elements/input_group.dart';
 import 'package:liquid/components/interaction/button_demos.dart';
+import 'package:liquid/components/interaction/tooltip_demos.dart';
 
 /// Maps demo tag names (as used in `<!-- demo:TAG -->` markers inside
 /// dartdoc comments) to the widget that should be embedded at that point
@@ -32,6 +33,10 @@ const Map<String, Widget Function()> demoRegistry = {
 
   // LdInputGroup
   'LdInputGroup': LdInputGroupDemo.new,
+
+  // LdTooltip
+  'LdTooltipPlayground': LdTooltipPlaygroundDemo.new,
+  'LdTooltipWaitDuration': LdTooltipWaitDurationDemo.new,
 
   // LdMarkdown
   'LdMarkdownLive': LdMarkdownLiveDemo.new,

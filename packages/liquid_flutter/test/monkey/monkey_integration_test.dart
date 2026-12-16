@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -42,14 +42,14 @@ void main() {
         LdThemeProvider(
           child: MaterialApp.router(
             localizationsDelegates: const [
-              ...LiquidLocalizations.localizationsDelegates,
+              ...liquidLocalizationsDelegates,
             ],
             routerConfig: router,
           ),
         ),
       );
 
-      await tester.pumpAndSettle();
+      await pumpPastSubmitMountDelay(tester);
       router.go('/t/1');
       await tester.pumpAndSettle();
 
@@ -109,20 +109,20 @@ void main() {
           LdThemeProvider(
             child: MaterialApp.router(
               localizationsDelegates: const [
-                ...LiquidLocalizations.localizationsDelegates,
+                ...liquidLocalizationsDelegates,
               ],
               routerConfig: router,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         // Navigating to the parent's detail page used to throw
         // ProviderNotFoundException for LdMonkeySelection<_ChildItem, String>
         // because the child scope was only mounted under the deeper detail
         // route. With the fix, the child scope wraps the parent detail too.
         router.go('/p/1');
-        await tester.pumpAndSettle();
+        await pumpPastSubmitMountDelay(tester);
 
         expect(tester.takeException(), isNull);
         expect(find.text('A'), findsOneWidget);

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
 
@@ -51,7 +51,9 @@ class _LdOrbState extends State<LdOrb> with TickerProviderStateMixin {
         child: Stack(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(widget.size / 2),
+              borderRadius: BorderRadius.circular(
+                theme.radiusSize(LdSize.l) > 0 ? widget.size / 2 : 0,
+              ),
               child: LdSpring(
                 position: _fill,
                 initialPosition: 0,

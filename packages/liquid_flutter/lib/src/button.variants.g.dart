@@ -167,6 +167,8 @@ class LdButton extends StatelessWidget {
     this.trailing,
     this.disableSqueeze,
     this.noFocusOnTap = false,
+    this.eventKey,
+    this.logEvents,
     super.key,
   });
 
@@ -182,6 +184,8 @@ class LdButton extends StatelessWidget {
     double? progress,
     Widget? trailing,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return LdButton(
@@ -207,6 +211,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: config.disableSqueeze,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       key: key,
       child: child,
     );
@@ -235,6 +241,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return LdButton(
@@ -260,6 +268,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: disableSqueeze,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       key: key,
       child: child,
     );
@@ -288,6 +298,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return LdButton(
@@ -313,6 +325,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: disableSqueeze,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       key: key,
       child: child,
     );
@@ -341,6 +355,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return LdButton(
@@ -366,6 +382,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: disableSqueeze,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       key: key,
       child: child,
     );
@@ -394,6 +412,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return LdButton(
@@ -419,6 +439,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: disableSqueeze,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       key: key,
       child: child,
     );
@@ -458,6 +480,10 @@ class LdButton extends StatelessWidget {
 
   final MainAxisAlignment? alignment;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
   final LdSize? size;
 
   final bool? active;
@@ -494,6 +520,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return Builder(
@@ -520,6 +548,8 @@ class LdButton extends StatelessWidget {
         trailing: trailing,
         disableSqueeze: disableSqueeze,
         noFocusOnTap: noFocusOnTap,
+        eventKey: eventKey,
+        logEvents: logEvents,
         key: key,
         child: child,
       ),
@@ -550,6 +580,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return Builder(
@@ -576,6 +608,8 @@ class LdButton extends StatelessWidget {
         trailing: trailing,
         disableSqueeze: disableSqueeze,
         noFocusOnTap: noFocusOnTap,
+        eventKey: eventKey,
+        logEvents: logEvents,
         key: key,
         child: child,
       ),
@@ -606,6 +640,8 @@ class LdButton extends StatelessWidget {
     Widget? trailing,
     bool? disableSqueeze,
     bool noFocusOnTap = false,
+    String? eventKey,
+    bool? logEvents,
     Key? key,
   }) {
     return Builder(
@@ -632,6 +668,8 @@ class LdButton extends StatelessWidget {
         trailing: trailing,
         disableSqueeze: disableSqueeze,
         noFocusOnTap: noFocusOnTap,
+        eventKey: eventKey,
+        logEvents: logEvents,
         key: key,
         child: child,
       ),
@@ -664,6 +702,8 @@ class LdButton extends StatelessWidget {
       trailing: trailing,
       disableSqueeze: disableSqueeze ?? config?.disableSqueeze ?? false,
       noFocusOnTap: noFocusOnTap,
+      eventKey: eventKey,
+      logEvents: logEvents,
       child: child,
     );
   }

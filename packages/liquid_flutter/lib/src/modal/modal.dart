@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/modal/sheet_dismiss.dart';
@@ -38,6 +38,8 @@ class LdModalPage<T> extends Page<T> {
       sheetBreakpoint: route.sheetBreakpoint,
       sheetInsets: route.sheetInsets,
       barrierLabel: route.barrierLabel ?? LiquidLocalizations.of(context).close,
+      eventKey: route.eventKey,
+      logEvents: route.logEvents,
       settings: this,
     );
   }
@@ -71,6 +73,17 @@ class LdModalRoute<T> extends PageRoute<T> {
 
   final double topGapRatio;
 
+  /// Explicit Component Identity for the modal lifecycle events.
+  ///
+  /// Takes precedence over [Route.settings]'s name and the nearest
+  /// [LdEventIdentityScope]. Use it for modals without a route name.
+  final String? eventKey;
+
+  /// Whether this modal emits opened/closed navigation events.
+  ///
+  /// When `null`, the nearest [LdEventScope]'s configuration is used.
+  final bool? logEvents;
+
   LdModalRoute({
     required this.context,
     super.barrierDismissible = true,
@@ -86,9 +99,128 @@ class LdModalRoute<T> extends PageRoute<T> {
     this.sheetBreakpoint,
     this.sheetInsets,
     this.topGapRatio = 0.08,
+    this.eventKey,
+    this.logEvents,
     String? barrierLabel,
     super.settings,
   }) : _barrierLabel = barrierLabel;
+
+  /// Component Identity resolved when the route is opened, reused on close so
+  /// both lifecycle events carry the same stable identity.
+  String? _logIdentity;
+
+  /// Route context resolved when the route is opened, reused on close.
+  String? _logRoute;
+
+  bool _logOpenedEmitted = false;
+  bool _logClosedEmitted = false;
+
+  /// The modal route name, or `null` when it has no stable name.
+  String? get _logRouteName {
+    final name = settings.name;
+    return name == null || name.isEmpty ? null : name;
+  }
+
+  String? _resolveLogRoute() {
+    final routeName = _logRouteName;
+    if (routeName != null) {
+      return routeName;
+    }
+    final launchingContext = context.mounted ? context : navigator?.context;
+    if (launchingContext == null) {
+      return null;
+    }
+    final enclosingName = ModalRoute.of(launchingContext)?.settings.name;
+    return enclosingName == null || enclosingName.isEmpty ? null : enclosingName;
+  }
+
+  String? _resolveLogIdentity() {
+    final key = eventKey;
+    if (key != null && key.isNotEmpty) {
+      return key;
+    }
+    final routeName = _logRouteName;
+    if (routeName != null) {
+      return routeName;
+    }
+    return context.mounted ? LdEventIdentityScope.maybeIdOf(context) : null;
+  }
+
+  BuildContext? _resolveLogContext() {
+    if (context.mounted && LdEventScope.maybeOf(context) != null) {
+      return context;
+    }
+    final navigatorContext = navigator?.context;
+    if (navigatorContext != null && navigatorContext.mounted && LdEventScope.maybeOf(navigatorContext) != null) {
+      return navigatorContext;
+    }
+    return null;
+  }
+
+  void _logLifecycle(String action) {
+    final identity = _logIdentity;
+    if (identity == null) {
+      return;
+    }
+    final logContext = _resolveLogContext();
+    if (logContext == null) {
+      return;
+    }
+
+    LdLog.interaction(
+      logContext,
+      action: action,
+      componentType: 'modal',
+      category: 'navigation',
+      eventKey: identity,
+      route: _logRoute,
+      logEvents: logEvents,
+    );
+  }
+
+  void _emitOpened() {
+    if (_logOpenedEmitted) {
+      return;
+    }
+    _logOpenedEmitted = true;
+    _logIdentity = _resolveLogIdentity();
+    _logRoute = _resolveLogRoute();
+    _logLifecycle('opened');
+  }
+
+  void _emitClosed() {
+    if (_logClosedEmitted || !_logOpenedEmitted) {
+      return;
+    }
+    _logClosedEmitted = true;
+    _logLifecycle('closed');
+  }
+
+  @override
+  void didAdd() {
+    super.didAdd();
+    _emitOpened();
+  }
+
+  @override
+  TickerFuture didPush() {
+    final future = super.didPush();
+    _emitOpened();
+    return future;
+  }
+
+  @override
+  void didReplace(Route<dynamic>? oldRoute) {
+    super.didReplace(oldRoute);
+    _emitOpened();
+  }
+
+  @override
+  void didComplete(T? result) {
+    _emitClosed();
+    super.didComplete(result);
+  }
+
   @override
   Color? get barrierColor {
     final theme = LdTheme.of(navigator!.context);
@@ -317,23 +449,34 @@ class LdModalRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final bool isSheet = _shouldBeSheet(constraints);
-      final modalRouteInfo = LdModalRouteInfo(isSheet: isSheet);
+    // Sized from MediaQuery rather than a LayoutBuilder, as the delegated
+    // transition already does. A route's content is re-inflated whenever a
+    // second route starts covering it, because the delegated transition is
+    // wrapped around it; doing that inside a layout callback is what trips
+    // "a _RenderLayoutBuilder was mutated in _RenderLayoutBuilder.performLayout"
+    // once an OverlayPortal in the page adopts its deferred child.
+    final bool isSheet = _shouldBeSheet(_screenConstraints(context));
+    final modalRouteInfo = LdModalRouteInfo(isSheet: isSheet);
 
-      return Provider.value(
-          value: modalRouteInfo,
-          child: LdAppBarConfigProvider(
-            config: LdAppBarConfig(
-              scrollBehavior: LdAppBarScrollBehavior.static,
-              attachedMode: LdAppBarAttachedMode.attached,
-            ),
-            child: switch (isSheet) {
-              true => _buildSheetContent(context, pageBuilder),
-              false => _buildDialogContent(context, pageBuilder),
-            },
-          ));
-    });
+    return Provider.value(
+      value: modalRouteInfo,
+      child: LdAppBarConfigProvider(
+        config: LdAppBarConfig(
+          scrollBehavior: LdAppBarScrollBehavior.static,
+          attachedMode: LdAppBarAttachedMode.attached,
+        ),
+        child: switch (isSheet) {
+          true => _buildSheetContent(context, pageBuilder),
+          false => _buildDialogContent(context, pageBuilder),
+        },
+      ),
+    );
+  }
+
+  /// The full screen as constraints, for the sheet/dialog decision.
+  static BoxConstraints _screenConstraints(BuildContext context) {
+    final Size screenSize = MediaQuery.sizeOf(context);
+    return BoxConstraints(maxWidth: screenSize.width, maxHeight: screenSize.height);
   }
 
   /// Builds transitions for sheet mode using CupertinoSheetTransition.
@@ -394,15 +537,12 @@ class LdModalRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final bool isSheet = _shouldBeSheet(constraints);
-
-      if (isSheet) {
-        return _buildSheetTransitions(context, animation, secondaryAnimation, child);
-      } else {
-        return _buildDialogTransitions(context, animation, secondaryAnimation, child);
-      }
-    });
+    // See buildPage: deciding this under a LayoutBuilder puts the re-inflation
+    // that comes with being covered inside a layout callback.
+    if (_shouldBeSheet(_screenConstraints(context))) {
+      return _buildSheetTransitions(context, animation, secondaryAnimation, child);
+    }
+    return _buildDialogTransitions(context, animation, secondaryAnimation, child);
   }
 
   @override
@@ -476,7 +616,13 @@ class LdModalRoute<T> extends PageRoute<T> {
         return child ?? const SizedBox.shrink();
       }
 
-      if (isDialog && !secondaryAnimation.isDismissed) {
+      // Deliberately not gated on `secondaryAnimation.isDismissed`. Handing a
+      // dialog the sheet transition while it rests and a different tree once it
+      // is covered changes the shape of the tree, so the covered page gets
+      // re-inflated rather than updated - which reparents its GlobalKey'd
+      // subtrees and lets an OverlayPortal adopt its deferred child mid-layout.
+      // Both dialog tweens start at identity, so resting looks unchanged.
+      if (isDialog) {
         if (!parentIsModal) {
           return child ?? const SizedBox.shrink();
         }
@@ -484,7 +630,7 @@ class LdModalRoute<T> extends PageRoute<T> {
         return _delegatedDialogSecondaryTransition(secondaryAnimation, child);
       }
 
-      // For sheets or when dismissed, fall back to sheet transition
+      // Sheets keep the sheet transition in every state.
       return LdModalSheetTransition.delegateTransition(
         context,
         animation,

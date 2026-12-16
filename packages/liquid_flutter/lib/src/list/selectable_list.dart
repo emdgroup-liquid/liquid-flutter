@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/list/shuttle_safe_key.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -218,7 +218,6 @@ class LdSelectableListState<T extends Identifiable<IdType>, IdType> extends Stat
 
   void _tryScrollToInitialSelection(Set<IdType> initialSelectedItems) async {
     if (initialSelectedItems.isEmpty) {
-      print('initialSelectedItems is empty');
       return;
     }
     final listController = widget.listController is LdListController<T, IdType>

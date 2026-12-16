@@ -1,3 +1,38 @@
+## 1.7.0-16
+Released on: 12/9/2026, changelog automatically generated.
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_test_utils/v1.7.0-15..liquid_flutter_test_utils/v1.7.0-16#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-12` to `^23.0.0-20`
+
+## 1.7.0-15
+Released on: 11/25/2026, changelog automatically generated.
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_test_utils/v1.7.0-14..liquid_flutter_test_utils/v1.7.0-15#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 🎯 Minimum Flutter SDK version increased: from `>=1.17.0` to `>=3.47.0`
+
+#### 👀 Patch changes
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_test_utils/v1.7.0-14..liquid_flutter_test_utils/v1.7.0-15#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 Removed `flutter_localizations`
+- 📦 Added `material_ui`: with version `^1.11.0`
+
+## 1.7.0-14
+Released on: 11/12/2026, changelog automatically generated.
+
+## 1.7.0-13
+Released on: 11/12/2026, changelog automatically generated.
+
+## 1.7.0-12
+Released on: 11/12/2026, changelog automatically generated.
+
 ## 1.7.0-11
 Released on: 8/18/2026, changelog automatically generated.
 

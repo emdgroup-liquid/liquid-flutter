@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased
+
+### Features
+
+- **tooltips:** add `LdTooltip`, a drop-in `Tooltip` replacement with app-wide warm-up hover delays. The first tooltip waits `LdTheme.tooltipInitialDelay` (500 ms); once a tooltip has been shown, neighbouring tooltips appear after `LdTheme.tooltipWarmDelay` (0 ms) until `LdTheme.tooltipWarmWindow` (500 ms) elapses after the previous tooltip was dismissed. All in-library, example-app and reactive-forms tooltips now use `LdTooltip`.
+- **theme:** add `LdTheme.tooltipInitialDelay`, `LdTheme.tooltipWarmDelay` and `LdTheme.tooltipWarmWindow` so the warm-up behaviour can be tuned at runtime.
+
+### Behavior Changes
+
+- `TooltipThemeData.waitDuration` is now built from `LdTheme.tooltipInitialDelay`, so raw consumer `Tooltip`s also wait 500 ms on first hover instead of appearing instantly.
+
 ### [22.0.4](https://github.com/emdgroup-liquid/liquid-flutter/compare/v22.0.3...v22.0.4) (2025-06-06)
 
 ### Bug Fixes

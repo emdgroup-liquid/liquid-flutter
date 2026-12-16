@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid/components/component_page.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_emd_theme/liquid_flutter_emd_theme.dart';
@@ -203,7 +203,7 @@ class _IconDemoState extends State<IconDemo> {
             runSpacing: 8,
             children: iconsFiltered
                 .map(
-                  (e) => Tooltip(
+                  (e) => LdTooltip(
                       message: "LdIcons.${e.key}",
                       child: Container(
                         width: 90,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fuzzy/fuzzy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid/router.dart';
@@ -55,11 +55,9 @@ const components = [
   ),
   _Component("Date/Time Picker", "/components/date-time-picker", LucideIcons.calendar, ComponentCategory.formElements),
   _Component("Recurrence Picker", "/components/recurrence-picker", LucideIcons.repeat, ComponentCategory.formElements),
-  _Component("Form", "/components/form", LucideIcons.penTool, ComponentCategory.formElements),
   _Component("Input", "/components/input", LucideIcons.textCursorInput, ComponentCategory.formElements),
   _Component("Input Group", "/components/input-group", LucideIcons.unfoldHorizontal, ComponentCategory.formElements),
   _Component("Radio", "/components/radio", LucideIcons.circle, ComponentCategory.formElements),
-  _Component("Reactive Form", "/components/reactive_form", LucideIcons.signature, ComponentCategory.formElements),
   _Component("Select", "/components/select", LucideIcons.arrowDown, ComponentCategory.formElements),
   _Component(
     "Slider (Confirmation)",
@@ -101,6 +99,7 @@ const components = [
   _Component("Speed Reader", "/components/speed-reader", LucideIcons.bookOpen, ComponentCategory.interaction),
   _Component("Tab Navigation", "/components/tab", LucideIcons.betweenVerticalEnd, ComponentCategory.interaction),
   _Component("Tab + PageView", "/components/tab-pageview", LucideIcons.panelsTopLeft, ComponentCategory.interaction),
+  _Component("Tooltip", "/components/tooltip", LucideIcons.messageSquare, ComponentCategory.interaction),
   _Component("Navigation Rail", "/components/navigation-rail", LucideIcons.panelLeft, ComponentCategory.interaction),
 
   // Data Display
@@ -234,6 +233,12 @@ class _MainNavigationDrawerState extends State<MainNavigationDrawer> {
                   leading: const Icon(LucideIcons.sparkles),
                   onPressed: () => _showPage(context, "/experiments/metaball"),
                   child: const Text("Metaball"),
+                ),
+                LdDrawerItemSection(
+                  active: GoRouterState.of(context).uri.path == "/log",
+                  leading: const Icon(LucideIcons.logs),
+                  onPressed: () => _showPage(context, "/log"),
+                  child: const Text("Liquid Log"),
                 ),
                 LdDrawerItemSection(
                   leading: const Text("🐵"),

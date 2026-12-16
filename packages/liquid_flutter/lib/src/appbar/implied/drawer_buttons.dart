@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/drawer_layout.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -79,7 +79,7 @@ class LdDrawerButton extends StatelessWidget {
 
     final showing = isShowing(context, type);
 
-    return Tooltip(
+    return LdTooltip(
       message: switch (type) {
         LdDrawerButtonType.open => LiquidLocalizations.of(context).openDrawer,
         LdDrawerButtonType.close => LiquidLocalizations.of(context).closeDrawer,

@@ -50,10 +50,31 @@ LdConversation(
 
 // Compose bar wrapping page content
 LdComposeBar(
-  onSend: (text) { /* enqueue user message */ },
+  isBusy: agent.isRunning,
+  onStop: agent.stop,
+  onSend: (text) { /* steer / queue the message */ },
   child: yourScaffoldBody,
 );
 ```
+
+While `isBusy`, typing swaps the stop button for the send button. A normal send
+steers the running turn (queue for the next turn); holding the send button
+offers **Stop** and **Send now**. Hosts using `LdOutgoingScope` receive the
+choice as `LdOutgoingMessage.intent` (`LdSendIntent.steer` or
+`LdSendIntent.sendNow`).
+
+Steered messages arrive as `LdMessageDelivery.queued`. `LdConversation` pins
+queued messages below the streaming turn and `LdUserBubble` shows a muted
+**Pending** caption with a force-send button. Promote queued messages when the
+turn ends with `LdOutgoingScope.of(context).sendQueuedNow(id)`; pass
+`sendNow` to `LdOutgoingScope` to distinguish forced delivery from the initial
+steer, otherwise the original `send` callback is reused.
+
+Entrance animations run only for pieces appended during a running turn. Seed
+history, transcripts loaded after mount, prepended history, and rows rebuilt
+while scrolling render immediately instead of animating in again. Custom
+`itemBuilder`s can read `LdConversationEntrance.isNewOf(context)` to animate
+their own rows on the same signal.
 
 Wrap the tree with `LdThemeProvider` (and typically `LdScaffold` /
 `LdAppBar`) so components pick up Liquid theme tokens.

@@ -3,6 +3,8 @@ publish_to: none
 environment:
   sdk: ">=3.5.0 <4.0.0"
 workspace:
+  - packages/liquid_log
+  - packages/liquid_flutter_log
   - packages/liquid_flutter
   - packages/liquid_flutter_emd_theme
   - packages/liquid_flutter_window_utils
@@ -20,6 +22,8 @@ dev_dependencies:
 melos:
   categories:
     testable:
+      - packages/liquid_log
+      - packages/liquid_flutter_log
       - packages/liquid_flutter
       - packages/liquid_flutter_test_utils
       - packages/liquid_flutter_reactive_forms
@@ -39,6 +43,8 @@ melos:
     generate_api:
       run: >-
         mkdir -p apps/example/.api_guard &&
+        mtrust_api_guard generate --root packages/liquid_log --out apps/example/.api_guard/liquid_log.json &&
+        mtrust_api_guard generate --root packages/liquid_flutter_log --out apps/example/.api_guard/liquid_flutter_log.json &&
         mtrust_api_guard generate --root packages/liquid_flutter --out apps/example/.api_guard/liquid_flutter.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_md --out apps/example/.api_guard/liquid_flutter_md.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_reactive_forms --out apps/example/.api_guard/liquid_flutter_reactive_forms.json &&

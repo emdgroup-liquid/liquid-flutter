@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/theme/adaptive_radius.dart';
 import 'package:provider/provider.dart';
 
 enum LdThemeBrightnessMode {
@@ -61,6 +61,7 @@ class LdThemeProvider extends StatefulWidget {
 
 class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingObserver {
   final LdLocationLockRegistry _locationLockRegistry = LdLocationLockRegistry();
+  final LdTooltipWarmthRegistry _tooltipWarmthRegistry = LdTooltipWarmthRegistry();
 
   LdPalette? _palette;
 
@@ -245,6 +246,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _windowMaximizedSubscription?.cancel();
     _locationLockRegistry.dispose();
+    _tooltipWarmthRegistry.dispose();
     _createdTheme?.dispose();
     super.dispose();
   }
@@ -257,13 +259,27 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
       _palette = _theme.palette;
       _themeSize = _theme.themeSize;
     }
+
+    // Values this State derives from the theme — the window decoration and the
+    // [LdAdaptiveRadius] handed to the subtree — are produced in `build`, which
+    // is not itself a theme dependent. Rebuild so changes such as switching to
+    // a sharp (zero) radius config are reflected immediately.
+    if (mounted) {
+      _runAfterFrame(() {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    }
   }
 
   BoxDecoration? get _windowDecoration {
     if (widget.applyWindowDecoration && _theme.platform == LdPlatform.macos) {
       return BoxDecoration(
         color: _theme.background,
-        borderRadius: BorderRadius.circular(_theme.screenRadius),
+        borderRadius: BorderRadius.circular(
+          min(_theme.screenRadius, _theme.radiusSize(LdSize.l)),
+        ),
       );
     }
     return null;
@@ -274,29 +290,32 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     final windowDecoration = _windowDecoration;
     return ChangeNotifierProvider<LdLocationLockRegistry>.value(
       value: _locationLockRegistry,
-      child: Container(
-        decoration: windowDecoration,
-        clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
-        child: Provider.value(
-          value: LdSurfaceInfo(isSurface: false),
+      child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+        value: _tooltipWarmthRegistry,
+        child: Container(
+          decoration: windowDecoration,
+          clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
           child: Provider.value(
-            value: LdAdaptiveRadius.fromTheme(_theme, context),
-            child: ChangeNotifierProvider.value(
-              value: _theme,
-              builder: (context, child) {
-                return Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: DefaultTextStyle.merge(
-                    style: ldBuildTextStyle(
-                      _theme,
-                      LdTextType.paragraph,
-                      LdSize.m,
+            value: LdSurfaceInfo(isSurface: false),
+            child: Provider.value(
+              value: LdAdaptiveRadius.fromTheme(_theme, context),
+              child: ChangeNotifierProvider.value(
+                value: _theme,
+                builder: (context, child) {
+                  return Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: DefaultTextStyle.merge(
+                      style: ldBuildTextStyle(
+                        _theme,
+                        LdTextType.paragraph,
+                        LdSize.m,
+                      ),
+                      child: child!,
                     ),
-                    child: child!,
-                  ),
-                );
-              },
-              child: widget.child,
+                  );
+                },
+                child: widget.child,
+              ),
             ),
           ),
         ),

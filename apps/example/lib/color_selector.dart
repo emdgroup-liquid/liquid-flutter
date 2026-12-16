@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -24,7 +24,7 @@ class ColorSelctor extends StatelessWidget {
               decoration: BoxDecoration(
                 boxShadow: [if (e.value == active) ldShadowSticky],
               ),
-              child: Tooltip(
+              child: LdTooltip(
                 message: e.key,
                 child: LdButton(
                   color: e.value,

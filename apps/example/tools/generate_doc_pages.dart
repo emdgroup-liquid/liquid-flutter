@@ -70,6 +70,15 @@ const _components = <String, _ComponentConfig>{
     className: 'LdButtonDocPage',
     path: 'lib/src/button.dart',
   ),
+  'LdTooltip': _ComponentConfig(
+    title: 'LdTooltip',
+    category: 'Interaction',
+    descriptionSource: 'LdTooltip',
+    apiComponents: ['LdTooltip', 'LdTooltipWarmthRegistry'],
+    outputFile: 'tooltip_doc_page.doc.g.dart',
+    className: 'LdTooltipDocPage',
+    path: 'lib/src/tooltip.dart',
+  ),
 
   // ── liquid_flutter_md ──────────────────────────────────────────────────
   'LdMarkdown': _ComponentConfig(
@@ -304,7 +313,7 @@ String _generateFile(_ComponentConfig config, List<_Segment> segments) {
   buf.writeln('//');
   buf.writeln('// Source: ${config.descriptionSource ?? 'inline'} dartdoc comments.');
   buf.writeln();
-  buf.writeln("import 'package:flutter/material.dart';");
+  buf.writeln("import 'package:material_ui/material_ui.dart';");
   buf.writeln("import 'package:liquid/components/component_page.dart';");
   buf.writeln("import 'package:liquid/components/demo_registry.dart';");
   buf.writeln("import 'package:liquid_flutter_md/liquid_flutter_md.dart';");

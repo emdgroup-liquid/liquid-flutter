@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -663,10 +663,12 @@ class _CapturedReview extends StatelessWidget {
               ),
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: theme.paddingSize(size: LdSize.l),
-                vertical: theme.paddingSize(size: LdSize.m),
-              ),
+              padding:
+                  MediaQuery.paddingOf(context).copyWith(top: 0) +
+                  EdgeInsets.symmetric(
+                    horizontal: theme.paddingSize(size: LdSize.l),
+                    vertical: theme.paddingSize(size: LdSize.m),
+                  ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [

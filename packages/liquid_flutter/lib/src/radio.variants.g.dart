@@ -9,6 +9,9 @@ class LdRadio extends StatelessWidget {
     this.color,
     this.focusNode,
     this.disabled = false,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
     super.key,
   });
 
@@ -26,6 +29,12 @@ class LdRadio extends StatelessWidget {
 
   final dynamic Function(bool)? onChanged;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
+  final bool? captureValue;
+
   static Widget success({
     String? label,
     required bool checked,
@@ -34,6 +43,9 @@ class LdRadio extends StatelessWidget {
     LdColor? color,
     FocusNode? focusNode,
     bool disabled = false,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -45,6 +57,9 @@ class LdRadio extends StatelessWidget {
         color: LdTheme.of(context).success,
         focusNode: focusNode,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -58,6 +73,9 @@ class LdRadio extends StatelessWidget {
     LdColor? color,
     FocusNode? focusNode,
     bool disabled = false,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -69,6 +87,9 @@ class LdRadio extends StatelessWidget {
         color: LdTheme.of(context).warning,
         focusNode: focusNode,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -82,6 +103,9 @@ class LdRadio extends StatelessWidget {
     LdColor? color,
     FocusNode? focusNode,
     bool disabled = false,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -93,6 +117,9 @@ class LdRadio extends StatelessWidget {
         color: LdTheme.of(context).error,
         focusNode: focusNode,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -108,6 +135,9 @@ class LdRadio extends StatelessWidget {
       color: color,
       focusNode: focusNode,
       disabled: disabled,
+      eventKey: eventKey,
+      logEvents: logEvents,
+      captureValue: captureValue,
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/bubbles/stream_reveal.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
@@ -148,7 +148,7 @@ class _LdReasoningCardState extends State<LdReasoningCard> {
                 child: Text(widget.item.content, style: textStyle),
               ),
             ),
-          ),
+          ).insetBottom(size: LdSize.s),
         ),
       ],
     );

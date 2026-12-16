@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/submit/model/devtools.dart';
@@ -131,7 +131,7 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
 
     _invalidateInFlight(reason: 'cancel');
     _retryController.reset();
-    _setState(LdSubmitState<T>(type: LdSubmitStateType.idle));
+    _setState(LdSubmitState<T>(type: LdSubmitStateType.idle, cancelled: true));
   }
 
   Future<void> _trigger() async {

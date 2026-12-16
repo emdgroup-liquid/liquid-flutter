@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_reactive_forms/liquid_flutter_reactive_forms.dart';
@@ -74,7 +74,7 @@ class LdFormEmojiPicker extends StatelessWidget {
           formKey: formKey,
           hintBuilder: hintBuilder,
           context: context,
-          field: Tooltip(
+          field: LdTooltip(
             message: label ?? '',
             child: LdButton.outline(
               size: size,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai_shared/liquid_flutter_ai_shared.dart';
 import 'package:liquid_flutter_ai/src/approval/tool_allow_rule_picker.dart';
@@ -18,6 +18,10 @@ class LdApprovalCard extends StatelessWidget {
   /// When false, hides the "Approve & allow" button even if [item.toolName] is set.
   final bool showAllowRule;
 
+  /// Whether the card reveals on mount. [LdConversation] disables it for
+  /// approvals restored from history and animates only new pieces.
+  final bool animateAppear;
+
   const LdApprovalCard({
     super.key,
     required this.item,
@@ -27,6 +31,7 @@ class LdApprovalCard extends StatelessWidget {
     this.trailingBuilder,
     this.seedRule,
     this.showAllowRule = true,
+    this.animateAppear = true,
   });
 
   bool get _canAllowRule =>
@@ -57,67 +62,58 @@ class LdApprovalCard extends StatelessWidget {
     final hasDescription = item.description?.isNotEmpty ?? false;
 
     return LdReveal.quick(
-      initialRevealed: false,
+      initialRevealed: !animateAppear,
       revealed: true,
       child: LdCard(
         padding: theme.pad(size: LdSize.m),
         child: LdAutoSpace(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            LdAutoSpace(
               crossAxisAlignment: CrossAxisAlignment.start,
+              defaultSpacing: LdSize.xs,
               children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  transitionBuilder: (child, animation) =>
-                      ScaleTransition(scale: animation, child: child),
-                  child: switch (item.status) {
-                    LdApprovalStatus.pending => LdIndicator.info(
-                      key: const Key('request_pending'),
-                      size: LdSize.l,
-                    ),
-                    LdApprovalStatus.approved => LdIndicator.success(
-                      key: const Key('request_approved'),
-                      size: LdSize.l,
-                    ),
-                    LdApprovalStatus.denied => LdIndicator.error(
-                      key: const Key('request_denied'),
-                      size: LdSize.l,
-                    ),
-                  },
-                ),
-                ldHSpacerS,
-                Expanded(
-                  child: LdAutoSpace(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    defaultSpacing: LdSize.xs,
-                    children: [
-                      LdText.h(item.title),
-                      if (hasDescription)
-                        LdText.p(
-                          item.description!,
-                          size: LdSize.s,
-                          color: theme.textMuted,
+                Row(
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: switch (item.status) {
+                        LdApprovalStatus.pending => LdIndicator.info(
+                          key: const Key('request_pending'),
+                          size: LdSize.l,
                         ),
-                      switch (item.status) {
-                        LdApprovalStatus.pending => _buildPendingActions(
-                          context,
-                          theme,
+                        LdApprovalStatus.approved => LdIndicator.success(
+                          key: const Key('request_approved'),
+                          size: LdSize.l,
                         ),
-                        LdApprovalStatus.approved => LdText.l(
-                          'Request Approved',
+                        LdApprovalStatus.denied => LdIndicator.error(
+                          key: const Key('request_denied'),
+                          size: LdSize.l,
                         ),
-                        LdApprovalStatus.denied => LdText.l('Request Denied'),
                       },
-                      if (trailingBuilder != null) trailingBuilder!(context),
-                    ],
+                    ),
+                    Expanded(child: LdText.h(item.title)),
+                  ],
+                ).spaceS(),
+                if (hasDescription) ...[
+                  ldSpacerS,
+                  LdText.p(
+                    item.description!,
+                    size: LdSize.s,
+                    color: theme.textMuted,
                   ),
-                ),
+                ],
+                if (item.status == LdApprovalStatus.pending)
+                  _buildPendingActions(context, theme),
+
+                if (trailingBuilder != null) trailingBuilder!(context),
               ],
             ),
           ],
         ),
-      ),
+      ).insetBottom(size: LdSize.s),
     );
   }
 

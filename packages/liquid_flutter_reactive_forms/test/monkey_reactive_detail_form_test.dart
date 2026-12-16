@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -54,7 +54,7 @@ Widget _wrapDetailForm({
 }) {
   return LdThemeProvider(
     child: MaterialApp.router(
-      localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+      localizationsDelegates: liquidLocalizationsDelegates,
       locale: const Locale('en'),
       routerConfig: GoRouter(
         initialLocation: '/task-demo/1',
@@ -79,7 +79,7 @@ Widget _wrapDetailForm({
                 ),
                 child: Provider<LdMonkeyRouterController<_TestTask, int>>.value(
                   value: _StubRouter(),
-                  child: SingleChildScrollView(child: child),
+                  child: child,
                 ),
               ),
             ),
@@ -125,6 +125,7 @@ Widget _detailFormFor(List<_TestTask> tasks) {
     ),
     mode: LdFormMode.edit,
     saveMode: LdReactiveFormSaveMode.manualSubmit,
+    controls: LdFormControls.none,
     detailToFormValues: (task) => {
       'title': task.title,
     },
@@ -176,6 +177,7 @@ void main() {
           ),
           mode: LdFormMode.edit,
           saveMode: LdReactiveFormSaveMode.manualSubmit,
+          controls: LdFormControls.none,
           detailToFormValues: (task) => {
             'title': task.title,
           },
@@ -247,6 +249,7 @@ void main() {
               ),
               mode: LdFormMode.edit,
               saveMode: LdReactiveFormSaveMode.manualSubmit,
+              controls: LdFormControls.none,
               detailToFormValues: (task) => {
                 'title': task.title,
               },
@@ -318,7 +321,7 @@ void main() {
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(child: _detailFormFor(tasks)),
+                  child: _detailFormFor(tasks),
                 ),
               ],
             ),
@@ -330,7 +333,7 @@ void main() {
     await tester.pumpWidget(
       LdThemeProvider(
         child: MaterialApp.router(
-          localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+          localizationsDelegates: liquidLocalizationsDelegates,
           locale: const Locale('en'),
           routerConfig: GoRouter(
             initialLocation: '/list',
@@ -406,7 +409,7 @@ void main() {
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(child: _detailFormFor(tasks)),
+                  child: _detailFormFor(tasks),
                 ),
               ],
             ),
@@ -418,7 +421,7 @@ void main() {
     await tester.pumpWidget(
       LdThemeProvider(
         child: MaterialApp.router(
-          localizationsDelegates: LiquidLocalizations.localizationsDelegates,
+          localizationsDelegates: liquidLocalizationsDelegates,
           locale: const Locale('en'),
           routerConfig: GoRouter(
             initialLocation: '/list',
@@ -475,6 +478,7 @@ void main() {
           ),
           mode: LdFormMode.edit,
           saveMode: LdReactiveFormSaveMode.manualSubmit,
+          controls: LdFormControls.none,
           detailToFormValues: (task) => {'title': task.title},
           formToUpdatePayload: (form, task) => task.copyWith(
             title: form.control('title').value as String,
@@ -525,6 +529,7 @@ void main() {
           ),
           mode: LdFormMode.edit,
           saveMode: LdReactiveFormSaveMode.manualSubmit,
+          controls: LdFormControls.none,
           detailToFormValues: (task) => {'title': task.title},
           formToUpdatePayload: (form, task) => task.copyWith(
             title: form.control('title').value as String,

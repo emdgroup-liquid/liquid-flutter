@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/src/theme/platform.dart';
 import 'package:liquid_flutter/src/tokens.dart';
 import 'theme.dart';
@@ -63,6 +63,7 @@ ThemeData getMaterialTheme(LdTheme theme) {
       color: theme.text,
     ),
     padding: theme.balPad(LdSize.s),
+    waitDuration: theme.tooltipInitialDelay,
   );
 
   if (palette.isDark) {

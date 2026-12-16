@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/bubbles/tool_call_detail_modal.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
@@ -41,7 +41,7 @@ class _LdToolCallCardState extends State<LdToolCallCard>
 
     return LdReveal(
       revealed: true,
-      initialRevealed: false,
+      initialRevealed: !widget.animateAppear,
       child: LdListItem.trailingForward(
         borderRadius: theme.radius(LdSize.s),
         title: Text(widget.item.name),
@@ -50,7 +50,7 @@ class _LdToolCallCardState extends State<LdToolCallCard>
             : null,
         leading: _buildLeading(theme),
         onPressed: () => _handlePressed(context),
-      ),
+      ).insetBottom(size: LdSize.s),
     );
   }
 

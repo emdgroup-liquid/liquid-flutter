@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -26,6 +26,7 @@ class _ConversationDemoState extends State<ConversationDemo> {
   var _persistWhen = LdAttachmentPersistWhen.submit;
   final _replied = <String>{};
   final _pendingFly = <String>{};
+  LdOutgoingScopeState? _outgoing;
 
   late List<LdConversationItem> _items = _seedItems();
   var _tasks = <LdAgentTask>[];
@@ -358,7 +359,7 @@ void greet(String topic) {
 Call out if you want this expanded into a full changelog entry, a PR description, or a customer-facing note.
 ''';
 
-    await Future<void>.delayed(_jitter(120, 420));
+    await Future<void>.delayed(_jitter(520, 920));
     if (!mounted) {
       return;
     }
@@ -447,6 +448,23 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
     if (mounted) {
       setState(() => _isBusy = false);
+    }
+    _releaseNextQueuedMessage();
+  }
+
+  /// Demo runtime: when a turn finishes, promote the oldest queued message to
+  /// the next turn. The component exposes the same path for the force button.
+  void _releaseNextQueuedMessage() {
+    final outgoing = _outgoing;
+    if (outgoing == null) {
+      return;
+    }
+    for (final item in _items) {
+      if (item is LdUserMessageItem &&
+          item.delivery == LdMessageDelivery.queued) {
+        unawaited(outgoing.sendQueuedNow(item.id));
+        return;
+      }
     }
   }
 
@@ -617,6 +635,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
           onRetry: () => LdOutgoingScope.maybeOf(context, listen: false)?.retry(item.id),
           onRetryAttachment: (attachmentId) =>
               LdOutgoingScope.maybeOf(context, listen: false)?.retryMessageAttachment(item.id, attachmentId),
+          onSendNow: () => LdOutgoingScope.maybeOf(context, listen: false)?.sendQueuedNow(item.id),
         ),
       ),
       _ => LdConversation.defaultItemBuilder(context, item, isSingleton, approval: _approvalActions),
@@ -683,6 +702,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
   }
 
   Widget _buildScaffold(BuildContext context) {
+    _outgoing = LdOutgoingScope.of(context, listen: false);
     final conversation = LdAgentTaskPanel(
       tasks: _tasks,
       child: LdConversation(
@@ -858,7 +878,7 @@ class _RichFileResult extends StatelessWidget {
             ),
         ],
       ),
-    );
+    ).insetBottom(size: LdSize.s);
   }
 }
 
@@ -888,7 +908,7 @@ class _SubAgentRow extends StatelessWidget {
         subtitle: Text(statusLabel),
         borderRadius: theme.radius(LdSize.s),
       ),
-    );
+    ).insetBottom(size: LdSize.s);
   }
 
   String? _titleFromArgs(LdToolCallItem item) {

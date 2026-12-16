@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
 /// A compact centered empty state for a picker tab.
@@ -26,7 +26,7 @@ class LdAttachmentEmptyState extends StatelessWidget {
           children: [
             LdAvatar(child: Icon(icon)),
             LdText.p(message, textAlign: TextAlign.center, maxLines: 3),
-            if (action != null) action!,
+            ?action,
           ],
         ),
       ),

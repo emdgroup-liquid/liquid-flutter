@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/preview_wrapper.dart';
 import 'package:liquid_flutter/src/touchable/vague_color.dart';
+import 'package:liquid_log/liquid_log.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -193,6 +194,17 @@ class _LdButtonWidget extends StatefulWidget {
   /// Overrides the default center alignment of button content.
   final MainAxisAlignment? alignment;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Buttons without identity are not logged.
+  final String? eventKey;
+
+  /// Whether pressing this button emits an interaction event.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
   /// Size of the button. Defaults to [LdSize.m].
   final LdSize size;
 
@@ -236,6 +248,8 @@ class _LdButtonWidget extends StatefulWidget {
     this.trailing,
     @ContextConfigurable() this.disableSqueeze = false,
     this.noFocusOnTap = false,
+    this.eventKey,
+    this.logEvents,
   });
 
   @override
@@ -283,6 +297,12 @@ class _LdButtonState extends State<_LdButtonWidget> {
   LdTheme get _theme => Provider.of<LdTheme>(context, listen: true);
 
   LdControlGroupScope? get _scope => LdControlGroupScope.of(context);
+
+  /// The public [LdButton] key, used as a fallback Component Identity.
+  ///
+  /// The generated public wrapper does not forward its key to the private
+  /// stateful widget, so the key is read from the ancestor widget.
+  Key? get _loggingKey => LdLog.ancestorWidgetKey<LdButton>(context);
 
   /// The button reads its size from an enclosing [LdInputGroup] when present so
   /// every member of the group renders uniformly.
@@ -355,6 +375,15 @@ class _LdButtonState extends State<_LdButtonWidget> {
       return;
     }
 
+    LdLog.interaction(
+      context,
+      action: 'pressed',
+      componentType: 'button',
+      eventKey: widget.eventKey,
+      widgetKey: _loggingKey,
+      logEvents: widget.logEvents,
+    );
+
     if (widget.autoLoading) {
       setState(() {
         _loading = true;
@@ -364,7 +393,20 @@ class _LdButtonState extends State<_LdButtonWidget> {
     }
     try {
       await widget.onPressed();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      if (mounted) {
+        LdLog.interaction(
+          context,
+          action: 'failed',
+          componentType: 'button',
+          eventKey: widget.eventKey,
+          widgetKey: _loggingKey,
+          logEvents: widget.logEvents,
+          level: LiquidLogLevel.error,
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
       if (widget.autoLoading && mounted) {
         setState(() {
           _loading = false;
@@ -635,6 +677,10 @@ class _ButtonShape extends StatelessWidget {
     final theme = LdTheme.of(context, listen: true);
     final panDistance = sqrt(pow(status.panOffset?.dx ?? 0, 2) + pow(status.panOffset?.dy ?? 0, 2));
 
+    // Icon-only buttons are circular by contract; a zero theme radius is the
+    // one case where the shape follows the theme and becomes square.
+    final isCircle = circular && theme.radiusSize(LdSize.l) > 0;
+
     double squeezeFactor = 0;
 
     if (!disableSqueeze && status.pressed) {
@@ -661,7 +707,11 @@ class _ButtonShape extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surface,
               border: _border(context),
-              borderRadius: circular ? null : borderRadius,
+              borderRadius: isCircle
+                  ? null
+                  : circular
+                      ? BorderRadius.zero
+                      : borderRadius,
               boxShadow: [
                 /*  if (mode == LdButtonMode.filled || mode == LdButtonMode.outline)
                   BoxShadow(
@@ -676,7 +726,7 @@ class _ButtonShape extends StatelessWidget {
                     offset: const Offset(0, 0),
                   ),
               ],
-              shape: circular ? BoxShape.circle : BoxShape.rectangle,
+              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
             ),
             child: child,
           ),
