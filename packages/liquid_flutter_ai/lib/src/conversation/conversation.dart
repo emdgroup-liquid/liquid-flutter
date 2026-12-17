@@ -31,6 +31,21 @@ typedef LdConversationGroupBuilder =
       LdConversationItemBuilder itemBuilder,
     );
 
+/// Builds the floating new-messages indicator shown when agent items are
+/// appended while the reader is scrolled away from the bottom.
+///
+/// [count] is the number of new agent items pending. [onTap] scrolls to the
+/// newest content, re-pins the transcript to the bottom, and clears the
+/// count — the same behavior as tapping the built-in pill. Returning an empty
+/// widget (e.g. `SizedBox.shrink()`) suppresses the indicator without
+/// affecting scrolling.
+typedef LdConversationNewMessagesBuilder =
+    Widget Function(
+      BuildContext context,
+      int count,
+      VoidCallback onTap,
+    );
+
 /// Builds a custom tool-call row that replaces [LdToolCallCard].
 typedef LdToolCallOverride = Widget Function(BuildContext context);
 
@@ -88,6 +103,29 @@ class LdConversation extends StatefulWidget {
   final ScrollController? scrollController;
   final EdgeInsetsGeometry? padding;
 
+  /// Whether the floating new-messages indicator is shown. Defaults to true.
+  ///
+  /// When false, agent items appended while the reader is scrolled away from
+  /// the bottom are not counted, and no indicator — built-in or
+  /// [newMessagesBuilder] — renders in any scenario. Transcript scrolling,
+  /// auto-follow, and pinning are unaffected. The tracked tail keeps
+  /// advancing while disabled, so re-enabling the indicator never
+  /// retroactively counts items appended during the disabled period.
+  final bool showNewMessagesIndicator;
+
+  /// Replaces the built-in new-messages pill with a custom widget.
+  ///
+  /// The builder is invoked only while the pending count of new agent items
+  /// is greater than zero, and receives that count plus a tap callback that
+  /// scrolls to the newest content, re-pins the transcript to the bottom, and
+  /// clears the count — the same behavior as tapping the built-in pill.
+  /// Returning an empty widget (e.g. `SizedBox.shrink()`) suppresses the
+  /// indicator without affecting scrolling.
+  ///
+  /// Ignored while [showNewMessagesIndicator] is false. When null, the
+  /// built-in pill is used.
+  final LdConversationNewMessagesBuilder? newMessagesBuilder;
+
   /// Steal focus from the compose field on a fast downward fling.
   final bool dismissKeyboardOnFling;
 
@@ -107,6 +145,8 @@ class LdConversation extends StatefulWidget {
     this.footer,
     this.scrollController,
     this.padding,
+    this.showNewMessagesIndicator = true,
+    this.newMessagesBuilder,
     this.dismissKeyboardOnFling = true,
   });
 
@@ -248,8 +288,9 @@ class _LdConversationState extends State<LdConversation> {
   String? _seenTailId;
 
   /// Number of new agent items appended since the reader was last at the
-  /// bottom. Drives the built-in new-messages indicator; cleared when the
-  /// bottom band is reached or the transcript resets.
+  /// bottom. Drives the new-messages indicator; cleared when the bottom band
+  /// is reached or the transcript resets, and never incremented while the
+  /// indicator is disabled.
   var _newMessagesCount = 0;
 
   /// Whether the tap-to-newest animation is running. Suppresses bottom-band
@@ -293,6 +334,10 @@ class _LdConversationState extends State<LdConversation> {
   /// agent item (anything that is neither a user message nor a system prompt)
   /// when the reader is not pinned to the bottom. Updates to existing items,
   /// history reveals above the tail, and transcript resets never count.
+  ///
+  /// While the indicator is disabled the tail still advances, but nothing is
+  /// ever counted — so re-enabling the indicator later cannot retroactively
+  /// count items appended during the disabled period.
   void _trackNewMessages() {
     final newItems = widget.items;
     if (newItems.isEmpty) {
@@ -320,7 +365,7 @@ class _LdConversationState extends State<LdConversation> {
     }
 
     _seenTailId = newItems.last.id;
-    if (_pinnedToBottom) {
+    if (_pinnedToBottom || !widget.showNewMessagesIndicator) {
       return;
     }
 
@@ -724,13 +769,7 @@ class _LdConversationState extends State<LdConversation> {
                   child: child,
                 ),
               ),
-              child: _newMessagesCount > 0
-                  ? _buildNewMessagesIndicator(
-                      context,
-                      _newMessagesCount,
-                      _scrollToNewest,
-                    )
-                  : const SizedBox.shrink(),
+              child: _buildNewMessagesOverlay(context),
             ),
           ),
         ),
@@ -768,9 +807,33 @@ class _LdConversationState extends State<LdConversation> {
     );
   }
 
+  /// The overlay child for the new-messages indicator.
+  ///
+  /// Empty while the indicator is disabled ([showNewMessagesIndicator] is
+  /// false) or nothing is pending. Otherwise the host's
+  /// [newMessagesBuilder] wins over the built-in pill, so the disable flag
+  /// takes precedence and the builder is invoked only while the pending count
+  /// is above zero. The builder receives [_scrollToNewest] as its tap
+  /// handler, giving custom indicators the same tap-to-newest behavior as the
+  /// built-in pill.
+  Widget _buildNewMessagesOverlay(BuildContext context) {
+    if (!widget.showNewMessagesIndicator || _newMessagesCount <= 0) {
+      return const SizedBox.shrink();
+    }
+    final builder = widget.newMessagesBuilder;
+    if (builder != null) {
+      return builder(context, _newMessagesCount, _scrollToNewest);
+    }
+    return _buildNewMessagesIndicator(
+      context,
+      _newMessagesCount,
+      _scrollToNewest,
+    );
+  }
+
   /// The built-in floating "N new messages" pill. Kept separate from the
-  /// transcript so hosts can replace it wholesale via their own builder
-  /// (#231) without touching item rendering.
+  /// transcript so hosts can replace it wholesale via
+  /// [LdConversation.newMessagesBuilder] without touching item rendering.
   Widget _buildNewMessagesIndicator(
     BuildContext context,
     int count,

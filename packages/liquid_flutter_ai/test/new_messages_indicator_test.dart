@@ -17,6 +17,8 @@ Widget _conversation(
   ScrollController controller,
   List<LdConversationItem> items, {
   Widget Function(BuildContext, LdConversationItem, bool)? itemBuilder,
+  bool showNewMessagesIndicator = true,
+  LdConversationNewMessagesBuilder? newMessagesBuilder,
 }) {
   return _wrap(
     SizedBox(
@@ -26,6 +28,8 @@ Widget _conversation(
         scrollController: controller,
         group: itemBuilder == null,
         itemBuilder: itemBuilder,
+        showNewMessagesIndicator: showNewMessagesIndicator,
+        newMessagesBuilder: newMessagesBuilder,
         items: items,
       ),
     ),
@@ -47,9 +51,19 @@ Future<void> _pumpSettled(WidgetTester tester) async {
 
 /// Mounts a 40-message conversation, waits for the initial pin, then drags
 /// far enough up to leave the bottom band.
-Future<void> _mountAndUnpin(WidgetTester tester, ScrollController controller) async {
+Future<void> _mountAndUnpin(
+  WidgetTester tester,
+  ScrollController controller, {
+  bool showNewMessagesIndicator = true,
+  LdConversationNewMessagesBuilder? newMessagesBuilder,
+}) async {
   await tester.pumpWidget(
-    _conversation(controller, _seedTranscript()),
+    _conversation(
+      controller,
+      _seedTranscript(),
+      showNewMessagesIndicator: showNewMessagesIndicator,
+      newMessagesBuilder: newMessagesBuilder,
+    ),
   );
   await _pumpSettled(tester);
   expect(
@@ -70,8 +84,18 @@ Future<void> _appendAndSettle(
   ScrollController controller,
   List<LdConversationItem> items, {
   Widget Function(BuildContext, LdConversationItem, bool)? itemBuilder,
+  bool showNewMessagesIndicator = true,
+  LdConversationNewMessagesBuilder? newMessagesBuilder,
 }) async {
-  await tester.pumpWidget(_conversation(controller, items, itemBuilder: itemBuilder));
+  await tester.pumpWidget(
+    _conversation(
+      controller,
+      items,
+      itemBuilder: itemBuilder,
+      showNewMessagesIndicator: showNewMessagesIndicator,
+      newMessagesBuilder: newMessagesBuilder,
+    ),
+  );
   await _pumpSettled(tester);
 }
 
@@ -677,6 +701,384 @@ void main() {
         isTrue,
         reason: 'the node is activatable',
       );
+    },
+  );
+
+  testWidgets(
+    'showNewMessagesIndicator: false shows no indicator while scrolled up and '
+    'keeps the scroll position unchanged',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(
+        tester,
+        controller,
+        showNewMessagesIndicator: false,
+      );
+
+      final pixelsAfterScrollUp = controller.position.pixels;
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        ],
+        showNewMessagesIndicator: false,
+      );
+
+      expect(_indicator(), findsNothing);
+      expect(find.text('Reply 40'), findsNothing);
+      expect(controller.position.pixels, closeTo(pixelsAfterScrollUp, 0.5));
+    },
+  );
+
+  testWidgets(
+    'showNewMessagesIndicator: false keeps auto-following new items while '
+    'pinned to the bottom',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _conversation(
+          controller,
+          _seedTranscript(),
+          showNewMessagesIndicator: false,
+        ),
+      );
+      await _pumpSettled(tester);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        ],
+        showNewMessagesIndicator: false,
+      );
+
+      expect(_indicator(), findsNothing);
+      expect(find.text('Reply 40'), findsOneWidget);
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'the disable flag takes precedence: newMessagesBuilder is never invoked '
+    'while the indicator is disabled',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      var builderInvocations = 0;
+      Widget builder(BuildContext context, int count, VoidCallback onTap) {
+        builderInvocations++;
+        return Text('CUSTOM $count');
+      }
+
+      await _mountAndUnpin(
+        tester,
+        controller,
+        showNewMessagesIndicator: false,
+        newMessagesBuilder: builder,
+      );
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        ],
+        showNewMessagesIndicator: false,
+        newMessagesBuilder: builder,
+      );
+
+      expect(builderInvocations, 0);
+      expect(_indicator(), findsNothing);
+    },
+  );
+
+  testWidgets(
+    're-enabling the indicator after a disabled period counts only items '
+    'appended after re-enabling, never the disabled-period backlog',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      // Disable the indicator.
+      await _appendAndSettle(
+        tester,
+        controller,
+        _seedTranscript(),
+        showNewMessagesIndicator: false,
+      );
+
+      // Agent items appended while disabled are never counted.
+      final disabledBacklog = [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ];
+      await _appendAndSettle(
+        tester,
+        controller,
+        disabledBacklog,
+        showNewMessagesIndicator: false,
+      );
+      expect(_indicator(), findsNothing);
+
+      // Re-enabling must not retroactively count the disabled-period backlog.
+      await _appendAndSettle(tester, controller, disabledBacklog);
+      expect(_indicator(), findsNothing);
+
+      // Only appends after re-enabling count, from zero.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ...disabledBacklog,
+          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        ],
+      );
+      expect(find.text('1 new message'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'newMessagesBuilder is invoked only while the pending count is above zero '
+    'and receives the current count',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final counts = <int>[];
+      Widget builder(BuildContext context, int count, VoidCallback onTap) {
+        counts.add(count);
+        return Text('CUSTOM $count');
+      }
+
+      await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
+      // Mounting and scrolling up happen at count 0: the builder stays idle.
+      expect(counts, isEmpty);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        ],
+        newMessagesBuilder: builder,
+      );
+      expect(counts, [1]);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        ],
+        newMessagesBuilder: builder,
+      );
+      expect(counts, [1, 2]);
+    },
+  );
+
+  testWidgets(
+    'a custom builder renders its widget with the pending count at the '
+    'bottom-center of the viewport',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      Widget builder(BuildContext context, int count, VoidCallback onTap) {
+        return Text('CUSTOM: $count pending');
+      }
+
+      await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        ],
+        newMessagesBuilder: builder,
+      );
+
+      expect(find.text('CUSTOM: 2 pending'), findsOneWidget);
+      expect(_indicator(), findsNothing);
+
+      // Same overlay slot as the built-in pill: bottom-center of 400x600.
+      final rect = tester.getRect(find.text('CUSTOM: 2 pending'));
+      expect(rect.center.dx, closeTo(200, 1));
+      expect(rect.bottom, greaterThan(500));
+    },
+  );
+
+  testWidgets(
+    'tapping the custom indicator scrolls to the bottom, re-pins, and clears '
+    'the count',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final counts = <int>[];
+      Widget builder(BuildContext context, int count, VoidCallback onTap) {
+        counts.add(count);
+        // A GestureDetector keeps the custom widget shader-free; Material
+        // buttons pull in the ink sparkle shader asset on tap.
+        return GestureDetector(onTap: onTap, child: Text('JUMP $count'));
+      }
+
+      await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        ],
+        newMessagesBuilder: builder,
+      );
+      expect(find.text('JUMP 3'), findsOneWidget);
+
+      // Reduced motion (this file's default): the tap jumps instantly.
+      await tester.tap(find.text('JUMP 3'));
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('JUMP 3'), findsNothing);
+      final invocationsAfterClear = counts.length;
+
+      // Re-pinned: later appends follow without re-invoking the builder.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        ],
+        newMessagesBuilder: builder,
+      );
+      expect(counts.length, invocationsAfterClear);
+      expect(find.text('JUMP 4'), findsNothing);
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'a builder returning an empty widget suppresses the indicator without '
+    'affecting scrolling',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      var invocations = 0;
+      Widget builder(BuildContext context, int count, VoidCallback onTap) {
+        invocations++;
+        return const SizedBox.shrink();
+      }
+
+      await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        ],
+        newMessagesBuilder: builder,
+      );
+
+      // The builder ran, but nothing indicator-like renders.
+      expect(invocations, greaterThan(0));
+      expect(_indicator(), findsNothing);
+
+      // Scrolling to the bottom by hand still works.
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ListView)),
+      );
+      await gesture.moveBy(const Offset(0, -250));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -250));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -250));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -250));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(
+        controller.position.maxScrollExtent - controller.position.pixels,
+        lessThanOrEqualTo(80),
+      );
+      final invocationsAtBottom = invocations;
+
+      // Appends while pinned still follow, with no further invocations.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        ],
+        newMessagesBuilder: builder,
+      );
+      expect(invocations, invocationsAtBottom);
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'with no builder supplied, the built-in pill remains the default',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        ],
+        showNewMessagesIndicator: true,
+        newMessagesBuilder: null,
+      );
+
+      expect(find.text('1 new message'), findsOneWidget);
     },
   );
 }
