@@ -265,6 +265,22 @@ class _LdConversationState extends State<LdConversation> {
   static const _flingVelocityThreshold = 20.0;
   static const _flingScrollDeltaThreshold = 30.0;
 
+  /// Duration of the tap-to-newest scroll animation. Reduced motion jumps
+  /// instantly instead.
+  static const _scrollToNewestDuration = Duration(milliseconds: 250);
+
+  /// Duration of the new-messages indicator's show/hide transition.
+  static const _indicatorTransitionDuration = Duration(milliseconds: 200);
+
+  /// Offset the new-messages indicator slides in from (and out to) during its
+  /// transition.
+  static const _indicatorSlideOffset = Offset(0, 0.4);
+
+  /// How close (in logical pixels) the viewport must end up to the
+  /// tap-to-newest animation's target for the animation to count as arrived
+  /// rather than interrupted by the user.
+  static const _arrivalTolerance = 1.0;
+
   /// Owns the list's [ScrollController] when the caller does not provide one.
   /// A [_BottomAnchoredScrollController] starts the non-reversed list at the
   /// bottom so a conversation opens on its newest messages without a jump.
@@ -448,6 +464,21 @@ class _LdConversationState extends State<LdConversation> {
 
   bool get _showRevealControl => _hiddenCount > 0;
 
+  /// The list's live [ScrollPosition], or `null` when the controller has no
+  /// attached position or that position has no content dimensions yet (e.g.
+  /// before the first layout).
+  ScrollPosition? _attachedScrollPosition() {
+    final controller = _scrollController;
+    if (!controller.hasClients) {
+      return null;
+    }
+    final position = controller.position;
+    if (!position.hasContentDimensions) {
+      return null;
+    }
+    return position;
+  }
+
   /// Jumps to the newest content when the list is pinned to the bottom.
   ///
   /// Called after the list's dimensions change (new items, streaming text, or
@@ -458,42 +489,45 @@ class _LdConversationState extends State<LdConversation> {
     if (!mounted || !_pinnedToBottom) {
       return;
     }
-    final controller = _scrollController;
-    if (!controller.hasClients) {
-      return;
-    }
-    final position = controller.position;
-    if (!position.hasContentDimensions) {
+    final position = _attachedScrollPosition();
+    if (position == null) {
       return;
     }
     final target = position.maxScrollExtent;
     if ((position.pixels - target).abs() > 0.5) {
-      controller.jumpTo(target);
+      _scrollController.jumpTo(target);
     }
+  }
+
+  /// Clears the pending new-messages count and re-pins the list to the
+  /// bottom.
+  ///
+  /// Both tap-to-newest paths use it: the reduced-motion path jumps straight
+  /// to the newest content, and the animated path uses it on arrival —
+  /// content may have grown during the animation, so the jump lands on the
+  /// newest content rather than the stale animation target.
+  void _markAtBottom() {
+    setState(() {
+      _newMessagesCount = 0;
+      _pinnedToBottom = true;
+    });
+    _pinToBottom();
   }
 
   /// Scrolls to the newest content when the new-messages indicator is tapped.
   ///
-  /// Animates over ~250 ms with an ease-out curve (or jumps instantly with
-  /// reduced motion). On arrival the pending count clears and the list
-  /// re-pins so later appends auto-follow; a user drag interrupts the
-  /// animation and leaves the count and indicator untouched.
+  /// Animates over [_scrollToNewestDuration] with an ease-out curve (or jumps
+  /// instantly with reduced motion). On arrival the pending count clears and
+  /// the list re-pins so later appends auto-follow; a user drag interrupts
+  /// the animation and leaves the count and indicator untouched.
   void _scrollToNewest() {
-    final controller = _scrollController;
-    if (!controller.hasClients) {
-      return;
-    }
-    final position = controller.position;
-    if (!position.hasContentDimensions) {
+    final position = _attachedScrollPosition();
+    if (position == null) {
       return;
     }
 
     if (ldDisableAnimations) {
-      setState(() {
-        _newMessagesCount = 0;
-        _pinnedToBottom = true;
-      });
-      _pinToBottom();
+      _markAtBottom();
       return;
     }
 
@@ -506,7 +540,7 @@ class _LdConversationState extends State<LdConversation> {
     position
         .animateTo(
           target,
-          duration: const Duration(milliseconds: 250),
+          duration: _scrollToNewestDuration,
           curve: Curves.easeOut,
         )
         .then((_) {
@@ -515,29 +549,21 @@ class _LdConversationState extends State<LdConversation> {
           }
           // The future also completes when a drag interrupts the animation;
           // tell the two apart by where the viewport actually ended up.
-          if (!_scrollController.hasClients) {
-            _scrollingToNewest = false;
-            return;
-          }
-          final finalPosition = _scrollController.position;
-          if (!finalPosition.hasContentDimensions) {
+          final finalPosition = _attachedScrollPosition();
+          if (finalPosition == null) {
             _scrollingToNewest = false;
             return;
           }
           final arrived =
-              finalPosition.pixels >= finalPosition.maxScrollExtent - 1 ||
-              (finalPosition.pixels - target).abs() <= 1;
+              finalPosition.pixels >=
+                  finalPosition.maxScrollExtent - _arrivalTolerance ||
+              (finalPosition.pixels - target).abs() <= _arrivalTolerance;
           _scrollingToNewest = false;
           if (!arrived) {
             // Interrupted by the user: keep the count and indicator.
             return;
           }
-          setState(() {
-            _newMessagesCount = 0;
-            _pinnedToBottom = true;
-          });
-          // Content may have grown during the animation; land on the newest.
-          _pinToBottom();
+          _markAtBottom();
         });
   }
 
@@ -766,14 +792,14 @@ class _LdConversationState extends State<LdConversation> {
             child: AnimatedSwitcher(
               duration: ldDisableAnimations
                   ? Duration.zero
-                  : const Duration(milliseconds: 200),
+                  : _indicatorTransitionDuration,
               switchInCurve: Curves.easeOut,
               switchOutCurve: Curves.easeIn,
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,
                 child: SlideTransition(
                   position: Tween<Offset>(
-                    begin: const Offset(0, 0.4),
+                    begin: _indicatorSlideOffset,
                     end: Offset.zero,
                   ).animate(animation),
                   child: child,

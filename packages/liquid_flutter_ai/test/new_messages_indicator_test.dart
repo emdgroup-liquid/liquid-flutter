@@ -99,6 +99,24 @@ Future<void> _appendAndSettle(
   await _pumpSettled(tester);
 }
 
+/// Drags the list toward the newest content until the bottom band is reached,
+/// then settles.
+Future<void> _dragToBottom(WidgetTester tester) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byType(ListView)),
+  );
+  await gesture.moveBy(const Offset(0, -250));
+  await tester.pump();
+  await gesture.moveBy(const Offset(0, -250));
+  await tester.pump();
+  await gesture.moveBy(const Offset(0, -250));
+  await tester.pump();
+  await gesture.moveBy(const Offset(0, -250));
+  await tester.pump();
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     ldDisableAnimations = true;
@@ -351,19 +369,7 @@ void main() {
       expect(find.text('3 new messages'), findsOneWidget);
 
       // Drag toward the newest content until the bottom band is reached.
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(ListView)),
-      );
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
+      await _dragToBottom(tester);
 
       expect(
         controller.position.maxScrollExtent - controller.position.pixels,
@@ -450,6 +456,83 @@ void main() {
           const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
           const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
           const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        ],
+      );
+      expect(_indicator(), findsNothing);
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'content appended during the tap animation still lands on the newest '
+    'content and re-pins',
+    (tester) async {
+      ldDisableAnimations = false;
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        ],
+      );
+      expect(find.text('3 new messages'), findsOneWidget);
+
+      await tester.tap(find.text('3 new messages'));
+      await tester.pump(); // Let the driven activity start.
+      await tester.pump(const Duration(milliseconds: 100)); // Mid-animation.
+
+      final animationTarget = controller.position.maxScrollExtent;
+
+      // Agent items arrive mid-animation, growing maxScrollExtent past the
+      // target the animation captured at tap time.
+      final grew = [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        const LdAgentMarkdownItem(id: 'a44', markdown: 'Reply 44'),
+        const LdAgentMarkdownItem(id: 'a45', markdown: 'Reply 45'),
+      ];
+      await tester.pumpWidget(_conversation(controller, grew));
+      await tester.pump(); // Layout the new rows.
+      expect(
+        controller.position.maxScrollExtent,
+        greaterThan(animationTarget),
+        reason: 'the append must grow the scroll extent past the animation '
+            'target captured at tap time',
+      );
+
+      // Explicit pumps instead of pumpAndSettle: the markdown bubbles mount
+      // an infinitely repeating LdLoader while animations are enabled.
+      await tester.pump(const Duration(milliseconds: 300)); // Scroll lands.
+      await tester.pump(); // Arrival handler clears and re-pins.
+      await tester.pump(const Duration(milliseconds: 250)); // Fade completes.
+
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+        reason: 'lands on the newest content, not the stale animation target',
+      );
+      expect(_indicator(), findsNothing);
+
+      // Re-pinned: a later append is followed without an indicator.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ...grew,
+          const LdAgentMarkdownItem(id: 'a46', markdown: 'Reply 46'),
         ],
       );
       expect(_indicator(), findsNothing);
@@ -1063,19 +1146,7 @@ void main() {
       expect(_indicator(), findsNothing);
 
       // Scrolling to the bottom by hand still works.
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(ListView)),
-      );
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -250));
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
+      await _dragToBottom(tester);
 
       expect(
         controller.position.maxScrollExtent - controller.position.pixels,
@@ -1123,6 +1194,97 @@ void main() {
       );
 
       expect(find.text('1 new message'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the built-in indicator coexists with host customizations: custom '
+    'groupBuilder, header, footer, and padding',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      Widget customGroupBuilder(
+        BuildContext context,
+        LdConversationVisualGroup group,
+        LdConversationItemBuilder itemBuilder,
+      ) {
+        return LdConversation.defaultGroupBuilder(context, group, itemBuilder);
+      }
+
+      Widget build(List<LdConversationItem> items) => _wrap(
+        SizedBox(
+          width: 400,
+          height: 600,
+          child: LdConversation(
+            scrollController: controller,
+            items: items,
+            groupBuilder: customGroupBuilder,
+            header: const Text('CONVERSATION HEADER'),
+            footer: const Text('CONVERSATION FOOTER'),
+            padding: const EdgeInsets.all(16),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(build(_seedTranscript()));
+      await _pumpSettled(tester);
+      // Opens pinned to the newest content: the footer row is visible and
+      // the oldest-end header row is not built yet.
+      expect(find.text('CONVERSATION FOOTER'), findsOneWidget);
+
+      // Drag past the whole transcript so the oldest end (and the header
+      // row) is built and visible.
+      await tester.drag(find.byType(ListView), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      expect(
+        controller.position.maxScrollExtent - controller.position.pixels,
+        greaterThan(80),
+      );
+      expect(find.text('CONVERSATION HEADER'), findsOneWidget);
+
+      await tester.pumpWidget(
+        build([
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        ]),
+      );
+      await _pumpSettled(tester);
+
+      // The built-in pill still overlays the customized transcript.
+      expect(find.text('2 new messages'), findsOneWidget);
+      final rect = tester.getRect(find.byType(LdButton));
+      expect(rect.center.dx, closeTo(200, 1));
+      expect(rect.bottom, greaterThan(500));
+
+      // Tap: reduced motion (this file's default) jumps to the newest.
+      await tester.tap(find.text('2 new messages'));
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(_indicator(), findsNothing);
+      // Back at the newest content: the footer is visible again.
+      expect(find.text('CONVERSATION FOOTER'), findsOneWidget);
+
+      // Re-pinned: a later append auto-follows without an indicator.
+      await tester.pumpWidget(
+        build([
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        ]),
+      );
+      await _pumpSettled(tester);
+      expect(_indicator(), findsNothing);
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
     },
   );
 }
