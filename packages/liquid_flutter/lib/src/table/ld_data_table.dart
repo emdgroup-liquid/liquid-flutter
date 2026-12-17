@@ -11,6 +11,15 @@ import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+part 'ld_data_table_build.dart';
+part 'ld_data_table_controllers.dart';
+part 'ld_data_table_focus.dart';
+part 'ld_data_table_marquee.dart';
+part 'ld_data_table_measurement.dart';
+part 'ld_data_table_paging.dart';
+part 'ld_data_table_reorder.dart';
+part 'ld_data_table_selection.dart';
+part 'ld_data_table_sort.dart';
 part 'ld_data_table_state.dart';
 part 'ld_data_table_widgets.dart';
 
@@ -29,6 +38,9 @@ const double _dragEdgeBandViewportFraction = 4;
 
 /// Scroll velocity used by drag edge auto-scrolling.
 const double _autoScrollVelocityScalar = 50;
+
+/// Minimum pointer travel before an armed Shift press becomes a marquee.
+const double _marqueeDragThreshold = 4;
 
 /// Number of frames focus retries to build a not-yet-laid-out Row.
 const int _maxFocusRetryAttempts = 5;
