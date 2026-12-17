@@ -876,17 +876,21 @@ class _LdConversationState extends State<LdConversation> {
   /// The built-in floating "N new messages" pill. Kept separate from the
   /// transcript so hosts can replace it wholesale via
   /// [LdConversation.newMessagesBuilder] without touching item rendering.
+  ///
+  /// The count renders in an [LdCounter], so digits roll when the pending
+  /// count changes while the pill is visible.
   Widget _buildNewMessagesIndicator(
     BuildContext context,
     int count,
     VoidCallback onTap,
   ) {
-    final label = count == 1 ? '1 new message' : '$count new messages';
+    final countLabel = count == 1 ? '1 new message' : '$count new messages';
+    final suffix = count == 1 ? ' new message' : ' new messages';
 
     return Semantics(
       button: true,
       enabled: true,
-      label: '$label, scroll to bottom',
+      label: '$countLabel, scroll to bottom',
       onTap: onTap,
       child: ExcludeSemantics(
         child: LdButton.filled(
@@ -894,7 +898,32 @@ class _LdConversationState extends State<LdConversation> {
           autoLoading: false,
           onPressed: onTap,
           leading: const Icon(LucideIcons.arrowDown),
-          child: Text(label),
+          // Counter and suffix share the button's own label style and the
+          // alphabetic baseline, mirroring LdCounterText's layout.
+          child: Builder(
+            builder: (context) {
+              final style = DefaultTextStyle.of(context).style;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  LdCounter(
+                    value: count.toDouble(),
+                    inline: true,
+                    style: style,
+                  ),
+                  Text(
+                    suffix,
+                    style: style,
+                    textHeightBehavior: const TextHeightBehavior(
+                      applyHeightToFirstAscent: false,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

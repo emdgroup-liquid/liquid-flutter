@@ -43,6 +43,26 @@ List<LdConversationItem> _seedTranscript({int count = 40}) => [
 
 Finder _indicator() => find.textContaining('new message');
 
+/// The pending count shown by the built-in pill, read from its [LdCounter].
+int _indicatorCount(WidgetTester tester) {
+  final pill = find.ancestor(
+    of: _indicator(),
+    matching: find.byType(LdButton),
+  );
+  return tester
+      .widget<LdCounter>(
+        find.descendant(of: pill, matching: find.byType(LdCounter)),
+      )
+      .value
+      .round();
+}
+
+/// Asserts the built-in pill is visible and shows [count] pending messages.
+void _expectIndicator(WidgetTester tester, int count) {
+  expect(_indicator(), findsOneWidget);
+  expect(_indicatorCount(tester), count);
+}
+
 /// Two pumps so the initial bottom pin (queued as a metrics microtask) lands.
 Future<void> _pumpSettled(WidgetTester tester) async {
   await tester.pump();
@@ -143,8 +163,8 @@ void main() {
         ],
       );
 
-      expect(find.text('1 new message'), findsOneWidget);
-      expect(find.text('1 new messages'), findsNothing);
+      _expectIndicator(tester, 1);
+      expect(find.text(' new messages'), findsNothing);
 
       // Floating at the bottom-center of the 400x600 viewport.
       final rect = tester.getRect(find.byType(LdButton));
@@ -206,7 +226,7 @@ void main() {
       await tester.pumpWidget(build(withReply));
       await _pumpSettled(tester);
 
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
 
       // The wrapping bars occupy the bottom `barInset` pixels of the
       // 400x600 viewport; the pill must sit above them, not behind.
@@ -220,9 +240,50 @@ void main() {
       );
       await _pumpSettled(tester);
 
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
       final keyboardRect = tester.getRect(find.byType(LdButton));
       expect(keyboardRect.bottom, lessThanOrEqualTo(600 - barInset - 250));
+    },
+  );
+
+  testWidgets(
+    'the built-in indicator renders its count in an LdCounter that tracks '
+    'increments while the pill is visible',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
+        ],
+      );
+
+      _expectIndicator(tester, 1);
+      expect(
+        find.descendant(
+          of: find.byType(LdButton),
+          matching: find.byType(LdCounter),
+        ),
+        findsOneWidget,
+      );
+
+      // One more agent item while the pill is visible: the counter tracks it.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ..._seedTranscript(),
+          const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
+          const LdToolCallItem(id: 't40', name: 'search', toolCallId: 'tc40'),
+        ],
+      );
+
+      _expectIndicator(tester, 2);
     },
   );
 
@@ -248,7 +309,7 @@ void main() {
         ],
       );
 
-      expect(find.text('6 new messages'), findsOneWidget);
+      _expectIndicator(tester, 6);
 
       await _appendAndSettle(
         tester,
@@ -266,7 +327,7 @@ void main() {
         ],
       );
 
-      expect(find.text('6 new messages'), findsOneWidget);
+      _expectIndicator(tester, 6);
     },
   );
 
@@ -314,7 +375,7 @@ void main() {
         ),
       ];
       await _appendAndSettle(tester, controller, withTool);
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
 
       await _appendAndSettle(
         tester,
@@ -330,7 +391,7 @@ void main() {
           ),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -380,7 +441,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -401,7 +462,7 @@ void main() {
         const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
       ],
     );
-    expect(find.text('3 new messages'), findsOneWidget);
+    _expectIndicator(tester, 3);
 
     // Scroll partway toward the newest content without entering the band.
     final gesture = await tester.startGesture(
@@ -418,7 +479,7 @@ void main() {
       controller.position.maxScrollExtent - controller.position.pixels,
       greaterThan(80),
     );
-    expect(find.text('3 new messages'), findsOneWidget);
+    _expectIndicator(tester, 3);
   });
 
   testWidgets(
@@ -439,7 +500,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
         ],
       );
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
       // Drag toward the newest content until the bottom band is reached.
       await _dragToBottom(tester);
@@ -469,7 +530,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -492,12 +553,12 @@ void main() {
           const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
         ],
       );
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
       final startPixels = controller.position.pixels;
       final target = controller.position.maxScrollExtent;
 
-      await tester.tap(find.text('3 new messages'));
+      await tester.tap(_indicator());
       await tester.pump(); // Let the driven activity start.
       await tester.pump(const Duration(milliseconds: 125)); // Halfway.
 
@@ -505,7 +566,7 @@ void main() {
           (controller.position.pixels - startPixels) / (target - startPixels);
       expect(progress, greaterThan(0.5), reason: 'ease-out covers most distance early');
       expect(progress, lessThan(1.0), reason: 'animation still running');
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
       // Explicit pumps instead of pumpAndSettle: the markdown bubbles that
       // scroll into view mount an infinitely repeating LdLoader while
@@ -558,9 +619,9 @@ void main() {
           const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
         ],
       );
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
-      await tester.tap(find.text('3 new messages'));
+      await tester.tap(_indicator());
       await tester.pump(); // Let the driven activity start.
       await tester.pump(const Duration(milliseconds: 100)); // Mid-animation.
 
@@ -636,7 +697,7 @@ void main() {
         ],
       );
 
-      await tester.tap(find.text('3 new messages'));
+      await tester.tap(_indicator());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60)); // Mid-animation.
 
@@ -656,7 +717,7 @@ void main() {
         greaterThan(80),
         reason: 'the animation did not run to the bottom',
       );
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
     },
   );
 
@@ -677,9 +738,9 @@ void main() {
         const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
       ],
     );
-    expect(find.text('3 new messages'), findsOneWidget);
+    _expectIndicator(tester, 3);
 
-    await tester.tap(find.text('3 new messages'));
+    await tester.tap(_indicator());
 
     // No intermediate frames: the jump already landed.
     expect(
@@ -707,7 +768,7 @@ void main() {
         const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
       ],
     );
-    expect(find.text('3 new messages'), findsOneWidget);
+    _expectIndicator(tester, 3);
 
     // Transcript reset: emptied.
     await tester.pumpWidget(_conversation(controller, const []));
@@ -724,7 +785,7 @@ void main() {
       controller,
       [...reseeded, const LdAgentMarkdownItem(id: 'x1', markdown: 'New')],
     );
-    expect(find.text('1 new message'), findsOneWidget);
+    _expectIndicator(tester, 1);
   });
 
   testWidgets(
@@ -744,7 +805,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
         ],
       );
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
       // Whole-transcript swap: the tracked tail 'a42' is gone.
       await _appendAndSettle(
@@ -767,7 +828,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'x1', markdown: 'New'),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -1006,7 +1067,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -1026,7 +1087,7 @@ void main() {
         const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
       ];
       await _appendAndSettle(tester, controller, withPending);
-      expect(find.text('3 new messages'), findsOneWidget);
+      _expectIndicator(tester, 3);
 
       // Disabling the indicator hides it.
       await _appendAndSettle(
@@ -1050,7 +1111,7 @@ void main() {
           const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
         ],
       );
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -1266,7 +1327,7 @@ void main() {
         newMessagesBuilder: null,
       );
 
-      expect(find.text('1 new message'), findsOneWidget);
+      _expectIndicator(tester, 1);
     },
   );
 
@@ -1326,13 +1387,13 @@ void main() {
       await _pumpSettled(tester);
 
       // The built-in pill still overlays the customized transcript.
-      expect(find.text('2 new messages'), findsOneWidget);
+      _expectIndicator(tester, 2);
       final rect = tester.getRect(find.byType(LdButton));
       expect(rect.center.dx, closeTo(200, 1));
       expect(rect.bottom, greaterThan(500));
 
       // Tap: reduced motion (this file's default) jumps to the newest.
-      await tester.tap(find.text('2 new messages'));
+      await tester.tap(_indicator());
       expect(
         controller.position.pixels,
         closeTo(controller.position.maxScrollExtent, 0.5),
