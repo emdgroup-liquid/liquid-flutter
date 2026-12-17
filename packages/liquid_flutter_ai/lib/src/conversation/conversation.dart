@@ -14,6 +14,7 @@ import 'package:liquid_flutter_ai/src/conversation/group_items.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
 import 'package:liquid_flutter_ai/src/models/outgoing.dart';
 import 'package:liquid_flutter_ai/src/send/outgoing_scope.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:scroll_velocity_notifier/scroll_velocity_notifier.dart';
 
 typedef LdConversationItemBuilder =
@@ -241,6 +242,21 @@ class _LdConversationState extends State<LdConversation> {
   /// first non-empty `items` list is treated as existing history.
   var _itemsSeeded = false;
 
+  /// Id of the newest transcript item the reader has "seen". Items appended
+  /// after it are candidates for the new-messages count. `null` until the
+  /// first non-empty list is seeded.
+  String? _seenTailId;
+
+  /// Number of new agent items appended since the reader was last at the
+  /// bottom. Drives the built-in new-messages indicator; cleared when the
+  /// bottom band is reached or the transcript resets.
+  var _newMessagesCount = 0;
+
+  /// Whether the tap-to-newest animation is running. Suppresses bottom-band
+  /// count clearing so the indicator stays visible until the animation
+  /// arrives (or is interrupted by a user drag).
+  var _scrollingToNewest = false;
+
   ScrollController get _scrollController =>
       widget.scrollController ??
       (_ownedController ??= _BottomAnchoredScrollController());
@@ -249,6 +265,9 @@ class _LdConversationState extends State<LdConversation> {
   void initState() {
     super.initState();
     _itemsSeeded = widget.items.isNotEmpty;
+    if (_itemsSeeded) {
+      _seenTailId = widget.items.last.id;
+    }
   }
 
   @override
@@ -264,7 +283,57 @@ class _LdConversationState extends State<LdConversation> {
     if (oldWidget.hideBeforeIndex != widget.hideBeforeIndex) {
       _historyRevealed = false;
     }
+    _trackNewMessages();
     _trackNewItems(oldWidget);
+  }
+
+  /// Maintains the pending new-messages count against the last-seen tail item.
+  ///
+  /// A [LdConversationItem] appended after the tracked tail counts as a new
+  /// agent item (anything that is neither a user message nor a system prompt)
+  /// when the reader is not pinned to the bottom. Updates to existing items,
+  /// history reveals above the tail, and transcript resets never count.
+  void _trackNewMessages() {
+    final newItems = widget.items;
+    if (newItems.isEmpty) {
+      _newMessagesCount = 0;
+      _seenTailId = null;
+      return;
+    }
+
+    if (!_itemsSeeded) {
+      _itemsSeeded = true;
+      _seenTailId = newItems.last.id;
+      return;
+    }
+
+    final tailId = _seenTailId;
+    final tailIndex = tailId == null
+        ? -1
+        : newItems.lastIndexWhere((item) => item.id == tailId);
+    if (tailIndex < 0) {
+      // Transcript reset: the tracked tail item disappeared. Snapshot the new
+      // tail without counting anything appended around it.
+      _newMessagesCount = 0;
+      _seenTailId = newItems.last.id;
+      return;
+    }
+
+    _seenTailId = newItems.last.id;
+    if (_pinnedToBottom) {
+      return;
+    }
+
+    var added = 0;
+    for (var i = tailIndex + 1; i < newItems.length; i++) {
+      final item = newItems[i];
+      if (item is! LdUserMessageItem && item is! LdSystemPromptItem) {
+        added++;
+      }
+    }
+    if (added > 0) {
+      _newMessagesCount += added;
+    }
   }
 
   /// Marks pieces appended at the end of the transcript as new for one frame.
@@ -348,8 +417,80 @@ class _LdConversationState extends State<LdConversation> {
     }
   }
 
+  /// Scrolls to the newest content when the new-messages indicator is tapped.
+  ///
+  /// Animates over ~250 ms with an ease-out curve (or jumps instantly with
+  /// reduced motion). On arrival the pending count clears and the list
+  /// re-pins so later appends auto-follow; a user drag interrupts the
+  /// animation and leaves the count and indicator untouched.
+  void _scrollToNewest() {
+    final controller = _scrollController;
+    if (!controller.hasClients) {
+      return;
+    }
+    final position = controller.position;
+    if (!position.hasContentDimensions) {
+      return;
+    }
+
+    if (ldDisableAnimations) {
+      setState(() {
+        _newMessagesCount = 0;
+        _pinnedToBottom = true;
+      });
+      _pinToBottom();
+      return;
+    }
+
+    if (_scrollingToNewest) {
+      return;
+    }
+    _scrollingToNewest = true;
+
+    final target = position.maxScrollExtent;
+    position
+        .animateTo(
+          target,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        )
+        .then((_) {
+          if (!mounted) {
+            return;
+          }
+          // The future also completes when a drag interrupts the animation;
+          // tell the two apart by where the viewport actually ended up.
+          if (!_scrollController.hasClients) {
+            _scrollingToNewest = false;
+            return;
+          }
+          final finalPosition = _scrollController.position;
+          if (!finalPosition.hasContentDimensions) {
+            _scrollingToNewest = false;
+            return;
+          }
+          final arrived =
+              finalPosition.pixels >= finalPosition.maxScrollExtent - 1 ||
+              (finalPosition.pixels - target).abs() <= 1;
+          _scrollingToNewest = false;
+          if (!arrived) {
+            // Interrupted by the user: keep the count and indicator.
+            return;
+          }
+          setState(() {
+            _newMessagesCount = 0;
+            _pinnedToBottom = true;
+          });
+          // Content may have grown during the animation; land on the newest.
+          _pinToBottom();
+        });
+  }
+
   /// Tracks whether the viewport is at (or near) the bottom. Any pixel change
   /// that leaves the bottom band unpins the list until the user returns.
+  /// Reaching the bottom band also clears the pending new-messages count —
+  /// unless the tap-to-newest animation is still running, which clears the
+  /// count itself on arrival.
   bool _handleScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
@@ -358,6 +499,9 @@ class _LdConversationState extends State<LdConversation> {
     final pinned =
         metrics.maxScrollExtent - metrics.pixels <= _bottomPinThreshold;
     _pinnedToBottom = pinned;
+    if (pinned && _newMessagesCount > 0 && !_scrollingToNewest) {
+      setState(() => _newMessagesCount = 0);
+    }
     return false;
   }
 
@@ -549,6 +693,50 @@ class _LdConversationState extends State<LdConversation> {
       minimumPadding: widget.padding?.resolve(Directionality.of(context)),
     );
 
+    // Floating new-messages indicator: overlays the list without changing its
+    // layout, so headers, footers, and group builders are unaffected. Stays
+    // above the keyboard when one is open.
+    final theme = LdTheme.of(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    body = Stack(
+      children: [
+        body,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: keyboardInset + theme.pad(size: LdSize.s).bottom,
+            ),
+            child: AnimatedSwitcher(
+              duration: ldDisableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.4),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: _newMessagesCount > 0
+                  ? _buildNewMessagesIndicator(
+                      context,
+                      _newMessagesCount,
+                      _scrollToNewest,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
+    );
+
     body = NotificationListener<ScrollMetricsNotification>(
       onNotification: _handleScrollMetrics,
       child: NotificationListener<ScrollNotification>(
@@ -576,6 +764,33 @@ class _LdConversationState extends State<LdConversation> {
           setState(() => _historyRevealed = true);
         },
         child: Text(label),
+      ),
+    );
+  }
+
+  /// The built-in floating "N new messages" pill. Kept separate from the
+  /// transcript so hosts can replace it wholesale via their own builder
+  /// (#231) without touching item rendering.
+  Widget _buildNewMessagesIndicator(
+    BuildContext context,
+    int count,
+    VoidCallback onTap,
+  ) {
+    final label = count == 1 ? '1 new message' : '$count new messages';
+
+    return Semantics(
+      button: true,
+      enabled: true,
+      label: '$label, scroll to bottom',
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: LdButton.filled(
+          size: LdSize.s,
+          autoLoading: false,
+          onPressed: onTap,
+          leading: const Icon(LucideIcons.arrowDown),
+          child: Text(label),
+        ),
       ),
     );
   }
