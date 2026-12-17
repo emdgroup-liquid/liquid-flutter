@@ -775,10 +775,16 @@ class _LdConversationState extends State<LdConversation> {
     );
 
     // Floating new-messages indicator: overlays the list without changing its
-    // layout, so headers, footers, and group builders are unaffected. Stays
-    // above the keyboard when one is open.
+    // layout, so headers, footers, and group builders are unaffected. Hosts
+    // commonly wrap a conversation in bottom app bars (compose bar, task
+    // panel) that overlay it and report their accumulated height through the
+    // body's MediaQuery padding — the same inset LdScaffoldBody pads list
+    // content with — so the indicator offsets by it to stay visible instead
+    // of hiding behind the bars. Also stays above the keyboard when one is
+    // open.
     final theme = LdTheme.of(context);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomBarInset = MediaQuery.paddingOf(context).bottom;
 
     body = Stack(
       children: [
@@ -787,7 +793,7 @@ class _LdConversationState extends State<LdConversation> {
           alignment: Alignment.bottomCenter,
           child: Padding(
             padding: EdgeInsets.only(
-              bottom: keyboardInset + theme.pad(size: LdSize.s).bottom,
+              bottom: bottomBarInset + keyboardInset + theme.pad(size: LdSize.s).bottom,
             ),
             child: AnimatedSwitcher(
               duration: ldDisableAnimations

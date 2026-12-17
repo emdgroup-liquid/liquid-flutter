@@ -154,6 +154,79 @@ void main() {
   );
 
   testWidgets(
+    'the indicator floats above bottom app bars wrapping the conversation, '
+    'whose heights arrive as MediaQuery padding, and above the keyboard',
+    (tester) async {
+      // Mirrors apps/example: LdConversation nested inside LdComposeBar (and
+      // LdAgentTaskPanel), whose AppBarFrame overlays the bar surface on the
+      // conversation and reports the accumulated bar heights through the
+      // body's MediaQuery padding instead of shrinking the conversation.
+      const barInset = 96.0;
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      Widget build(
+        List<LdConversationItem> items, {
+        EdgeInsets viewInsets = EdgeInsets.zero,
+      }) {
+        return LdThemeProvider(
+          child: MaterialApp(
+            localizationsDelegates: const [LiquidLocalizations.delegate],
+            home: Scaffold(
+              body: MediaQuery(
+                data: MediaQueryData(
+                  padding: const EdgeInsets.only(bottom: barInset),
+                  viewInsets: viewInsets,
+                ),
+                child: SizedBox(
+                  width: 400,
+                  height: 600,
+                  child: LdConversation(
+                    scrollController: controller,
+                    group: true,
+                    items: items,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(_seedTranscript()));
+      await _pumpSettled(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+
+      final withReply = [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'New reply'),
+      ];
+
+      await tester.pumpWidget(build(withReply));
+      await _pumpSettled(tester);
+
+      expect(find.text('1 new message'), findsOneWidget);
+
+      // The wrapping bars occupy the bottom `barInset` pixels of the
+      // 400x600 viewport; the pill must sit above them, not behind.
+      final rect = tester.getRect(find.byType(LdButton));
+      expect(rect.bottom, lessThanOrEqualTo(600 - barInset));
+
+      // With the keyboard open the compose bar floats above it; the pill
+      // clears both the bars and the keyboard.
+      await tester.pumpWidget(
+        build(withReply, viewInsets: const EdgeInsets.only(bottom: 250)),
+      );
+      await _pumpSettled(tester);
+
+      expect(find.text('1 new message'), findsOneWidget);
+      final keyboardRect = tester.getRect(find.byType(LdButton));
+      expect(keyboardRect.bottom, lessThanOrEqualTo(600 - barInset - 250));
+    },
+  );
+
+  testWidgets(
     'every agent item kind counts while user messages and system prompts '
     'never count',
     (tester) async {
