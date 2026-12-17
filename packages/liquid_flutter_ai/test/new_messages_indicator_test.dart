@@ -855,6 +855,50 @@ void main() {
   );
 
   testWidgets(
+    'disabling the indicator clears a pending count: re-enabling shows nothing '
+    'until new agent items are appended',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      // A pending count exists while scrolled up.
+      final withPending = [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ];
+      await _appendAndSettle(tester, controller, withPending);
+      expect(find.text('3 new messages'), findsOneWidget);
+
+      // Disabling the indicator hides it.
+      await _appendAndSettle(
+        tester,
+        controller,
+        withPending,
+        showNewMessagesIndicator: false,
+      );
+      expect(_indicator(), findsNothing);
+
+      // Re-enabling must not resurrect the stale count.
+      await _appendAndSettle(tester, controller, withPending);
+      expect(_indicator(), findsNothing);
+
+      // The count starts fresh: only appends after re-enabling count.
+      await _appendAndSettle(
+        tester,
+        controller,
+        [
+          ...withPending,
+          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+        ],
+      );
+      expect(find.text('1 new message'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'newMessagesBuilder is invoked only while the pending count is above zero '
     'and receives the current count',
     (tester) async {

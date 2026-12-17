@@ -111,6 +111,9 @@ class LdConversation extends StatefulWidget {
   /// auto-follow, and pinning are unaffected. The tracked tail keeps
   /// advancing while disabled, so re-enabling the indicator never
   /// retroactively counts items appended during the disabled period.
+  ///
+  /// Turning the flag off also clears any pending count, so re-enabling the
+  /// indicator never shows a stale count from before it was disabled.
   final bool showNewMessagesIndicator;
 
   /// Replaces the built-in new-messages pill with a custom widget.
@@ -289,8 +292,8 @@ class _LdConversationState extends State<LdConversation> {
 
   /// Number of new agent items appended since the reader was last at the
   /// bottom. Drives the new-messages indicator; cleared when the bottom band
-  /// is reached or the transcript resets, and never incremented while the
-  /// indicator is disabled.
+  /// is reached, the transcript resets, or the indicator is disabled, and
+  /// never incremented while the indicator is disabled.
   var _newMessagesCount = 0;
 
   /// Whether the tap-to-newest animation is running. Suppresses bottom-band
@@ -323,6 +326,13 @@ class _LdConversationState extends State<LdConversation> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.hideBeforeIndex != widget.hideBeforeIndex) {
       _historyRevealed = false;
+    }
+    if (oldWidget.showNewMessagesIndicator &&
+        !widget.showNewMessagesIndicator) {
+      // Disabling discards any pending count so re-enabling cannot resurrect
+      // a stale one. No setState needed: didUpdateWidget is always followed
+      // by a build.
+      _newMessagesCount = 0;
     }
     _trackNewMessages();
     _trackNewItems(oldWidget);
