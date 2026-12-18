@@ -51,8 +51,10 @@ Widget _wrapDetailForm({
   required LdCallbackModel<_TestTask, int, _TestTask, _TestTask> model,
   required LdListController<_TestTask, int> listController,
   required Widget child,
+  LdPlatform platform = LdPlatform.android,
 }) {
   return LdThemeProvider(
+    platform: platform,
     child: MaterialApp.router(
       localizationsDelegates: liquidLocalizationsDelegates,
       locale: const Locale('en'),
@@ -568,5 +570,59 @@ void main() {
 
     expect(find.text('dirty'), findsOneWidget);
     expect(find.text('pristine'), findsNothing);
+  });
+
+  testWidgets('adaptive controls follow the effective save mode on desktop', (tester) async {
+    Future<void> pumpForm(LdReactiveFormSaveMode saveMode) async {
+      final tasks = [_TestTask(1, 'Original', false)];
+      final model = _buildModel(tasks);
+      final listController = _buildListController(model);
+
+      await tester.pumpWidget(
+        _wrapDetailForm(
+          model: model,
+          listController: listController,
+          platform: LdPlatform.macos,
+          child: LdForm<_TestTask, int, _TestTask, _TestTask, _TestTask>(
+            item: LdPaginatorItem(
+              value: tasks.first,
+              state: LdPaginatorItemState.loaded,
+            ),
+            mode: LdFormMode.edit,
+            saveMode: saveMode,
+            controls: LdFormControls.adaptive,
+            detailToFormValues: (task) => {'title': task.title},
+            formToUpdatePayload: (form, task) => task.copyWith(
+              title: form.control('title').value as String,
+            ),
+            itemToDetail: (context, entity) async => entity!,
+            formGroup: (context) => FormGroup({
+              'title': FormControl<String>(),
+            }),
+            child: const LdFormInput<String>(
+              formKey: 'title',
+              label: 'Title',
+              hint: 'Title',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Auto-saving forms need no manual save controls, even on desktop.
+    await pumpForm(LdReactiveFormSaveMode.onBlur);
+    expect(find.byType(LdFormSubmitButton), findsNothing);
+    expect(find.byType(LdFormResetButton), findsNothing);
+
+    // Adaptive save mode is manualSubmit on desktop: controls are shown.
+    await pumpForm(LdReactiveFormSaveMode.adaptive);
+    expect(find.byType(LdFormSubmitButton), findsOneWidget);
+    expect(find.byType(LdFormResetButton), findsOneWidget);
+
+    // A manual save mode also shows the inline controls on desktop.
+    await pumpForm(LdReactiveFormSaveMode.manualSubmit);
+    expect(find.byType(LdFormSubmitButton), findsOneWidget);
+    expect(find.byType(LdFormResetButton), findsOneWidget);
   });
 }

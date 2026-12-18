@@ -27,8 +27,9 @@ class _CounterProviderState extends State<CounterProvider> {
   }
 }
 
-/// LdSubmit renders nothing until [Durations.medium1] has elapsed after mount
-/// (unless `mountChildImmediately` is set), so drive the clock past that first.
+/// Auto-trigger submits render nothing until [Durations.medium1] has elapsed
+/// after mount (unless `mountChildImmediately` is set), so drive the clock
+/// past that first.
 Future<void> pumpPastMountDelay(WidgetTester tester) async {
   await tester.pump(Durations.medium1);
   await tester.pumpAndSettle();
@@ -220,6 +221,45 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text("Submit"), findsOneWidget);
+  });
+
+  testWidgets("LdSubmit non-auto-trigger mounts immediately", (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [LiquidLocalizations.delegate],
+        home: LdThemeProvider(
+          child: LdSubmit<int, void>(
+            config: LdSubmitConfig(action: (_) async => 1),
+          ),
+        ),
+      ),
+    );
+
+    // No mount delay for a plain submit button.
+    expect(find.text("Submit"), findsOneWidget);
+  });
+
+  testWidgets("LdSubmit auto-trigger waits for mount delay", (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [LiquidLocalizations.delegate],
+        home: LdThemeProvider(
+          child: LdSubmit<int, void>(
+            config: LdSubmitConfig(
+              autoTrigger: true,
+              action: (_) async => 1,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(LdSubmit<int, void>), findsOneWidget);
+    expect(find.text("Submit"), findsNothing);
+
+    await pumpPastMountDelay(tester);
+
+    expect(find.byType(LdSubmit<int, void>), findsOneWidget);
   });
 
   testWidgets("LdSubmit Dialog", (WidgetTester tester) async {

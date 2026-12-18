@@ -453,6 +453,12 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
 
     final updated = await _attachedModel.persistReorder(context, item, fromIndex, toIndex, activeSortOption);
 
+    if (!context.mounted) {
+      return;
+    }
+
+    _attachedModel.invalidateCacheOnMutation(context, kind: LdListMutationKind.reorder);
+
     // The hook returns the item as persisted. Apply it in place; the row keeps
     // whatever reveal state it is in, and nothing is written a second time.
     final current = getItemById(id);
