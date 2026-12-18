@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liquid_flutter/src/monkey/data/identifiable.dart';
+import 'package:liquid_flutter/src/core/identifiable.dart';
 import 'package:liquid_flutter/src/monkey/data/list_controller.dart';
 import 'package:liquid_flutter/src/monkey/filter/ld_filter_option.dart';
 import 'package:liquid_flutter/src/monkey/monkey_route_config.dart';
@@ -8,7 +8,7 @@ import 'package:liquid_flutter/src/monkey/monkey_route_state_parser.dart';
 import 'package:liquid_flutter/src/monkey/monkey_router_adapter.dart';
 import 'package:liquid_flutter/src/monkey/monkey_selection.dart';
 import 'package:liquid_flutter/src/monkey/monkey_sort_and_filter_state.dart';
-import 'package:liquid_flutter/src/monkey/sort/sort_option.dart';
+import 'package:liquid_flutter/src/core/ld_sort_option.dart';
 import 'package:provider/provider.dart';
 
 /// Rebuilds monkey filter providers from the current router URL so filter UI

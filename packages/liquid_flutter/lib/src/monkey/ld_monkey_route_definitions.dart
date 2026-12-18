@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_flutter/src/monkey/data/identifiable.dart';
+import 'package:liquid_flutter/src/core/identifiable.dart';
 import 'package:liquid_flutter/src/monkey/filter/ld_filter_option.dart';
-import 'package:liquid_flutter/src/monkey/sort/sort_option.dart';
+import 'package:liquid_flutter/src/core/ld_sort_option.dart';
 
-typedef LdMonkeyFiltersBuilder<T extends Identifiable<IdType>, IdType> =
-    Future<List<LdFilterOption<T, IdType>>> Function(BuildContext context);
+typedef LdMonkeyFiltersBuilder<T extends Identifiable<IdType>, IdType> = Future<List<LdFilterOption<T, IdType>>>
+    Function(BuildContext context);
 
-typedef LdMonkeySortOptionsBuilder<T extends Identifiable<IdType>, IdType> =
-    Future<List<LdSortOption<T, IdType>>> Function(BuildContext context);
+typedef LdMonkeySortOptionsBuilder<T extends Identifiable<IdType>, IdType> = Future<List<LdSortOption<T, IdType>>>
+    Function(BuildContext context);
 
 typedef LdMonkeyRouteDefinitionsLoadingTextBuilder = String Function(BuildContext context);
 

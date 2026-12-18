@@ -36,8 +36,9 @@ class LdMonkeyRouteStateParser {
     final sortQuery = query[routeConfig.sortQueryKey];
     if (sortQuery != null && sortQuery.isNotEmpty) {
       for (final sortEntry in sortQuery.split("_").toSet()) {
-        final sortName = sortEntry.split("-")[0];
-        final matchIndex = sortOptionsLeft.indexWhere((sortOption) => sortOption.name == sortName);
+        final matchIndex = sortOptionsLeft.indexWhere(
+          (sortOption) => sortEntry == '${sortOption.name}-asc' || sortEntry == '${sortOption.name}-desc',
+        );
         if (matchIndex == -1) {
           continue;
         }

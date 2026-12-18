@@ -318,6 +318,12 @@ abstract class LiquidLocalizations {
   /// **'Select'**
   String get select;
 
+  /// No description provided for @reorderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder row'**
+  String get reorderRow;
+
   /// No description provided for @filter.
   ///
   /// In en, this message translates to:
@@ -341,6 +347,48 @@ abstract class LiquidLocalizations {
   /// In en, this message translates to:
   /// **'Sort'**
   String get sort;
+
+  /// No description provided for @sortAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'ascending'**
+  String get sortAscending;
+
+  /// No description provided for @sortDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'descending'**
+  String get sortDescending;
+
+  /// No description provided for @notSorted.
+  ///
+  /// In en, this message translates to:
+  /// **'not sorted'**
+  String get notSorted;
+
+  /// No description provided for @rowMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Row moved to position {position}'**
+  String rowMoved(Object position);
+
+  /// No description provided for @paginationRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start}–{end} of {total}'**
+  String paginationRange(Object start, Object end, Object total);
+
+  /// No description provided for @previousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get previousPage;
+
+  /// No description provided for @nextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get nextPage;
 
   /// No description provided for @minimize.
   ///

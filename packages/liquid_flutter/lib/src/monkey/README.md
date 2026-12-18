@@ -62,7 +62,7 @@ Exported from `package:liquid_flutter/liquid_flutter.dart` via [`index.dart`](in
 
 - Route builders: `buildMonkeyRoutes`, `LdMonkeyRouteScope`, `LdMonkeyRouteConfig`
 - Data: `LdModel`, `LdCallbackModel`, `LdListController`, `LdListCache`, `Identifiable`
-- UI: shell, master/detail pages, app bar, selection helpers
+- UI: shell, master/detail pages, app bar, selection helpers, `LdMonkeyDataTable`
 - Actions and filter/sort option types
 
 Internal (not exported; subject to change):
@@ -91,3 +91,36 @@ buildMonkeyRoutes(
 ```
 
 See also the monkey skill at `packages/liquid_flutter/skills/liquid_flutter-monkey/SKILL.md` for end-to-end patterns and examples.
+
+## Data Table master pane
+
+[`LdMonkeyDataTable`](ld_monkey_data_table.dart) renders an `LdDataTable` in the
+master pane. Pass it through `LdMonkeyMasterPage.buildList`:
+
+```dart
+LdMonkeyMasterPage<Task, int>(
+  buildList: (context, repository) => LdMonkeyDataTable<Task, int>(
+    columns: taskColumns,
+  ),
+)
+```
+
+The adapter is the only bridge between the pure `LdDataTable` and Monkey; the
+Data Table itself never imports Monkey. It binds the route's `LdListController`,
+`LdMonkeySelection` and `LdMonkeySortAndFilterState`, so:
+
+- **Selection** stays in the URL (`selection_*`, `select_*`): row controls,
+  shift ranges and select-all call `LdMonkeySelection.updateSelection`, and a row
+  body tap updates the viewing item (`viewing_*`) unless selection controls are
+  shown or the route is in pick mode.
+- **Sort** stays in the URL (`sort-*`): the active `LdSortOption` is mapped onto
+  the matching `LdDataTableColumn`, and a header sort change is published through
+  `LdMonkeySortAndFilterState.updateSortOptions` with the declared option's
+  metadata preserved. The list filter adapter refreshes the paginator, so paging
+  resets to the first page.
+- **Context menus, per-item shortcuts, the forward affordance and drag reorder**
+  behave like the default list; reorder forwards global indices to
+  `LdListController.reorder`.
+- **Pagination** is always continuous scrolling, because the Monkey URL contract
+  has no page number.
+

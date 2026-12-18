@@ -296,6 +296,58 @@ LdMonkeyMasterPage<Task, int>(
 )
 ```
 
+### With `buildList` and `LdMonkeyDataTable` (data table)
+
+Use `LdMonkeyDataTable` to render dense records as a Data Table in the master
+pane. It is the only supported bridge between `LdDataTable` and Monkey, adds back
+the selection, reorder, context-menu and shortcut wiring that `buildList`
+bypasses, and keeps state in the URL:
+
+```dart
+final taskColumns = <LdDataTableColumn<Task>>[
+  LdDataTableColumn<Task>(
+    name: 'title',
+    header: (context) => const Text('Title'),
+    cell: (context, task) => Text(task.title),
+    sortKey: 'title',                 // matches the declared LdSortOption name
+    semanticsLabel: 'Title',
+  ),
+  LdDataTableColumn<Task>(
+    name: 'due',
+    header: (context) => const Text('Due'),
+    cell: (context, task) => Text(formatDate(task.due)),
+    sortKey: 'due',
+    semanticsLabel: 'Due date',
+    alignment: Alignment.centerRight,
+  ),
+];
+
+LdMonkeyMasterPage<Task, int>(
+  buildList: (context, repository) => LdMonkeyDataTable<Task, int>(
+    columns: taskColumns,
+  ),
+)
+```
+
+- **Selection** is URL-synced (`selection_*`, `select_*`). Row controls, shift
+  ranges and select-all flow through `LdMonkeySelection.updateSelection`; a row
+  body tap updates the viewing item (`viewing_*`) unless selection controls are
+  shown or the route is in pick mode (the same immediate-view-selection rule as
+  the default list).
+- **Sort** is URL-synced (`sort-*`). The active `LdSortOption` is mapped onto the
+  matching column (by `sortKey`, falling back to the column `name`), and a header
+  sort change is published with `LdMonkeySortAndFilterState.updateSortOptions`,
+  preserving `supportsReorder` and `affectedByUpdate`. Only declare `comparator`
+  when the data is in memory; Monkey sorts on the server.
+- **Filters, context menus, per-item shortcuts, the forward affordance and drag
+  reorder** behave exactly like the default list. Reorder is gated by Monkey's
+  `canReorder` and forwards global paginator indices to `LdListController.reorder`.
+- **Pagination** is always continuous scrolling; page numbers are not part of the
+  Monkey URL contract.
+- Column widths are content-measured, so a narrow desktop master pane can degrade
+  to Compact Rows with `minTableWidth:`. Mobile platforms use Compact Rows by
+  default.
+
 ### With app bar config
 
 Title, leading, and bar customization go through `LdAppBarConfig`:
