@@ -7,6 +7,11 @@ export 'src/models/conversation_item.dart';
 export 'src/models/outgoing.dart';
 export 'src/conversation/group_items.dart';
 export 'src/conversation/conversation.dart';
+export 'src/conversation/new_messages_indicator.dart'
+    show
+        LdConversationNewMessagesBuilder,
+        LdConversationNewMessagesController,
+        LdConversationNewMessagesIndicator;
 export 'src/conversation/approval_actions.dart';
 export 'src/conversation/appear.dart';
 export 'src/compose/compose_bar.dart';

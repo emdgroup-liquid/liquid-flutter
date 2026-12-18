@@ -11,10 +11,11 @@ import 'package:liquid_flutter_ai/src/bubbles/user_bubble.dart';
 import 'package:liquid_flutter_ai/src/conversation/approval_actions.dart';
 import 'package:liquid_flutter_ai/src/conversation/appear.dart';
 import 'package:liquid_flutter_ai/src/conversation/group_items.dart';
+import 'package:liquid_flutter_ai/src/conversation/new_messages_indicator.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
 import 'package:liquid_flutter_ai/src/models/outgoing.dart';
 import 'package:liquid_flutter_ai/src/send/outgoing_scope.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:scroll_velocity_notifier/scroll_velocity_notifier.dart';
 
 typedef LdConversationItemBuilder =
@@ -29,21 +30,6 @@ typedef LdConversationGroupBuilder =
       BuildContext context,
       LdConversationVisualGroup group,
       LdConversationItemBuilder itemBuilder,
-    );
-
-/// Builds the floating new-messages indicator shown when agent items are
-/// appended while the reader is scrolled away from the bottom.
-///
-/// [count] is the number of new agent items pending. [onTap] scrolls to the
-/// newest content, re-pins the transcript to the bottom, and clears the
-/// count — the same behavior as tapping the built-in pill. Returning an empty
-/// widget (e.g. `SizedBox.shrink()`) suppresses the indicator without
-/// affecting scrolling.
-typedef LdConversationNewMessagesBuilder =
-    Widget Function(
-      BuildContext context,
-      int count,
-      VoidCallback onTap,
     );
 
 /// Builds a custom tool-call row that replaces [LdToolCallCard].
@@ -265,21 +251,9 @@ class _LdConversationState extends State<LdConversation> {
   static const _flingVelocityThreshold = 20.0;
   static const _flingScrollDeltaThreshold = 30.0;
 
-  /// Duration of the tap-to-newest scroll animation. Reduced motion jumps
-  /// instantly instead.
-  static const _scrollToNewestDuration = Duration(milliseconds: 250);
-
-  /// Duration of the new-messages indicator's show/hide transition.
-  static const _indicatorTransitionDuration = Duration(milliseconds: 200);
-
-  /// Offset the new-messages indicator slides in from (and out to) during its
-  /// transition.
-  static const _indicatorSlideOffset = Offset(0, 0.4);
-
-  /// How close (in logical pixels) the viewport must end up to the
-  /// tap-to-newest animation's target for the animation to count as arrived
-  /// rather than interrupted by the user.
-  static const _arrivalTolerance = 1.0;
+  /// Owns the new-messages tracking and indicator state, provided to the
+  /// standalone [LdConversationNewMessagesIndicator] via `Provider`.
+  late final LdConversationNewMessagesController _newMessages;
 
   /// Owns the list's [ScrollController] when the caller does not provide one.
   /// A [_BottomAnchoredScrollController] starts the non-reversed list at the
@@ -301,22 +275,6 @@ class _LdConversationState extends State<LdConversation> {
   /// first non-empty `items` list is treated as existing history.
   var _itemsSeeded = false;
 
-  /// Id of the newest transcript item the reader has "seen". Items appended
-  /// after it are candidates for the new-messages count. `null` until the
-  /// first non-empty list is seeded.
-  String? _seenTailId;
-
-  /// Number of new agent items appended since the reader was last at the
-  /// bottom. Drives the new-messages indicator; cleared when the bottom band
-  /// is reached, the transcript resets, or the indicator is disabled, and
-  /// never incremented while the indicator is disabled.
-  var _newMessagesCount = 0;
-
-  /// Whether the tap-to-newest animation is running. Suppresses bottom-band
-  /// count clearing so the indicator stays visible until the animation
-  /// arrives (or is interrupted by a user drag).
-  var _scrollingToNewest = false;
-
   ScrollController get _scrollController =>
       widget.scrollController ??
       (_ownedController ??= _BottomAnchoredScrollController());
@@ -325,14 +283,22 @@ class _LdConversationState extends State<LdConversation> {
   void initState() {
     super.initState();
     _itemsSeeded = widget.items.isNotEmpty;
-    if (_itemsSeeded) {
-      _seenTailId = widget.items.last.id;
-    }
+    _newMessages =
+        LdConversationNewMessagesController(
+            attachedScrollPosition: _attachedScrollPosition,
+            onAtBottom: _markAtBottom,
+          )
+          ..updateConfig(
+            enabled: widget.showNewMessagesIndicator,
+            builder: widget.newMessagesBuilder,
+          )
+          ..updateItems(widget.items, pinnedToBottom: true);
   }
 
   @override
   void dispose() {
     _focusScopeNode.dispose();
+    _newMessages.dispose();
     _ownedController?.dispose();
     super.dispose();
   }
@@ -343,68 +309,12 @@ class _LdConversationState extends State<LdConversation> {
     if (oldWidget.hideBeforeIndex != widget.hideBeforeIndex) {
       _historyRevealed = false;
     }
-    if (oldWidget.showNewMessagesIndicator &&
-        !widget.showNewMessagesIndicator) {
-      // Disabling discards any pending count so re-enabling cannot resurrect
-      // a stale one. No setState needed: didUpdateWidget is always followed
-      // by a build.
-      _newMessagesCount = 0;
-    }
-    _trackNewMessages();
+    _newMessages.updateConfig(
+      enabled: widget.showNewMessagesIndicator,
+      builder: widget.newMessagesBuilder,
+    );
+    _newMessages.updateItems(widget.items, pinnedToBottom: _pinnedToBottom);
     _trackNewItems(oldWidget);
-  }
-
-  /// Maintains the pending new-messages count against the last-seen tail item.
-  ///
-  /// A [LdConversationItem] appended after the tracked tail counts as a new
-  /// agent item (anything that is neither a user message nor a system prompt)
-  /// when the reader is not pinned to the bottom. Updates to existing items,
-  /// history reveals above the tail, and transcript resets never count.
-  ///
-  /// While the indicator is disabled the tail still advances, but nothing is
-  /// ever counted — so re-enabling the indicator later cannot retroactively
-  /// count items appended during the disabled period.
-  void _trackNewMessages() {
-    final newItems = widget.items;
-    if (newItems.isEmpty) {
-      _newMessagesCount = 0;
-      _seenTailId = null;
-      return;
-    }
-
-    if (!_itemsSeeded) {
-      _itemsSeeded = true;
-      _seenTailId = newItems.last.id;
-      return;
-    }
-
-    final tailId = _seenTailId;
-    final tailIndex = tailId == null
-        ? -1
-        : newItems.lastIndexWhere((item) => item.id == tailId);
-    if (tailIndex < 0) {
-      // Transcript reset: the tracked tail item disappeared. Snapshot the new
-      // tail without counting anything appended around it.
-      _newMessagesCount = 0;
-      _seenTailId = newItems.last.id;
-      return;
-    }
-
-    _seenTailId = newItems.last.id;
-    if (_pinnedToBottom || !widget.showNewMessagesIndicator) {
-      return;
-    }
-
-    var added = 0;
-    for (var i = tailIndex + 1; i < newItems.length; i++) {
-      final item = newItems[i];
-      if (item is! LdUserMessageItem && item is! LdSystemPromptItem) {
-        added++;
-      }
-    }
-    if (added > 0) {
-      _newMessagesCount += added;
-    }
   }
 
   /// Marks pieces appended at the end of the transcript as new for one frame.
@@ -499,72 +409,11 @@ class _LdConversationState extends State<LdConversation> {
     }
   }
 
-  /// Clears the pending new-messages count and re-pins the list to the
-  /// bottom.
-  ///
-  /// Both tap-to-newest paths use it: the reduced-motion path jumps straight
-  /// to the newest content, and the animated path uses it on arrival —
-  /// content may have grown during the animation, so the jump lands on the
-  /// newest content rather than the stale animation target.
+  /// Re-pins the list to the bottom when the new-messages tap-to-newest
+  /// gesture lands. The controller clears the pending count alongside this.
   void _markAtBottom() {
-    setState(() {
-      _newMessagesCount = 0;
-      _pinnedToBottom = true;
-    });
+    _pinnedToBottom = true;
     _pinToBottom();
-  }
-
-  /// Scrolls to the newest content when the new-messages indicator is tapped.
-  ///
-  /// Animates over [_scrollToNewestDuration] with an ease-out curve (or jumps
-  /// instantly with reduced motion). On arrival the pending count clears and
-  /// the list re-pins so later appends auto-follow; a user drag interrupts
-  /// the animation and leaves the count and indicator untouched.
-  void _scrollToNewest() {
-    final position = _attachedScrollPosition();
-    if (position == null) {
-      return;
-    }
-
-    if (ldDisableAnimations) {
-      _markAtBottom();
-      return;
-    }
-
-    if (_scrollingToNewest) {
-      return;
-    }
-    _scrollingToNewest = true;
-
-    final target = position.maxScrollExtent;
-    position
-        .animateTo(
-          target,
-          duration: _scrollToNewestDuration,
-          curve: Curves.easeOut,
-        )
-        .then((_) {
-          if (!mounted) {
-            return;
-          }
-          // The future also completes when a drag interrupts the animation;
-          // tell the two apart by where the viewport actually ended up.
-          final finalPosition = _attachedScrollPosition();
-          if (finalPosition == null) {
-            _scrollingToNewest = false;
-            return;
-          }
-          final arrived =
-              finalPosition.pixels >=
-                  finalPosition.maxScrollExtent - _arrivalTolerance ||
-              (finalPosition.pixels - target).abs() <= _arrivalTolerance;
-          _scrollingToNewest = false;
-          if (!arrived) {
-            // Interrupted by the user: keep the count and indicator.
-            return;
-          }
-          _markAtBottom();
-        });
   }
 
   /// Tracks whether the viewport is at (or near) the bottom. Any pixel change
@@ -580,9 +429,7 @@ class _LdConversationState extends State<LdConversation> {
     final pinned =
         metrics.maxScrollExtent - metrics.pixels <= _bottomPinThreshold;
     _pinnedToBottom = pinned;
-    if (pinned && _newMessagesCount > 0 && !_scrollingToNewest) {
-      setState(() => _newMessagesCount = 0);
-    }
+    _newMessages.onPinnedToBottomChanged(pinned);
     return false;
   }
 
@@ -774,46 +621,15 @@ class _LdConversationState extends State<LdConversation> {
       minimumPadding: widget.padding?.resolve(Directionality.of(context)),
     );
 
-    // Floating new-messages indicator: overlays the list without changing its
-    // layout, so headers, footers, and group builders are unaffected. Hosts
-    // commonly wrap a conversation in bottom app bars (compose bar, task
-    // panel) that overlay it and report their accumulated height through the
-    // body's MediaQuery padding — the same inset LdScaffoldBody pads list
-    // content with — so the indicator offsets by it to stay visible instead
-    // of hiding behind the bars. Also stays above the keyboard when one is
-    // open.
-    final theme = LdTheme.of(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomBarInset = MediaQuery.paddingOf(context).bottom;
-
+    // The standalone new-messages indicator consumes its state from the
+    // controller through Provider and overlays the list without affecting its
+    // layout.
     body = Stack(
       children: [
         body,
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: bottomBarInset + keyboardInset + theme.pad(size: LdSize.s).bottom,
-            ),
-            child: AnimatedSwitcher(
-              duration: ldDisableAnimations
-                  ? Duration.zero
-                  : _indicatorTransitionDuration,
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: _indicatorSlideOffset,
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: _buildNewMessagesOverlay(context),
-            ),
-          ),
+        ChangeNotifierProvider<LdConversationNewMessagesController>.value(
+          value: _newMessages,
+          child: const LdConversationNewMessagesIndicator(),
         ),
       ],
     );
@@ -845,86 +661,6 @@ class _LdConversationState extends State<LdConversation> {
           setState(() => _historyRevealed = true);
         },
         child: Text(label),
-      ),
-    );
-  }
-
-  /// The overlay child for the new-messages indicator.
-  ///
-  /// Empty while the indicator is disabled ([showNewMessagesIndicator] is
-  /// false) or nothing is pending. Otherwise the host's
-  /// [newMessagesBuilder] wins over the built-in pill, so the disable flag
-  /// takes precedence and the builder is invoked only while the pending count
-  /// is above zero. The builder receives [_scrollToNewest] as its tap
-  /// handler, giving custom indicators the same tap-to-newest behavior as the
-  /// built-in pill.
-  Widget _buildNewMessagesOverlay(BuildContext context) {
-    if (!widget.showNewMessagesIndicator || _newMessagesCount <= 0) {
-      return const SizedBox.shrink();
-    }
-    final builder = widget.newMessagesBuilder;
-    if (builder != null) {
-      return builder(context, _newMessagesCount, _scrollToNewest);
-    }
-    return _buildNewMessagesIndicator(
-      context,
-      _newMessagesCount,
-      _scrollToNewest,
-    );
-  }
-
-  /// The built-in floating "N new messages" pill. Kept separate from the
-  /// transcript so hosts can replace it wholesale via
-  /// [LdConversation.newMessagesBuilder] without touching item rendering.
-  ///
-  /// The count renders in an [LdCounter], so digits roll when the pending
-  /// count changes while the pill is visible.
-  Widget _buildNewMessagesIndicator(
-    BuildContext context,
-    int count,
-    VoidCallback onTap,
-  ) {
-    final countLabel = count == 1 ? '1 new message' : '$count new messages';
-    final suffix = count == 1 ? ' new message' : ' new messages';
-
-    return Semantics(
-      button: true,
-      enabled: true,
-      label: '$countLabel, scroll to bottom',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: LdButton.filled(
-          size: LdSize.s,
-          autoLoading: false,
-          onPressed: onTap,
-          leading: const Icon(LucideIcons.arrowDown),
-          // Counter and suffix share the button's own label style and the
-          // alphabetic baseline, mirroring LdCounterText's layout.
-          child: Builder(
-            builder: (context) {
-              final style = DefaultTextStyle.of(context).style;
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  LdCounter(
-                    value: count.toDouble(),
-                    inline: true,
-                    style: style,
-                  ),
-                  Text(
-                    suffix,
-                    style: style,
-                    textHeightBehavior: const TextHeightBehavior(
-                      applyHeightToFirstAscent: false,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
       ),
     );
   }
