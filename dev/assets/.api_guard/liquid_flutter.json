@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-21",
+    "packageVersion": "23.0.0-22",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -9464,22 +9464,6 @@
               "annotations": []
             },
             {
-              "name": "padding",
-              "description": "",
-              "type": {
-                "name": "EdgeInsets?",
-                "superTypes": [
-                  "EdgeInsetsGeometry",
-                  "Object"
-                ],
-                "isNullable": true
-              },
-              "named": true,
-              "required": false,
-              "defaultValue": null,
-              "annotations": []
-            },
-            {
               "name": "insideDecoration",
               "description": "",
               "type": {
@@ -9758,22 +9742,6 @@
               "annotations": []
             },
             {
-              "name": "padding",
-              "description": "",
-              "type": {
-                "name": "EdgeInsets?",
-                "superTypes": [
-                  "EdgeInsetsGeometry",
-                  "Object"
-                ],
-                "isNullable": true
-              },
-              "named": true,
-              "required": false,
-              "defaultValue": null,
-              "annotations": []
-            },
-            {
               "name": "insideDecoration",
               "description": "",
               "type": {
@@ -10017,22 +9985,6 @@
               "named": true,
               "required": false,
               "defaultValue": "LdRawAppBarLayout.expand",
-              "annotations": []
-            },
-            {
-              "name": "padding",
-              "description": "",
-              "type": {
-                "name": "EdgeInsets?",
-                "superTypes": [
-                  "EdgeInsetsGeometry",
-                  "Object"
-                ],
-                "isNullable": true
-              },
-              "named": true,
-              "required": false,
-              "defaultValue": null,
               "annotations": []
             },
             {
@@ -10306,22 +10258,6 @@
             "isNullable": false
           },
           "description": " Whether the bar fills the width or hugs and centers its children.",
-          "features": [
-            "final"
-          ],
-          "annotations": []
-        },
-        {
-          "name": "padding",
-          "type": {
-            "name": "EdgeInsets?",
-            "superTypes": [
-              "EdgeInsetsGeometry",
-              "Object"
-            ],
-            "isNullable": true
-          },
-          "description": " Inner padding of the bar surface. Defaults to [LdTheme.pad].",
           "features": [
             "final"
           ],
@@ -162653,6 +162589,23 @@
         },
         {
           "name": "delete",
+          "type": {
+            "name": "LdListMutationKind",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "reorder",
           "type": {
             "name": "LdListMutationKind",
             "superTypes": [
