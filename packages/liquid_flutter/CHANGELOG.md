@@ -1,3 +1,35 @@
+## 23.0.0-23
+Released on: 12/18/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- address PR [#158](issues/158) open-point decisions ([616bd35](commit/616bd35))
+- **liquid_flutter_ai:** float new-messages indicator above wrapping bottom app bars ([#229](issues/229)) ([c3ace48](commit/c3ace48))
+- **liquid_flutter_ai:** clear pending new-messages count when the indicator is disabled ([#229](issues/229)) ([afd62d5](commit/afd62d5))
+### Features
+
+- **liquid_flutter_ai:** animate the new-messages pill count with LdCounter ([#229](issues/229)) ([8633644](commit/8633644))
+- **liquid_flutter_ai:** allow customizing and opting out of the new messages indicator ([#231](issues/231)) ([ee77d54](commit/ee77d54))
+- **liquid_flutter_ai:** add default new messages indicator ([#230](issues/230)) ([b169e0f](commit/b169e0f))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` LdRawAppBar** ([lib/src/appbar/raw_appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-ac463f9d06464e197d8e52173fb23271ba390a387227668510800da28c657f0d))
+- ❌ Property removed: `padding`
+
+#### ✨ Minor changes
+
+**`enum` LdListMutationKind** ([lib/src/monkey/data/ld_list_cache_key.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-c2dd9b794bf55e14f63062a0c1baeb9f502d36d666a1f9ecda1d0dc871c374f4))
+- ❇️ Property added: `reorder`
+
+**`class` LdRawAppBar** ([lib/src/appbar/raw_appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-ac463f9d06464e197d8e52173fb23271ba390a387227668510800da28c657f0d))
+- ❌ Param removed in default constructor: `padding` (named, optional)
+- ❌ Param removed in constructor `top`: `padding` (named, optional)
+- ❌ Param removed in constructor `bottom`: `padding` (named, optional)
+
 ## 23.0.0-22
 Released on: 12/16/2026, changelog automatically generated.
 
