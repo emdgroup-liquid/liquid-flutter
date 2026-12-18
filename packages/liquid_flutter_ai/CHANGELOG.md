@@ -1,3 +1,32 @@
+## 0.0.1-9
+Released on: 12/18/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdConversation** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Params added in default constructor: `showNewMessagesIndicator` (named, optional, default: true), `newMessagesBuilder` (named, optional)
+- ❇️ Properties added: `showNewMessagesIndicator`, `newMessagesBuilder`
+
+**`typedef` LdConversationNewMessagesBuilder** ([lib/src/conversation/new_messages_indicator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-6076e5cdc423a9e344385d1c7899af8881239883ddb1e3fccd76263da967833f))
+- ❇️ Typedef added: `LdConversationNewMessagesBuilder`
+
+**`class` LdConversationNewMessagesController** ([lib/src/conversation/new_messages_indicator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-6076e5cdc423a9e344385d1c7899af8881239883ddb1e3fccd76263da967833f))
+- ❇️ Class added: `LdConversationNewMessagesController`
+
+**`class` LdConversationNewMessagesIndicator** ([lib/src/conversation/new_messages_indicator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-6076e5cdc423a9e344385d1c7899af8881239883ddb1e3fccd76263da967833f))
+- ❇️ Class added: `LdConversationNewMessagesIndicator`
+
+#### 👀 Patch changes
+
+**`class` _LdConversationState** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Property added: `_newMessages`
+- ❇️ Methods added: `_attachedScrollPosition`, `_markAtBottom`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-8..liquid_flutter_ai/v0.0.1-9#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-22` to `^23.0.0-23`
+
 ## 0.0.1-8
 Released on: 12/16/2026, changelog automatically generated.
 
