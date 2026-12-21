@@ -261,11 +261,22 @@ List<RouteBase> _buildDetailRoutes({
 
   return [
     ShellRoute(
-      builder: (context, routeState, child) {
-        return node.child!.buildMonkeyScopeSubtree(
+      pageBuilder: (context, routeState, child) {
+        final scopeChild = node.child!.buildMonkeyScopeSubtree(
           root: root,
           routeState: routeState,
           child: child,
+        );
+        final effectiveLayout = context.read<LdMonkeyEffectiveLayoutMode>();
+        if (effectiveLayout == LdMonkeyEffectiveLayoutMode.sideBySide) {
+          return NoTransitionPage<void>(
+            key: routeState.pageKey,
+            child: scopeChild,
+          );
+        }
+        return MaterialPage<void>(
+          key: routeState.pageKey,
+          child: scopeChild,
         );
       },
       routes: routes,
