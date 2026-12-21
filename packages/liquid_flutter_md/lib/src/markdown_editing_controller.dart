@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
@@ -17,9 +16,12 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 /// [WidgetSpan]s (hr divider, blockquote bar) each replace exactly one source
 /// character via the same hidden-N-1 + WidgetSpan pattern.
 ///
-/// ## GestureRecognizer lifecycle
-/// All [GestureRecognizer]s are tracked in [_activeRecognizers] and disposed
-/// at the start of every [buildTextSpan] call and in [dispose].
+/// ## Inline gestures
+/// [buildTextSpan] intentionally emits no [TextSpan.recognizer]s: Flutter's
+/// `RenderEditable` asserts that spans with recognizers are only used on
+/// read-only, unobscured text, and focus changes update the span before the
+/// `readOnly` flag, which crashes on iOS with semantics enabled. Link and
+/// hashtag actions are exposed through [LdMarkdownEditor]'s context menu.
 class LdMarkdownEditingController extends TextEditingController {
   LdMarkdownEditingController({super.text});
 
@@ -39,10 +41,7 @@ class LdMarkdownEditingController extends TextEditingController {
   /// When false, all lines render as WYSIWYG.
   bool isEditing = true;
 
-  final List<GestureRecognizer> _activeRecognizers = [];
   bool _transforming = false;
-  bool _gesturesEnabled = false;
-  bool _initialBuildDone = false;
 
   /// Label (lowercased) → 1-based ordinal for footnotes that have both a
   /// reference and a definition. Rebuilt at the start of [buildTextSpan].
@@ -196,19 +195,6 @@ class LdMarkdownEditingController extends TextEditingController {
     _transforming = false;
   }
 
-  @override
-  void dispose() {
-    _disposeRecognizers();
-    super.dispose();
-  }
-
-  void _disposeRecognizers() {
-    for (final r in _activeRecognizers) {
-      r.dispose();
-    }
-    _activeRecognizers.clear();
-  }
-
   // ---------------------------------------------------------------------------
   // buildTextSpan
   // ---------------------------------------------------------------------------
@@ -227,17 +213,6 @@ class LdMarkdownEditingController extends TextEditingController {
         withComposing: withComposing,
       );
     }
-
-    // Defer gesture recognizers until after the first buildTextSpan call to
-    // avoid Flutter issue #97433 (assertion in RenderEditable.describeSemanticsConfiguration
-    // on iOS when inline tap targets exist in a non-read-only EditableText).
-    if (_initialBuildDone) {
-      _gesturesEnabled = true;
-    } else {
-      _initialBuildDone = true;
-    }
-
-    _disposeRecognizers();
 
     final source = text;
     if (source.isEmpty) return TextSpan(text: '', style: style);
@@ -831,35 +806,17 @@ class LdMarkdownEditingController extends TextEditingController {
 
         case _InlineKind.link:
           final linkText = earliest!.group(1)!;
-          final href = earliest!.group(2)!;
           _conceal('[', lineStyle, theme, out, focused: focused);
-          if (_gesturesEnabled && !isEditing && onLinkTap != null) {
-            final recognizer = TapGestureRecognizer()
-              ..onSecondaryTap = () => onLinkTap?.call(href, '');
-            _activeRecognizers.add(recognizer);
-            out.add(
-              TextSpan(
-                text: linkText,
-                style: lineStyle.copyWith(
-                  color: theme.primaryColor,
-                  decoration: TextDecoration.underline,
-                  decorationColor: theme.primaryColor,
-                ),
-                recognizer: recognizer,
+          out.add(
+            TextSpan(
+              text: linkText,
+              style: lineStyle.copyWith(
+                color: theme.primaryColor,
+                decoration: TextDecoration.underline,
+                decorationColor: theme.primaryColor,
               ),
-            );
-          } else {
-            out.add(
-              TextSpan(
-                text: linkText,
-                style: lineStyle.copyWith(
-                  color: theme.primaryColor,
-                  decoration: TextDecoration.underline,
-                  decorationColor: theme.primaryColor,
-                ),
-              ),
-            );
-          }
+            ),
+          );
           final hiddenSuffix = matchStr.substring(1 + linkText.length);
           _conceal(hiddenSuffix, lineStyle, theme, out, focused: focused);
 
@@ -910,27 +867,13 @@ class LdMarkdownEditingController extends TextEditingController {
           _conceal(delim, lineStyle, theme, out, focused: focused);
 
         case _InlineKind.hashtag:
-          final tag = earliest!.group(1)!;
           final fullMatch = earliest!.group(0)!;
-          if (_gesturesEnabled && !isEditing && onHashtagTap != null) {
-            final recognizer = TapGestureRecognizer()
-              ..onTap = () => onHashtagTap?.call(tag);
-            _activeRecognizers.add(recognizer);
-            out.add(
-              TextSpan(
-                text: fullMatch,
-                style: lineStyle.copyWith(color: theme.primaryColor),
-                recognizer: recognizer,
-              ),
-            );
-          } else {
-            out.add(
-              TextSpan(
-                text: fullMatch,
-                style: lineStyle.copyWith(color: theme.primaryColor),
-              ),
-            );
-          }
+          out.add(
+            TextSpan(
+              text: fullMatch,
+              style: lineStyle.copyWith(color: theme.primaryColor),
+            ),
+          );
       }
 
       cursor = earliestStart + matchLen;
