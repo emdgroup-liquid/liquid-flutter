@@ -1,3 +1,25 @@
+## 0.1.1-12
+Released on: 12/21/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdFormMarkdownEditor** ([lib/src/form_widgets/ld_form_markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_reactive_forms/v0.1.1-11..liquid_flutter_reactive_forms/v0.1.1-12#diff-7ea40be9f8fa0147df5a8492494d793d5634fd227b1d65f24607849fca9b5f8d))
+- ❇️ Param added in default constructor: `enableSwipeToIndent` (named, optional, default: true)
+- ❇️ Property added: `enableSwipeToIndent`
+
+**`class` _LdFormMarkdownEditorField** ([lib/src/form_widgets/ld_form_markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_reactive_forms/v0.1.1-11..liquid_flutter_reactive_forms/v0.1.1-12#diff-7ea40be9f8fa0147df5a8492494d793d5634fd227b1d65f24607849fca9b5f8d))
+- ❇️ Param added in default constructor: `enableSwipeToIndent` (named, optional, default: true)
+
+#### 👀 Patch changes
+
+**`class` _LdFormMarkdownEditorField** ([lib/src/form_widgets/ld_form_markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_reactive_forms/v0.1.1-11..liquid_flutter_reactive_forms/v0.1.1-12#diff-7ea40be9f8fa0147df5a8492494d793d5634fd227b1d65f24607849fca9b5f8d))
+- ❇️ Property added: `enableSwipeToIndent`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_reactive_forms/v0.1.1-11..liquid_flutter_reactive_forms/v0.1.1-12#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter_md` version changed: from `^0.0.1-1` to `^0.0.1-7`
+
 ## 0.1.1-11
 Released on: 12/18/2026, changelog automatically generated.
 
