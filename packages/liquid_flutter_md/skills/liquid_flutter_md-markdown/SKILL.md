@@ -76,6 +76,7 @@ LdMarkdownEditor(
 | `Ctrl/Cmd+E` | Toggle inline code |
 | `Tab` | Indent list item |
 | `Shift+Tab` | Unindent list item |
+| Swipe right / left (mobile) | Indent / unindent (disable with `enableSwipeToIndent: false`) |
 | `Enter` | Smart continuation (list / blockquote) |
 
 ## LdMarkdownEditingController

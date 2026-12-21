@@ -61,6 +61,42 @@ class LdMarkdownEditingController extends TextEditingController {
     super.value = newValue;
 
     _handleNewlineInserted(oldValue, newValue);
+    _handleSoftTabBackspace(oldValue, newValue);
+  }
+
+  /// Removes a leading two-space indent pair with a single backspace, like a
+  /// soft tab. Only spaces at the start of a line are collapsed.
+  void _handleSoftTabBackspace(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.length != oldValue.text.length - 1) return;
+
+    final sel = oldValue.selection;
+    if (!sel.isValid || !sel.isCollapsed) return;
+
+    final deleteIndex = sel.baseOffset - 1;
+    if (deleteIndex <= 0) return;
+
+    final text = oldValue.text;
+    if (text[deleteIndex] != ' ' || text[deleteIndex - 1] != ' ') return;
+
+    final expected =
+        text.substring(0, deleteIndex) + text.substring(deleteIndex + 1);
+    if (newValue.text != expected) return;
+
+    final lineStart = text.lastIndexOf('\n', deleteIndex - 1) + 1;
+    for (var i = lineStart; i <= deleteIndex; i++) {
+      if (text[i] != ' ') return;
+    }
+
+    _transforming = true;
+    value = TextEditingValue(
+      text:
+          text.substring(0, deleteIndex - 1) + text.substring(deleteIndex + 1),
+      selection: TextSelection.collapsed(offset: deleteIndex - 1),
+    );
+    _transforming = false;
   }
 
   void _handleNewlineInserted(
@@ -575,12 +611,18 @@ class LdMarkdownEditingController extends TextEditingController {
       if (indent.isNotEmpty) {
         out.add(TextSpan(text: indent, style: baseStyle));
       }
-      out.add(
-        TextSpan(
-          text: marker,
-          style: baseStyle.copyWith(color: theme.textMuted),
-        ),
-      );
+      if (focused) {
+        out.add(
+          TextSpan(
+            text: marker,
+            style: baseStyle.copyWith(color: theme.textMuted),
+          ),
+        );
+      } else {
+        // Replace the raw markdown marker (`* `, `- `, `+ `) with a bullet.
+        // Both markers are two characters, so the flat-text invariant holds.
+        out.add(TextSpan(text: '• ', style: paraStyle));
+      }
       _emitInline(
         content,
         baseStyle,
