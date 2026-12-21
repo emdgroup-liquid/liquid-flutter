@@ -1,3 +1,16 @@
+## 23.0.0-24
+Released on: 12/21/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **markdown:** remove inline span recognizers that crash iOS semantics ([5e65e1f](commit/5e65e1f))
+- **choose:** respect single-select mode and expose picker dismissal ([e5bd995](commit/e5bd995))
+- **monkey:** animate nested detail routes and support iOS back swipe ([e2f968c](commit/e2f968c))
+### Features
+
+- **liquid_flutter_md:** improve mobile markdown editor ergonomics ([54afbff](commit/54afbff))
+
 ## 23.0.0-23
 Released on: 12/18/2026, changelog automatically generated.
 
