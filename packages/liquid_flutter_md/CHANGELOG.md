@@ -1,3 +1,30 @@
+## 0.0.1-7
+Released on: 12/21/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdMarkdownEditor** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-6..liquid_flutter_md/v0.0.1-7#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Param added in default constructor: `enableSwipeToIndent` (named, optional, default: true)
+- ❇️ Property added: `enableSwipeToIndent`
+
+#### 👀 Patch changes
+
+**`class` LdMarkdownEditingController** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-6..liquid_flutter_md/v0.0.1-7#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❌ Properties removed: `_activeRecognizers`, `_gesturesEnabled`, `_initialBuildDone`
+- ➖ Method annotation removed: `dispose` (@override)
+- ➕ Method annotation added: `dispose` (@mustCallSuper)
+- ❌ Method removed: `_disposeRecognizers`
+- ❇️ Method added: `_handleSoftTabBackspace`
+
+**`class` _LdMarkdownEditorState** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-6..liquid_flutter_md/v0.0.1-7#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Properties added: `_swipeMinDistance`, `_swipeMaxDuration`, `_swipePointer`, `_swipeDelta`, `_swipeStartTimestamp`, `_swipeCancelled`
+- ❇️ Methods added: `_applyLineIndent`, `_handlePointerDown`, `_handlePointerMove`, `_handlePointerCancel`, `_handlePointerUp`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-6..liquid_flutter_md/v0.0.1-7#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-8` to `^23.0.0-24`
+
 ## 0.0.1-6
 Released on: 11/25/2026, changelog automatically generated.
 
