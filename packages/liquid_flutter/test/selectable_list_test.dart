@@ -22,11 +22,13 @@ void main() {
     Widget buildTestWidget({
       bool multiSelect = false,
       bool disableDragGestures = false,
+      bool showSelectionControls = false,
+      LdPlatform platform = LdPlatform.macos,
     }) {
       final paginator = LdPaginator<_SampleStringItem, String>.fromList(items);
 
       final theme = LdTheme();
-      theme.platform = LdPlatform.macos;
+      theme.platform = platform;
       return LdThemeProvider(
         theme: theme,
         child: MaterialApp(
@@ -47,6 +49,7 @@ void main() {
                 listController: paginator,
                 multiSelect: multiSelect,
                 disableDragGestures: disableDragGestures,
+                showSelectionControls: showSelectionControls,
                 onSelectionChange: (s) {
                   printOnFailure("onSelectionChange: $s");
                   selected = Set.from(s);
@@ -94,6 +97,51 @@ void main() {
       );
 
       // Should select A, B, C
+      expect(selected.containsAll(['A', 'B', 'C']), isTrue);
+    });
+
+    testWidgets('does not drag-select on mobile when multiSelect is false', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          platform: LdPlatform.ios,
+          showSelectionControls: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final firstCenter = tester.getCenter(find.text('A'));
+      final lastCenter = tester.getCenter(find.text('C'));
+
+      await tester.timedDragFrom(
+        Offset(20, firstCenter.dy),
+        Offset(0, lastCenter.dy - firstCenter.dy),
+        const Duration(milliseconds: 300),
+      );
+      await tester.pumpAndSettle();
+
+      expect(selected, isEmpty);
+    });
+
+    testWidgets('drag-selects on mobile when multiSelect is true', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          platform: LdPlatform.ios,
+          multiSelect: true,
+          showSelectionControls: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final firstCenter = tester.getCenter(find.text('A'));
+      final lastCenter = tester.getCenter(find.text('C'));
+
+      await tester.timedDragFrom(
+        Offset(20, firstCenter.dy),
+        Offset(0, lastCenter.dy - firstCenter.dy),
+        const Duration(milliseconds: 300),
+      );
+      await tester.pumpAndSettle();
+
       expect(selected.containsAll(['A', 'B', 'C']), isTrue);
     });
 

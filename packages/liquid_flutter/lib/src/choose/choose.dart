@@ -522,6 +522,10 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
     };
 
     final pickerPage = _buildPickerPage(context);
+    final canDismiss = ldChooseCanDismissPicker<IdType>(
+      initial: initialSelection,
+      allowEmpty: widget.allowEmpty,
+    );
 
     final result = await (shouldUsePage
         ? nav.push<Set<IdType>>(
@@ -532,7 +536,7 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
         : nav.push<Set<IdType>>(
             LdModalRoute<Set<IdType>>(
               context: context,
-              barrierDismissible: widget.allowEmpty,
+              barrierDismissible: canDismiss,
               pageBuilder: (context) => pickerPage,
             ),
           ));
