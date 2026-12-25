@@ -148,9 +148,15 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
 
         final routeConfig = context.watch<LdMonkeyRouteConfig<T, IdType>>();
 
-        final location = GoRouter.of(context).routerDelegate.state.name;
+        final routerState = GoRouter.of(context).routerDelegate.state;
+        final location = routerState.name;
 
         final showingNew = routeConfig.createRouteName == location;
+
+        // Identity of the detail content. It must stay stable across shell
+        // rebuilds (e.g. filter changes) so PreventAutoFocus does not exclude
+        // focus, but change when the detail route changes.
+        final panelContentKey = ValueKey('${routerState.uri.path}|${showingDetail || showingNew}');
 
         final wrappedChild = Provider.value(
           value: LdListItemConfig(
@@ -198,6 +204,7 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                     body: masterPage,
                     panel: PreventAutoFocus(
                       child: DecoratedBox(
+                        key: panelContentKey,
                         decoration: BoxDecoration(
                           border: Border(
                             left: BorderSide(
@@ -237,6 +244,14 @@ extension SortEqals<T extends Identifiable<IdType>, IdType> on List<LdSortOption
   bool equals(List<LdSortOption<T, IdType>> other) => ListEquality<LdSortOption<T, IdType>>().equals(this, other);
 }
 
+/// Prevents a newly inserted [child] from stealing focus through autofocus.
+///
+/// When the child is replaced (see [Widget.canUpdate]), focus is excluded
+/// from the child for one frame. Rebuilds that reuse the same child do not
+/// affect focus, so a focused descendant keeps focus across rebuilds.
+///
+/// If distinct children of the same type need to be distinguished, give them
+/// different keys.
 class PreventAutoFocus extends StatefulWidget {
   final Widget child;
 
@@ -252,7 +267,7 @@ class _PreventAutoFocusState extends State<PreventAutoFocus> {
   @override
   void didUpdateWidget(covariant PreventAutoFocus oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.child != widget.child) {
+    if (!Widget.canUpdate(oldWidget.child, widget.child)) {
       _excluding = true;
     }
   }
