@@ -321,8 +321,9 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
     int groupIndex = -1;
 
     for (final item in widget.paginator.currentList()) {
-      if (item.item == null) {
-        // Loader
+      if (item.item?.value == null) {
+        // A missing item or a paginator entry without a value is a placeholder.
+        // Placeholders must not be passed to the grouping criterion.
         result.add(
           LdListRenderItem<T>(
             position: item.position,
@@ -491,7 +492,7 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
         context,
       );
     }
-    if (item.item == null) {
+    if (item.item?.value == null) {
       return _buildPlaceholderItem(item.position);
     }
 
