@@ -22,8 +22,6 @@ class LdEphemeralMonkeyAdapter<T extends Identifiable<IdType>, IdType> extends S
 
 class _LdEphemeralMonkeyAdapterState<T extends Identifiable<IdType>, IdType>
     extends State<LdEphemeralMonkeyAdapter<T, IdType>> {
-  String? _lastFilterSignature;
-  String? _lastSortSignature;
   LdMonkeySortAndFilterState<T, IdType>? _cachedSortAndFilterState;
   LdMonkeySelection<T, IdType>? _cachedMonkeySelection;
 
@@ -48,71 +46,6 @@ class _LdEphemeralMonkeyAdapterState<T extends Identifiable<IdType>, IdType>
       return cached;
     }
     return _cachedMonkeySelection = next;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    final state = widget.controller.sortAndFilterState;
-    _lastFilterSignature = _filterSignature(state);
-    _lastSortSignature = _sortSignature(state);
-    widget.controller.addListener(_onControllerChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant LdEphemeralMonkeyAdapter<T, IdType> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_onControllerChanged);
-      widget.controller.addListener(_onControllerChanged);
-      _lastFilterSignature = null;
-      _lastSortSignature = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onControllerChanged);
-    super.dispose();
-  }
-
-  String _filterSignature(LdMonkeySortAndFilterState<T, IdType> state) {
-    final parts = state.filters.map((filter) => '${filter.name}=${filter.serialize()}').toList()..sort();
-    return parts.join('|');
-  }
-
-  String _sortSignature(LdMonkeySortAndFilterState<T, IdType> state) {
-    final parts = state.sortOptions.map((sort) => '${sort.name}=${sort.serialize()}').toList();
-    return parts.join('|');
-  }
-
-  void _onControllerChanged() {
-    final state = widget.controller.sortAndFilterState;
-    final filterSignature = _filterSignature(state);
-    final sortSignature = _sortSignature(state);
-    final filtersChanged = _lastFilterSignature != filterSignature;
-    final sortChanged = _lastSortSignature != sortSignature;
-    _lastFilterSignature = filterSignature;
-    _lastSortSignature = sortSignature;
-
-    if (!filtersChanged && !sortChanged) {
-      return;
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
-        return;
-      }
-      final repository = LdListController.maybeOf<T, IdType>(context);
-      if (repository == null) {
-        return;
-      }
-      if (filtersChanged) {
-        await repository.refreshList(context: context, reason: LdFetchReason.filter);
-      } else if (sortChanged) {
-        await repository.refreshList(context: context, reason: LdFetchReason.sort);
-      }
-    });
   }
 
   @override

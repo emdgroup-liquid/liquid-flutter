@@ -1,11 +1,14 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
 
+/// Refreshes the enclosing [LdListController] when the active filter or sort
+/// state changes.
+///
+/// Must be mounted below [LdMonkeySortAndFilterState] so that fetch parameters
+/// resolved from this widget's context see the updated state.
 class LdMonkeyListFilterAdapter<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   final Widget child;
 
@@ -21,34 +24,77 @@ class LdMonkeyListFilterAdapter<T extends Identifiable<IdType>, IdType> extends 
 class _LdMonkeyListFilterAdapterState<T extends Identifiable<IdType>, IdType>
     extends State<LdMonkeyListFilterAdapter<T, IdType>> {
   LdMonkeySortAndFilterState<T, IdType>? _lastSortAndFilterState;
+  bool _filterRefreshPending = false;
+  bool _sortRefreshPending = false;
+  bool _refreshScheduled = false;
+  bool _refreshing = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    _applyFilters();
+    final state = context.read<LdMonkeySortAndFilterState<T, IdType>?>();
+    if (state == null) {
+      return;
+    }
+
+    final previous = _lastSortAndFilterState;
+    _lastSortAndFilterState = state;
+
+    if (previous == null) {
+      // Apply initial active filters/sort options once the tree is mounted.
+      if (state.activeFilters.isNotEmpty) {
+        _filterRefreshPending = true;
+      }
+      if (state.activeSortOptions.isNotEmpty) {
+        _sortRefreshPending = true;
+      }
+    } else {
+      if (!previous.filters.equals(state.filters)) {
+        _filterRefreshPending = true;
+      }
+      if (!previous.sortOptions.equals(state.sortOptions)) {
+        _sortRefreshPending = true;
+      }
+    }
+
+    if (_filterRefreshPending || _sortRefreshPending) {
+      _scheduleRefresh();
+    }
   }
 
-  void _applyFilters() async {
-    await Future.delayed(Duration.zero);
-    if (!context.mounted) return;
+  void _scheduleRefresh() {
+    if (_refreshScheduled || _refreshing) {
+      return;
+    }
+    _refreshScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshScheduled = false;
+      _drainRefreshes();
+    });
+  }
 
-    final sortAndFilterState = context.read<LdMonkeySortAndFilterState<T, IdType>?>();
-    if (sortAndFilterState != null) {
-      await Future.delayed(Duration.zero);
+  Future<void> _drainRefreshes() async {
+    if (!mounted || _refreshing) {
+      return;
+    }
+    _refreshing = true;
+    try {
+      while (mounted && (_filterRefreshPending || _sortRefreshPending)) {
+        final filtersChanged = _filterRefreshPending;
+        _filterRefreshPending = false;
+        _sortRefreshPending = false;
 
-      final filtersEqual = _lastSortAndFilterState?.filters.equals(sortAndFilterState.filters) ?? false;
-      final sortOptionsEqual = _lastSortAndFilterState?.sortOptions.equals(sortAndFilterState.sortOptions) ?? false;
-
-      _lastSortAndFilterState = sortAndFilterState;
-
-      if (context.mounted && !filtersEqual) {
         final repository = context.read<LdListController<T, IdType>>();
-        await repository.refreshList(context: context, reason: LdFetchReason.filter);
+        await repository.refreshList(
+          context: context,
+          reason: filtersChanged ? LdFetchReason.filter : LdFetchReason.sort,
+        );
       }
-
-      if (context.mounted && !sortOptionsEqual) {
-        final repository = context.read<LdListController<T, IdType>>();
-        await repository.refreshList(context: context, reason: LdFetchReason.sort);
+    } finally {
+      _refreshing = false;
+      if (mounted && (_filterRefreshPending || _sortRefreshPending)) {
+        _scheduleRefresh();
       }
     }
   }
