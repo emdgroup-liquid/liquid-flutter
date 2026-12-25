@@ -148,6 +148,9 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
 
         final routeConfig = context.watch<LdMonkeyRouteConfig<T, IdType>>();
 
+        final inheritedImpliedFeatures =
+            context.watch<LdAppBarImpliedFeatures?>()?.features ?? const <LdAppBarImpliedFeature>{};
+
         final location = GoRouter.of(context).routerDelegate.state.name;
 
         final showingNew = routeConfig.createRouteName == location;
@@ -196,20 +199,31 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                     panelPosition: LdPanelPosition.right,
                     initialPanelFraction: detailPanelFraction,
                     body: masterPage,
-                    panel: PreventAutoFocus(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: LdTheme.of(context).border,
-                              width: LdTheme.of(context).borderWidth,
+                    panel: Provider<LdAppBarImpliedFeatures>.value(
+                      // The master app bar owns the drawer toggle while both
+                      // panels are visible. Suppress the detail app bar's
+                      // duplicate without affecting stacked layouts.
+                      value: LdAppBarImpliedFeatures(
+                        features: {
+                          ...inheritedImpliedFeatures,
+                          LdAppBarImpliedFeature.drawerToggle,
+                        },
+                      ),
+                      child: PreventAutoFocus(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: LdTheme.of(context).border,
+                                width: LdTheme.of(context).borderWidth,
+                              ),
                             ),
                           ),
+                          child: switch (showingDetail || showingNew) {
+                            true => wrappedChild,
+                            false => SizedBox.shrink(),
+                          },
                         ),
-                        child: switch (showingDetail || showingNew) {
-                          true => wrappedChild,
-                          false => SizedBox.shrink(),
-                        },
                       ),
                     ),
                   ),
