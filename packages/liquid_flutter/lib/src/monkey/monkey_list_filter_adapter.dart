@@ -4,11 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:provider/provider.dart';
 
-/// Refreshes the enclosing [LdListController] when the active filter or sort
-/// state changes.
+/// Refreshes the enclosing [LdListController] when the effective filter or
+/// sort query changes, and once on mount when the initial query is active.
 ///
-/// Must be mounted below [LdMonkeySortAndFilterState] so that fetch parameters
-/// resolved from this widget's context see the updated state.
+/// Inactive filter/sort definitions and active filters with empty serialized
+/// values do not trigger a refresh because they do not constrain fetches.
+///
+/// Refreshes wait for any in-flight controller work to finish so a filter or
+/// sort change is not dropped. Changes that arrive while waiting or refreshing
+/// are coalesced into the next refresh. If filters and sort change together,
+/// the coalesced refresh uses [LdFetchReason.filter]; both reasons reset the
+/// list to offset 0.
+///
+/// Must be mounted below [LdMonkeySortAndFilterState] and an
+/// [LdListController] so that fetch parameters and refreshes use the updated
+/// state.
 class LdMonkeyListFilterAdapter<T extends Identifiable<IdType>, IdType> extends StatefulWidget {
   final Widget child;
 
@@ -23,7 +33,8 @@ class LdMonkeyListFilterAdapter<T extends Identifiable<IdType>, IdType> extends 
 
 class _LdMonkeyListFilterAdapterState<T extends Identifiable<IdType>, IdType>
     extends State<LdMonkeyListFilterAdapter<T, IdType>> {
-  LdMonkeySortAndFilterState<T, IdType>? _lastSortAndFilterState;
+  Set<LdFilterOption<T, IdType>>? _lastActiveFilters;
+  List<LdSortOption<T, IdType>>? _lastActiveSorts;
   bool _filterRefreshPending = false;
   bool _sortRefreshPending = false;
   bool _refreshScheduled = false;
@@ -38,22 +49,26 @@ class _LdMonkeyListFilterAdapterState<T extends Identifiable<IdType>, IdType>
       return;
     }
 
-    final previous = _lastSortAndFilterState;
-    _lastSortAndFilterState = state;
+    final activeFilters = state.filters.where((filter) => filter.isOn && filter.serialize().isNotEmpty).toSet();
+    final activeSorts = state.activeSortOptions;
+    final previousFilters = _lastActiveFilters;
+    final previousSorts = _lastActiveSorts;
+    _lastActiveFilters = activeFilters;
+    _lastActiveSorts = activeSorts;
 
-    if (previous == null) {
-      // Apply initial active filters/sort options once the tree is mounted.
-      if (state.activeFilters.isNotEmpty) {
+    if (previousFilters == null) {
+      // Apply initial active query once the tree is mounted.
+      if (activeFilters.isNotEmpty) {
         _filterRefreshPending = true;
       }
-      if (state.activeSortOptions.isNotEmpty) {
+      if (activeSorts.isNotEmpty) {
         _sortRefreshPending = true;
       }
     } else {
-      if (!previous.filters.equals(state.filters)) {
+      if (!previousFilters.equals(activeFilters)) {
         _filterRefreshPending = true;
       }
-      if (!previous.sortOptions.equals(state.sortOptions)) {
+      if (!previousSorts!.equals(activeSorts)) {
         _sortRefreshPending = true;
       }
     }
@@ -81,15 +96,40 @@ class _LdMonkeyListFilterAdapterState<T extends Identifiable<IdType>, IdType>
     _refreshing = true;
     try {
       while (mounted && (_filterRefreshPending || _sortRefreshPending)) {
+        final repository = LdListController.maybeOf<T, IdType>(context);
+        if (repository == null) {
+          _filterRefreshPending = false;
+          _sortRefreshPending = false;
+          return;
+        }
+
+        if (repository.refreshInProgress) {
+          await repository.waitForRefreshIdle();
+          continue;
+        }
+
         final filtersChanged = _filterRefreshPending;
         _filterRefreshPending = false;
         _sortRefreshPending = false;
 
-        final repository = context.read<LdListController<T, IdType>>();
-        await repository.refreshList(
-          context: context,
-          reason: filtersChanged ? LdFetchReason.filter : LdFetchReason.sort,
-        );
+        try {
+          await repository.refreshList(
+            context: context,
+            // Both reasons reset the view to offset 0; filter takes precedence.
+            reason: filtersChanged ? LdFetchReason.filter : LdFetchReason.sort,
+          );
+        } catch (error, stackTrace) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stackTrace,
+              library: 'liquid_flutter',
+              context: ErrorDescription(
+                'while refreshing the list after a filter or sort change',
+              ),
+            ),
+          );
+        }
       }
     } finally {
       _refreshing = false;
@@ -97,6 +137,13 @@ class _LdMonkeyListFilterAdapterState<T extends Identifiable<IdType>, IdType>
         _scheduleRefresh();
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _filterRefreshPending = false;
+    _sortRefreshPending = false;
+    super.dispose();
   }
 
   @override
