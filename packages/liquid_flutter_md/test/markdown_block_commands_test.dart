@@ -677,6 +677,22 @@ void main() {
       expect(ctrl.text, 'hello[^1]\n\n[^note]: note');
       expect(notifications, 0);
     });
+
+    test('insertFootnote ignores labels inside code spans and fences', () {
+      final inline = _controller('hello `[^note]: example`', base: 5);
+      addTearDown(inline.dispose);
+
+      inline.insertFootnote('note');
+
+      expect(inline.text, 'hello[^note] `[^note]: example`\n\n[^note]: ');
+
+      final fenced = _controller('hello\n\n```\n[^1]: fenced\n```', base: 5);
+      addTearDown(fenced.dispose);
+
+      fenced.insertFootnote('1');
+
+      expect(fenced.text, 'hello[^1]\n\n```\n[^1]: fenced\n```\n\n[^1]: ');
+    });
   });
 
   group('LdMarkdownEditingController — block and insert command contract', () {

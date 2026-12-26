@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'markdown_format_state.dart';
+import 'markdown_footnote_scanning.dart';
 
 part 'markdown_inline_spans.dart';
 part 'markdown_block_commands.dart';

@@ -494,6 +494,46 @@ void main() {
       expect(find.textContaining('already used'), findsNothing);
     });
 
+    testWidgets('ignores labels in inline code and fenced code blocks', (
+      tester,
+    ) async {
+      final controller = _controller(
+        'hello `[^label]: example`\n\n```\n[^note]: fenced\n```',
+        base: 5,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _withTheme(LdMarkdownToolbar(controller: controller)),
+      );
+      await tester.pump();
+
+      await _openDialog(tester, 'Footnote');
+      expect(_inputText(tester, 'ld-markdown-footnote-label'), '1');
+      await tester.enterText(
+        _dialogInput('ld-markdown-footnote-label'),
+        'label',
+      );
+      await tester.pump();
+      expect(_isDisabled(tester, 'Insert'), isFalse);
+      expect(find.textContaining('already used'), findsNothing);
+    });
+
+    testWidgets('counts whitespace-padded references for the next label', (
+      tester,
+    ) async {
+      final controller = _controller('hello\n\n[^ 1 ]\n\n[^1]: one', base: 5);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _withTheme(LdMarkdownToolbar(controller: controller)),
+      );
+      await tester.pump();
+
+      await _openDialog(tester, 'Footnote');
+      expect(_inputText(tester, 'ld-markdown-footnote-label'), '2');
+    });
+
     testWidgets('required label validation blocks confirmation', (
       tester,
     ) async {

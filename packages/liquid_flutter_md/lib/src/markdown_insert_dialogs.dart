@@ -1,5 +1,6 @@
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
+import 'package:liquid_flutter_md/src/markdown_footnote_scanning.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------------------------------------------------------------------------
@@ -84,47 +85,6 @@ Future<void> openTableInsertDialog(
   controller.insertTable(result.rows, result.cols);
 }
 
-final RegExp _footnoteTokenPattern = RegExp(r'\[\^([^\]]+)\]');
-final RegExp _footnoteReferencePattern = RegExp(r'\[\^([^\] \r\n\t]+)\](?!:)');
-final RegExp _footnoteDefinitionPattern = RegExp(
-  r'^[ ]{0,3}\[\^([^\] \r\n\t]+)\]:',
-  multiLine: true,
-);
-
-Set<String> _footnoteLabels(String source) => {
-  for (final match in _footnoteTokenPattern.allMatches(source))
-    match.group(1)!.trim().toLowerCase(),
-};
-
-int _footnoteOrdinalCount(String source) {
-  final defined = {
-    for (final match in _footnoteDefinitionPattern.allMatches(source))
-      match.group(1)!.toLowerCase(),
-  };
-  final referenced = {
-    for (final match in _footnoteReferencePattern.allMatches(source))
-      if (defined.contains(match.group(1)!.toLowerCase()))
-        match.group(1)!.toLowerCase(),
-  };
-  return referenced.length;
-}
-
-int _nextFootnoteLabel(String source) {
-  final used = <int>{};
-  for (final match in _footnoteTokenPattern.allMatches(source)) {
-    final value = int.tryParse(match.group(1)!);
-    if (value != null && value > 0) used.add(value);
-  }
-  // Start above the rendered footnote count so the suggested label does not
-  // collide with a visible footnote number rendered from a non-numeric label
-  // such as `[^bignote]`.
-  var next = _footnoteOrdinalCount(source) + 1;
-  while (used.contains(next)) {
-    next++;
-  }
-  return next;
-}
-
 bool _isValidFootnoteLabel(String value) {
   final label = value.trim();
   return label.isNotEmpty && !RegExp(r'[\s\]]').hasMatch(label);
@@ -135,8 +95,8 @@ Future<void> openFootnoteInsertDialog(
   LdMarkdownEditingController controller,
 ) async {
   final source = controller.text;
-  final initialLabel = '${_nextFootnoteLabel(source)}';
-  final existingLabels = _footnoteLabels(source);
+  final initialLabel = '${nextFootnoteLabelInSource(source)}';
+  final existingLabels = footnoteLabelsInSource(source);
   final label = await _showInsertRoute<String>(
     context: context,
     dialogSize: LdSize.s,
@@ -480,7 +440,7 @@ class _FootnoteInsertDialogState extends State<_FootnoteInsertDialog> {
             LdText.ps(
               'This label is already used in the document. Choose another '
               'label.',
-              color: theme.errorColorText,
+              color: theme.errorColor,
             ),
         ],
       ),
