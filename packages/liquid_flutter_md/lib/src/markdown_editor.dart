@@ -134,10 +134,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     } else {
       _controller = widget.controller!;
     }
-    _controller.onLinkTap = widget.onLinkTap;
-    _controller.onHashtagTap = widget.onHashtagTap;
-    _controller.imageBuilder = widget.imageBuilder;
-    _controller.onCheckboxChanged = widget.onChanged;
+    _syncControllerCallbacks();
 
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
@@ -161,6 +158,11 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       }
       _controller = widget.controller!;
     }
+    _syncControllerCallbacks();
+  }
+
+  /// Keeps the controller's interaction callbacks in sync with the widget.
+  void _syncControllerCallbacks() {
     _controller.onLinkTap = widget.onLinkTap;
     _controller.onHashtagTap = widget.onHashtagTap;
     _controller.imageBuilder = widget.imageBuilder;
