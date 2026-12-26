@@ -89,11 +89,19 @@ fall back to overlays because no parent window exists.
 including `modalTypeMode: LdModalTypeMode.auto` on a narrow parent window: the
 dialog is an external window, so it is not constrained to the parent's size and
 does not need to fall back to a bottom sheet. An explicit
-`modalTypeMode: LdModalTypeMode.sheet` stays on the overlay sheet. Native dialog
-windows have no barrier and are modal to their parent through the operating
-system. Built-in picker fields such as `LdChoose`, `LdDatePicker`,
-`LdTimePicker`, `LdDurationPicker` and the recurrence pickers open through
-`LdModalRoute`, so they use native dialog windows too.
+`modalTypeMode: LdModalTypeMode.sheet` stays on the overlay sheet. Built-in
+picker fields such as `LdChoose`, `LdDatePicker`, `LdTimePicker`,
+`LdDurationPicker` and the recurrence pickers open through `LdModalRoute`, so
+they use native dialog windows too.
+
+On macOS and Windows, native dialogs are satellite windows whose height and
+width shrink to their content, clamped to the route's `dialogSize` /
+`fixedDialogSize`. The parent window receives a modal barrier that blocks
+interaction with the app and dismisses the dialog on tap when
+`barrierDismissible` is true; `barrierDismissible: false` keeps it open.
+Where Flutter does not implement shrink-wrap satellite windows (Linux, and
+macOS on Flutter releases without satellite support), Liquid Flutter falls
+back to a modal dialog window at the configured size.
 
 Context menu items should close the menu with `maybePopContextMenu(context)`.
 It closes both native popup windows and overlay context-menu routes.

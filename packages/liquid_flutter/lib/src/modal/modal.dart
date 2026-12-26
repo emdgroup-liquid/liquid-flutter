@@ -303,6 +303,9 @@ class LdModalRoute<T> extends PageRoute<T> {
           if (surfaceInfo != null) Provider<LdSurfaceInfo>.value(value: surfaceInfo),
         ],
         builder: _buildWindowContent,
+        barrierColor: LdTheme.of(context).palette.neutral.shades[8].withAlpha(150),
+        barrierDismissible: barrierDismissible,
+        barrierLabel: barrierLabel,
       );
     } on UnsupportedError {
       return null;

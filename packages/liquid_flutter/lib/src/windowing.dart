@@ -540,6 +540,9 @@ abstract class LdWindowingAdapter {
     String? title,
     RouteSettings? settings,
     List<SingleChildWidget> providers = const [],
+    Color? barrierColor,
+    bool barrierDismissible = true,
+    String? barrierLabel,
   });
 }
 
@@ -689,6 +692,9 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
     String? title,
     RouteSettings? settings,
     List<SingleChildWidget> providers = const [],
+    Color? barrierColor,
+    bool barrierDismissible = true,
+    String? barrierLabel,
   }) {
     if (!LdWindowing.isCompiledIn || !LdWindowing.isSupportedPlatform) {
       return null;
@@ -709,6 +715,9 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
         builder: builder,
         providers: providers,
         ambient: _LdWindowAmbient.capture(context),
+        barrierColor: barrierColor,
+        barrierDismissible: barrierDismissible,
+        barrierLabel: barrierLabel,
       );
     } on UnsupportedError {
       return null;
@@ -750,18 +759,63 @@ fw.BaseWindowController _createTooltipWindowController({
   );
 }
 
-fw.DialogWindowController _createDialogWindowController({
+BoxConstraints _dialogContentConstraints(Size size) {
+  return BoxConstraints(
+    maxWidth: size.width,
+    maxHeight: size.height,
+  );
+}
+
+fw.BaseWindowController _createDialogWindowController({
   required fw.BaseWindowController parent,
   required Size size,
   required String? title,
-  required fw.DialogWindowControllerDelegate delegate,
+  required _LdDialogWindowRoute<dynamic> route,
 }) {
-  return fw.DialogWindowController(
-    parent: parent,
-    size: size,
-    title: title,
-    delegate: delegate,
-  );
+  final constraints = _dialogContentConstraints(size);
+  // A native dialog is an external window. Satellite windows are positioned
+  // relative to the parent but stay modeless, which lets the parent window
+  // route provide a real dismissible backdrop. Flutter's Linux windowing
+  // implementation does not support satellites yet, so keep the modal dialog
+  // there.
+  if (defaultTargetPlatform == TargetPlatform.linux) {
+    return fw.DialogWindowController(
+      parent: parent,
+      size: size,
+      title: title,
+      delegate: _LdDialogWindowDelegate(route),
+    );
+  }
+  try {
+    return fw.SatelliteWindowController.shrinkWrap(
+      parent: parent,
+      title: title,
+      delegate: _LdSatelliteDialogDelegate(route),
+      constraints: constraints,
+      initialPositioner: fw_positioner.WindowPositioner(
+        parentAnchor: fw_positioner.WindowPositionerAnchor.center,
+        childAnchor: fw_positioner.WindowPositionerAnchor.center,
+        constraintAdjustment: const fw_positioner.WindowPositionerConstraintAdjustment(
+          slideX: true,
+          slideY: true,
+          resizeX: true,
+          resizeY: true,
+        ),
+      ),
+    );
+  } on UnimplementedError {
+    // Flutter 3.50 does not implement satellites on macOS yet. Fall back to a
+    // fixed-size modal dialog; its shrink-wrap dialog controller does not
+    // forward the constraints to macOS there, which prevents automatic content
+    // sizing.
+    return fw.DialogWindowController(
+      parent: parent,
+      size: size,
+      constraints: constraints,
+      title: title,
+      delegate: _LdDialogWindowDelegate(route),
+    );
+  }
 }
 
 fw_positioner.WindowPositioner _toPositioner(LdWindowPosition position) {
@@ -831,6 +885,7 @@ Widget _wrapWindowContent(
   required _LdWindowAmbient ambient,
   double shadowInset = 0,
   bool navigatorShim = true,
+  bool shrinkWrap = true,
   BoxConstraints? contentConstraints,
 }) {
   Widget content = Builder(builder: builder);
@@ -841,7 +896,11 @@ Widget _wrapWindowContent(
     content = Padding(padding: EdgeInsets.all(shadowInset), child: content);
   }
   if (navigatorShim) {
-    content = _LdWindowNavigatorShim(onPop: onPop, child: content);
+    content = _LdWindowNavigatorShim(
+      onPop: onPop,
+      shrinkWrap: shrinkWrap,
+      child: content,
+    );
   }
   Widget result = providers.isEmpty ? content : MultiProvider(providers: providers, builder: (context, _) => content);
   // A tap inside any window must dismiss popups opened from it, just like a
@@ -890,33 +949,38 @@ Widget _wrapWindowContent(
 /// `Navigator.of(context).pop()` even though the content is rendered outside
 /// the main navigator (the window manager lives above it).
 class _LdWindowNavigatorShim extends StatelessWidget {
-  const _LdWindowNavigatorShim({required this.child, required this.onPop});
+  const _LdWindowNavigatorShim({
+    required this.child,
+    required this.onPop,
+    this.shrinkWrap = true,
+  });
 
   final Widget child;
   final void Function(Object? result) onPop;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (!didPop) {
-          onPop(result);
-        }
+    Widget navigator = Navigator(
+      pages: <Page<void>>[_LdWindowContentPage(child: child)],
+      // ignore: deprecated_member_use
+      onPopPage: (Route<dynamic> route, dynamic result) {
+        onPop(result);
+        // The native window owns the lifecycle; keep the shim route mounted
+        // until the window closes.
+        return false;
       },
-      child: HeroControllerScope.none(
-        child: Navigator(
-          pages: <Page<void>>[_LdWindowContentPage(child: child)],
-          // ignore: deprecated_member_use
-          onPopPage: (Route<dynamic> route, dynamic result) {
-            onPop(result);
-            // The native window owns the lifecycle; keep the shim route
-            // mounted until the window closes.
-            return false;
-          },
-        ),
-      ),
     );
+    if (shrinkWrap) {
+      // Let the navigator and its overlay shrink to the dialog content instead
+      // of expanding to the window's maximum constraints. Dialog content
+      // applies those maximum constraints itself.
+      navigator = UnconstrainedBox(
+        alignment: Alignment.topLeft,
+        child: navigator,
+      );
+    }
+    return HeroControllerScope.none(child: navigator);
   }
 }
 
@@ -927,12 +991,30 @@ class _LdWindowContentPage extends Page<void> {
 
   @override
   Route<void> createRoute(BuildContext context) {
-    return PageRouteBuilder<void>(
-      settings: this,
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-      pageBuilder: (context, animation, secondaryAnimation) => child,
-    );
+    return _LdWindowContentRoute(child: child, settings: this);
+  }
+}
+
+class _LdWindowContentRoute extends PageRouteBuilder<void> {
+  _LdWindowContentRoute({required Widget child, super.settings})
+      : super(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (context, animation, secondaryAnimation) => child,
+        );
+
+  // The shim navigator has a single page, so it is always the first route.
+  // Treat pop requests as handled so `Navigator.maybePop` reaches `onPopPage`
+  // and closes the native window, matching how modal routes behave in the app
+  // navigator. Keep `doNotPop` from PopScope descendants (e.g. pickers that
+  // cannot be dismissed) effective.
+  @override
+  RoutePopDisposition get popDisposition {
+    final disposition = super.popDisposition;
+    if (disposition == RoutePopDisposition.doNotPop) {
+      return disposition;
+    }
+    return RoutePopDisposition.pop;
   }
 }
 
@@ -1047,6 +1129,27 @@ class _LdChildWindowHandle implements LdWindowHandle {
   }
 }
 
+void _activateController(fw.BaseWindowController controller) {
+  try {
+    switch (controller) {
+      case final fw.WindowController controller:
+        controller.activate();
+      case final fw.DialogWindowController controller:
+        controller.activate();
+      case final fw.PopupWindowController controller:
+        controller.activate();
+      case final fw.SatelliteWindowController controller:
+        controller.activate();
+      default:
+        break;
+    }
+  } on UnsupportedError {
+    // Ignore: the feature is no longer enabled.
+  } on StateError {
+    // The window has already been destroyed.
+  }
+}
+
 class _LdDialogWindowDelegate with fw.DialogWindowControllerDelegate {
   _LdDialogWindowDelegate(this.route);
 
@@ -1055,6 +1158,29 @@ class _LdDialogWindowDelegate with fw.DialogWindowControllerDelegate {
   @override
   void onWindowCloseRequested(fw.DialogWindowController controller) {
     route.popFromWindow(null);
+  }
+
+  @override
+  void onWindowDestroyed() {
+    route.handleWindowDestroyed();
+    super.onWindowDestroyed();
+  }
+}
+
+class _LdSatelliteDialogDelegate with fw.SatelliteWindowControllerDelegate {
+  _LdSatelliteDialogDelegate(this.route);
+
+  final _LdDialogWindowRoute<dynamic> route;
+
+  @override
+  void onWindowCloseRequested(fw.SatelliteWindowController controller) {
+    route.popFromWindow(null);
+  }
+
+  @override
+  void onWindowDestroyed() {
+    route.handleWindowDestroyed();
+    super.onWindowDestroyed();
   }
 }
 
@@ -1067,6 +1193,9 @@ class _LdDialogWindowRoute<T> extends Route<T> {
     required WidgetBuilder builder,
     required List<SingleChildWidget> providers,
     required _LdWindowAmbient ambient,
+    Color? barrierColor,
+    bool barrierDismissible = true,
+    String? barrierLabel,
     super.settings,
   })  : _parent = parent,
         _registry = registry,
@@ -1074,13 +1203,20 @@ class _LdDialogWindowRoute<T> extends Route<T> {
         _providers = providers,
         _title = title,
         _size = size,
-        _ambient = ambient {
+        _ambient = ambient,
+        _barrierColor = barrierColor,
+        _barrierDismissible = barrierDismissible,
+        _barrierLabel = barrierLabel {
     _controller = _createDialogWindowController(
       parent: _parent,
       size: _size,
       title: _title,
-      delegate: _LdDialogWindowDelegate(this),
+      route: this,
     );
+    // Satellite dialogs size their window to the content. Fixed-size modal
+    // dialog windows (Linux, and macOS without satellite support) should let
+    // the navigator fill that window instead.
+    _shrinkWrapContent = _controller is fw.SatelliteWindowController;
   }
 
   final fw.BaseWindowController _parent;
@@ -1090,10 +1226,16 @@ class _LdDialogWindowRoute<T> extends Route<T> {
   final String? _title;
   final Size _size;
   final _LdWindowAmbient _ambient;
+  final Color? _barrierColor;
+  final bool _barrierDismissible;
+  final String? _barrierLabel;
 
-  late final fw.DialogWindowController _controller;
+  late final fw.BaseWindowController _controller;
+  late final bool _shrinkWrapContent;
   late final List<OverlayEntry> _overlayEntries;
   fw.WindowEntry? _entry;
+  bool _registerScheduled = false;
+  bool _registered = false;
   bool _popping = false;
   bool _popped = false;
   bool _destroyed = false;
@@ -1106,10 +1248,17 @@ class _LdDialogWindowRoute<T> extends Route<T> {
   void install() {
     super.install();
 
-    // The navigator requires at least one overlay entry. The real content is
-    // rendered through the window registry.
+    // In the parent window, cover the app with the same dismissible barrier an
+    // overlay modal has. The dialog itself lives in a separate native window.
     _overlayEntries = <OverlayEntry>[
-      OverlayEntry(builder: (BuildContext context) => const SizedBox.shrink()),
+      OverlayEntry(
+        builder: (BuildContext context) => ModalBarrier(
+          dismissible: _barrierDismissible,
+          onDismiss: () => popFromWindow(null),
+          color: _barrierColor,
+          semanticsLabel: _barrierLabel,
+        ),
+      ),
     ];
 
     final fw.WindowEntry entry = fw.WindowEntry(
@@ -1117,29 +1266,84 @@ class _LdDialogWindowRoute<T> extends Route<T> {
       builder: (windowContext) => _wrapWindowContent(
         windowContext,
         _providers,
-        _builder,
+        (context) => ConstrainedBox(
+          constraints: _dialogContentConstraints(_size),
+          child: _builder(context),
+        ),
         onPop: popFromWindow,
         ambient: _ambient,
+        shrinkWrap: _shrinkWrapContent,
       ),
     );
     _entry = entry;
-    _registry.register(entry);
+    _registerScheduled = true;
+    // `install` can run during a build (for example when a page-based route
+    // is added through `Navigator.pages`). Registering notifies the
+    // `WindowManager`, which must not happen while the tree is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _registerScheduled = false;
+      if (_destroyed || _popped || _destroyScheduled) {
+        return;
+      }
+      try {
+        _registry.register(entry);
+        _registered = true;
+      } on UnsupportedError {
+        _unregisterAndDestroy();
+        return;
+      }
+      // Activate after the window content has rendered its first frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_destroyed && !_popped && !_destroyScheduled && !_controller.isDestroyed) {
+          _activateController(_controller);
+        }
+      });
+    });
   }
 
   void popFromWindow(Object? result) {
-    if (_popping) {
+    if (_popping || _destroyed || _destroyScheduled) {
       return;
     }
     _popping = true;
     final navigator = this.navigator;
-    if (navigator == null) {
+    if (navigator == null || !navigator.mounted) {
+      _unregisterAndDestroy();
       return;
     }
     if (isCurrent) {
       navigator.pop(result);
     } else {
+      final settings = this.settings;
       navigator.removeRoute(this, result);
+      if (settings is Page<Object?>) {
+        // `removeRoute` completes the route directly without notifying
+        // `Navigator.onDidRemovePage`, unlike an imperative pop.
+        navigator.widget.onDidRemovePage?.call(settings);
+      }
     }
+    if (!_popped) {
+      // The navigator can decline a page-based pop (for example when a
+      // custom `onPopPage` callback returns false). Allow a later close
+      // request to try again.
+      _popping = false;
+    }
+  }
+
+  /// Handles the platform destroying the dialog window without a close request.
+  ///
+  /// For example, the parent window can be destroyed while a satellite dialog
+  /// is open. Removing the route clears its barrier and completes the route
+  /// future instead of leaving an orphaned route in the navigator.
+  void handleWindowDestroyed() {
+    if (_destroyed) {
+      return;
+    }
+    if (_popping || _popped || _destroyScheduled) {
+      _unregisterAndDestroy();
+      return;
+    }
+    popFromWindow(null);
   }
 
   void _unregisterAndDestroy() {
@@ -1161,10 +1365,13 @@ class _LdDialogWindowRoute<T> extends Route<T> {
     final entry = _entry;
     if (entry != null) {
       _entry = null;
-      try {
-        _registry.unregister(entry);
-      } on UnsupportedError {
-        // Ignore: the feature is no longer enabled.
+      if (_registered && !_registerScheduled) {
+        _registered = false;
+        try {
+          _registry.unregister(entry);
+        } on UnsupportedError {
+          // Ignore: the feature is no longer enabled.
+        }
       }
     }
     try {
@@ -1175,9 +1382,7 @@ class _LdDialogWindowRoute<T> extends Route<T> {
       // Ignore: the feature is no longer enabled.
     }
     _controller.dispose();
-    if (_popped) {
-      _activateParentWindow();
-    }
+    _activateParentWindow();
   }
 
   /// Returns input focus to the window that opened this dialog.
@@ -1186,37 +1391,36 @@ class _LdDialogWindowRoute<T> extends Route<T> {
   /// which leaves the parent view unfocused and unable to receive keyboard
   /// input. Activating the parent restores the view focus event.
   void _activateParentWindow() {
-    try {
-      if (_parent.isDestroyed) {
-        return;
-      }
-      switch (_parent) {
-        case final fw.WindowController controller:
-          controller.activate();
-        case final fw.DialogWindowController controller:
-          controller.activate();
-        case final fw.PopupWindowController controller:
-          controller.activate();
-        default:
-          break;
-      }
-    } on UnsupportedError {
-      // Ignore: the feature is no longer enabled.
-    } on StateError {
-      // The parent window has already been destroyed.
+    if (_parent.isDestroyed) {
+      return;
     }
+    _activateController(_parent);
+  }
+
+  @override
+  void didComplete(T? result) {
+    _popped = true;
+    _unregisterAndDestroy();
+    super.didComplete(result);
   }
 
   @override
   bool didPop(T? result) {
-    _popped = true;
-    _unregisterAndDestroy();
-    return super.didPop(result);
+    final bool returnValue = super.didPop(result);
+    if (returnValue) {
+      // The route has no transition, so finish it synchronously instead of
+      // waiting for an exit animation that never plays.
+      navigator?.finalizeRoute(this);
+    }
+    return returnValue;
   }
 
   @override
   void dispose() {
-    _destroy();
+    // The route is disposed while the navigator tree is being torn down or
+    // while its overlay entries are unmounted. Destroying the native window
+    // synchronously would remove the FlutterView from inside that teardown.
+    _unregisterAndDestroy();
     super.dispose();
   }
 }
