@@ -22,6 +22,59 @@ MaterialApp _wrapWithMaterialApp(Widget widget) {
   );
 }
 
+Widget _buildPlaceholderTestList({
+  required LdPaginator<_SampleItem, int> paginator,
+  bool grouped = false,
+}) {
+  return SizedBox(
+    width: 500,
+    height: 500,
+    child: LdList<_SampleItem, int>(
+      paginator: paginator,
+      groupingCriterion: grouped ? (item) => item.nr == 1 ? 'Group A' : 'Group B' : null,
+      groupHeaderBuilder: grouped ? (context, criterion, items) => Text('$criterion') : null,
+      itemBuilder: (context, item, index) => Text('Item ${item.value.nr}'),
+      loadingBuilder: (context, position, totalItems) => const Text('Loading placeholder'),
+    ),
+  );
+}
+
+LdPaginator<_SampleItem, int> _buildFetchTrackingPaginator({
+  required void Function() onFetch,
+}) {
+  return LdPaginator<_SampleItem, int>(
+    pageSize: 2,
+    debounceTime: Duration.zero,
+    fetchListFunction: (_) async {
+      onFetch();
+      return LdListPage<_SampleItem>(
+        newItems: [_SampleItem(1), _SampleItem(2)],
+        hasMore: false,
+        total: 2,
+      );
+    },
+  );
+}
+
+Future<void> _pumpPlaceholderTestList(
+  WidgetTester tester, {
+  required LdPaginator<_SampleItem, int> paginator,
+  bool grouped = false,
+}) async {
+  await tester.pumpWidget(
+    _wrapWithMaterialApp(
+      _buildPlaceholderTestList(
+        paginator: paginator,
+        grouped: grouped,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  // Flush the paginator's deferred change notification after fetches that are
+  // triggered while the list is building.
+  await tester.pump(const Duration(milliseconds: 1));
+}
+
 class _SampleItem with Identifiable<int> {
   int nr;
 
@@ -42,9 +95,14 @@ class _SampleStringItem with Identifiable<String> {
 
 class _NoFetchPaginator extends LdPaginator<_SampleItem, int> {
   _NoFetchPaginator({
-    required super.fetchListFunction,
     super.pageSize,
-  });
+  }) : super(
+          fetchListFunction: (_) async => LdListPage<_SampleItem>(
+            newItems: const [],
+            hasMore: false,
+            total: 0,
+          ),
+        );
 
   @override
   Future<void> fetchPageAtOffset(
@@ -246,20 +304,15 @@ void main() {
     });
 
     testWidgets('grouped LdList renders placeholders with null values as loaders', (WidgetTester tester) async {
-      final paginator = _NoFetchPaginator(
-        pageSize: 3,
-        fetchListFunction: (_) async => LdListPage<_SampleItem>(
-          newItems: const [],
-          hasMore: false,
-          total: 3,
-        ),
-      );
+      final paginator = _NoFetchPaginator(pageSize: 3);
       paginator.totalItems = 3;
       paginator.setItems([
         LdPaginatorItem(value: _SampleItem(1), state: LdPaginatorItemState.loaded),
         LdPaginatorItem(value: null, state: LdPaginatorItemState.pendingRefresh),
         LdPaginatorItem(value: _SampleItem(3), state: LdPaginatorItemState.loaded),
       ]);
+      final groupItems = <String, List<int>>{};
+      final loadingPositions = <int>[];
 
       await tester.pumpWidget(
         _wrapWithMaterialApp(
@@ -269,9 +322,15 @@ void main() {
             child: LdList<_SampleItem, int>(
               paginator: paginator,
               groupingCriterion: (item) => item.nr == 1 ? 'Group A' : 'Group B',
-              groupHeaderBuilder: (context, criterion, items) => Text('$criterion'),
+              groupHeaderBuilder: (context, criterion, items) {
+                groupItems[criterion as String] = items.map((item) => item.value!.nr).toList();
+                return Text(criterion);
+              },
               itemBuilder: (context, item, index) => Text('Item ${item.value.nr}'),
-              loadingBuilder: (context, position, totalItems) => const Text('Loading placeholder'),
+              loadingBuilder: (context, position, totalItems) {
+                loadingPositions.add(position);
+                return const Text('Loading placeholder');
+              },
             ),
           ),
         ),
@@ -284,17 +343,14 @@ void main() {
       expect(find.text('Item 1'), findsOneWidget);
       expect(find.text('Item 3'), findsOneWidget);
       expect(find.text('Loading placeholder'), findsOneWidget);
+      expect(groupItems.keys, hasLength(2));
+      expect(groupItems['Group A'], [1]);
+      expect(groupItems['Group B'], [3]);
+      expect(loadingPositions.toSet(), {1});
     });
 
     testWidgets('ungrouped LdList renders placeholders with null values as loaders', (WidgetTester tester) async {
-      final paginator = _NoFetchPaginator(
-        pageSize: 2,
-        fetchListFunction: (_) async => LdListPage<_SampleItem>(
-          newItems: const [],
-          hasMore: false,
-          total: 2,
-        ),
-      );
+      final paginator = _NoFetchPaginator(pageSize: 2);
       paginator.totalItems = 2;
       paginator.setItems([
         LdPaginatorItem(value: _SampleItem(1), state: LdPaginatorItemState.loaded),
@@ -318,6 +374,127 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Loading placeholder'), findsOneWidget);
+    });
+
+    testWidgets('ungrouped LdList does not fetch for null-valued transient entries', (WidgetTester tester) async {
+      var fetchCalls = 0;
+      final paginator = _buildFetchTrackingPaginator(
+        onFetch: () => fetchCalls++,
+      );
+      paginator.totalItems = 2;
+      paginator.setItems([
+        LdPaginatorItem(value: _SampleItem(1), state: LdPaginatorItemState.loaded),
+        LdPaginatorItem(value: _SampleItem(2), state: LdPaginatorItemState.loaded),
+      ]);
+
+      await _pumpPlaceholderTestList(tester, paginator: paginator);
+      expect(fetchCalls, 0);
+
+      paginator.scheduleItemCreation(null, index: 1);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(fetchCalls, 0);
+      expect(paginator.getItemAt(1)?.state, LdPaginatorItemState.creating);
+      expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Loading placeholder'), findsOneWidget);
+    });
+
+    testWidgets('grouped LdList does not fetch for null-valued transient entries', (WidgetTester tester) async {
+      var fetchCalls = 0;
+      final paginator = _buildFetchTrackingPaginator(
+        onFetch: () => fetchCalls++,
+      );
+      paginator.totalItems = 2;
+      paginator.setItems([
+        LdPaginatorItem(value: _SampleItem(1), state: LdPaginatorItemState.loaded),
+        LdPaginatorItem(value: _SampleItem(2), state: LdPaginatorItemState.loaded),
+      ]);
+
+      await _pumpPlaceholderTestList(
+        tester,
+        paginator: paginator,
+        grouped: true,
+      );
+      expect(fetchCalls, 0);
+
+      paginator.scheduleItemCreation(null, index: 1);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(fetchCalls, 0);
+      expect(paginator.getItemAt(1)?.state, LdPaginatorItemState.creating);
+      expect(find.text('Group A'), findsOneWidget);
+      expect(find.text('Group B'), findsNothing);
+      expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Loading placeholder'), findsOneWidget);
+    });
+
+    testWidgets('LdList fetches loaded entries with null values', (WidgetTester tester) async {
+      var fetchCalls = 0;
+      final paginator = _buildFetchTrackingPaginator(
+        onFetch: () => fetchCalls++,
+      );
+      paginator.totalItems = 2;
+      paginator.setItems([
+        LdPaginatorItem(value: null, state: LdPaginatorItemState.loaded),
+        LdPaginatorItem(value: _SampleItem(2), state: LdPaginatorItemState.loaded),
+      ]);
+
+      await _pumpPlaceholderTestList(tester, paginator: paginator);
+
+      expect(tester.takeException(), isNull);
+      expect(fetchCalls, 1);
+      expect(paginator.getAllLoadedItems().map((item) => item.nr), [1, 2]);
+      expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Item 2'), findsOneWidget);
+      expect(find.text('Loading placeholder'), findsNothing);
+    });
+
+    testWidgets('page fetches preserve null-valued transient entries', (WidgetTester tester) async {
+      var fetchCalls = 0;
+      final paginator = _buildFetchTrackingPaginator(
+        onFetch: () => fetchCalls++,
+      );
+      paginator.totalItems = 2;
+      paginator.replaceItems({
+        1: LdPaginatorItem(value: null, state: LdPaginatorItemState.creating),
+      });
+
+      await _pumpPlaceholderTestList(tester, paginator: paginator);
+
+      expect(tester.takeException(), isNull);
+      expect(fetchCalls, 1);
+      expect(paginator.getItemAt(1)?.state, LdPaginatorItemState.creating);
+      expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Loading placeholder'), findsOneWidget);
+    });
+
+    testWidgets('refresh preserves null-valued transient entries', (WidgetTester tester) async {
+      var fetchCalls = 0;
+      final paginator = _buildFetchTrackingPaginator(
+        onFetch: () => fetchCalls++,
+      );
+      paginator.totalItems = 2;
+      paginator.setItems([
+        LdPaginatorItem(value: _SampleItem(1), state: LdPaginatorItemState.loaded),
+        LdPaginatorItem(value: _SampleItem(2), state: LdPaginatorItemState.loaded),
+      ]);
+
+      await _pumpPlaceholderTestList(tester, paginator: paginator);
+      paginator.scheduleItemCreation(null, index: 1);
+      await tester.pumpAndSettle();
+      expect(find.text('Loading placeholder'), findsOneWidget);
+
+      final context = tester.element(find.byType(LdList<_SampleItem, int>));
+      await paginator.refreshList(context: context);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(tester.takeException(), isNull);
+      expect(fetchCalls, 1);
+      expect(paginator.getItemAt(1)?.state, LdPaginatorItemState.creating);
       expect(find.text('Loading placeholder'), findsOneWidget);
     });
 

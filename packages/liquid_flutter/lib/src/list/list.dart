@@ -37,8 +37,10 @@ class LdListRenderItem<T extends Identifiable> {
   /// The position that this item belongs to.
   /// Can be null for separator items.
   /// For regular items:
-  /// - If item is null but position is not, the item is yet to be loaded
-  /// - If both item and position are null, it's likely a separator
+  /// - If [item] is null, the item at this position is yet to be loaded.
+  /// - If [item] is present but its [LdPaginatorItem.value] is null, the
+  ///   position is rendered as a placeholder without triggering a page fetch.
+  /// - If both [item] and [position] are null, it's likely a separator.
   final int? position;
 }
 
@@ -150,7 +152,10 @@ class LdListWidget<T extends Identifiable<IdType>, IdType> extends StatefulWidge
     VoidCallback retry,
   )? errorBuilder;
 
-  /// Built when there are missing items that are being loaded
+  /// Built for positions that have no value to render yet.
+  ///
+  /// This includes missing paginator entries that are being loaded and existing
+  /// entries whose [LdPaginatorItem.value] is null.
   final Widget Function(BuildContext context, int position, int totalItems)? loadingBuilder;
 
   // Grouping configuration
@@ -323,9 +328,12 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
     for (final item in widget.paginator.currentList()) {
       if (item.item?.value == null) {
         // A missing item or a paginator entry without a value is a placeholder.
-        // Placeholders must not be passed to the grouping criterion.
+        // Placeholders must not be passed to the grouping criterion. Preserve
+        // the entry so rendering can distinguish a missing slot from an
+        // existing entry that currently has no value.
         result.add(
           LdListRenderItem<T>(
+            item: item.item,
             position: item.position,
             type: LdListRenderItemType.item,
           ),
@@ -492,11 +500,39 @@ class _LdListState<T extends Identifiable<IdType>, IdType> extends State<LdListW
         context,
       );
     }
-    if (item.item?.value == null) {
+    if (item.item == null) {
       return _buildPlaceholderItem(item.position);
     }
 
+    if (item.item!.value == null) {
+      return _buildNullValuedItem(context, item.item!, item.position);
+    }
+
     return _buildActualItem(context, item, index);
+  }
+
+  /// Builds a loader for an existing paginator entry that has no value.
+  ///
+  /// Missing entries are handled by [_buildPlaceholderItem], which also fetches
+  /// their page. Existing entries must not trigger pagination just because they
+  /// are rendered: transient entries (for example an optimistic creation
+  /// without a preview) may be overwritten by the fetched page.
+  Widget _buildNullValuedItem(
+    BuildContext context,
+    LdPaginatorItem<T> item,
+    int? position,
+  ) {
+    if (position == null) {
+      return const SizedBox.shrink();
+    }
+
+    // A loaded entry without a value is incomplete, so let the paginator fetch
+    // its page. Other states already have an operation in flight.
+    if (item.state == LdPaginatorItemState.loaded) {
+      return _buildPlaceholderItem(position);
+    }
+
+    return _buildLoader(context, position);
   }
 
   Widget _buildPlaceholderItem(int? position) {

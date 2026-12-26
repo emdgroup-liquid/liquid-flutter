@@ -707,7 +707,15 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
     // side-channel map) so that in-flight confirms/rollbacks can still resolve.
     final transientItems = <int, LdPaginatorItem<T>>{};
     for (final entry in _items.entries) {
-      if (entry.value.value != null && _isTransientItemState(entry.value.state)) {
+      if (!_isTransientItemState(entry.value.state)) {
+        continue;
+      }
+      if (entry.value.value == null) {
+        // Null-valued transient entries cannot be tracked by id in a
+        // subclass's detached map, so keep them in place until their operation
+        // resolves instead of dropping them with the refreshed page.
+        newItems[entry.key] = entry.value;
+      } else {
         transientItems[entry.key] = entry.value;
       }
     }
@@ -986,7 +994,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
     bool allLoaded = true;
     for (int i = 0; i < pageSize; i++) {
       final item = _items[offset + i];
-      if (item == null || item.state != LdPaginatorItemState.loaded) {
+      if (item == null || item.state != LdPaginatorItemState.loaded || item.value == null) {
         allLoaded = false;
         break;
       }
@@ -1074,6 +1082,15 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
     for (int i = 0; i < page.newItems.length; i++) {
       final item = page.newItems[i];
+      final targetIndex = offset + i;
+      final targetItem = _items[targetIndex];
+
+      // Null-valued transient entries (for example an optimistic creation
+      // without a preview) have no id to match against fetched items. Preserve
+      // the in-flight operation instead of overwriting its slot with page data.
+      if (targetItem != null && targetItem.value == null && _isTransientItemState(targetItem.state)) {
+        continue;
+      }
 
       final toRemove = <int>[];
 
@@ -1103,8 +1120,8 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
         continue;
       }
 
-      _items[offset + i] = LdPaginatorItem<T>(value: item, state: LdPaginatorItemState.loaded);
-      _updated(_items[offset + i]);
+      _items[targetIndex] = LdPaginatorItem<T>(value: item, state: LdPaginatorItemState.loaded);
+      _updated(_items[targetIndex]);
     }
 
     return hadCrossPageEviction;
