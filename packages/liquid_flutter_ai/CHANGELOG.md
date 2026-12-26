@@ -1,3 +1,16 @@
+## Unreleased
+
+### Features
+
+- Add `LdReferenceChip` for rendering parsed prompt references inline: file
+  references show the basename with line or line range and keep the full path
+  in a tooltip; quoted-text references show a quote icon and excerpt. The chip
+  is single-line with ellipsis, constrained to `min(240, availableWidth * 0.7)`,
+  keeps file paths LTR in RTL layouts, exposes full-token semantics, and gives
+  the dismiss affordance a 32 dp hit target.
+- Re-export `LdReference`, `LdFileReference` and `LdTextReference` from
+  `liquid_flutter_md` so hosts do not need a direct markdown dependency.
+
 ## 0.0.1-9
 Released on: 12/18/2026, changelog automatically generated.
 
