@@ -4246,6 +4246,21 @@
           "annotations": []
         },
         {
+          "name": "_ownershipReporter",
+          "type": {
+            "name": "LdAppBarOwnershipReporter?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_barHasFocusedInputCache",
           "type": {
             "name": "bool?",
@@ -18801,6 +18816,21 @@
                   "Object"
                 ],
                 "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "parentMetrics",
+              "description": "",
+              "type": {
+                "name": "LdAppBarMetrics?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
               },
               "named": false,
               "required": true,
@@ -168696,8 +168726,10 @@
             }
           ],
           "features": [],
-          "description": " Rolls back the update of an item.x\n This will restore the item to its previous state.",
-          "annotations": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
           "typeParameters": []
         },
         {
@@ -168811,8 +168843,10 @@
             }
           ],
           "features": [],
-          "description": " Schedules the update of an item.\n This will mark the item as being updated. Gives the app the opportunity\n to make an api call, or show an update animation",
-          "annotations": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
           "typeParameters": []
         },
         {
@@ -189176,6 +189210,23 @@
             "final"
           ],
           "annotations": []
+        },
+        {
+          "name": "_masterAppBarOwnership",
+          "type": {
+            "name": "LdAppBarOwnershipReporter",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
         }
       ],
       "methods": [
@@ -189634,6 +189685,23 @@
               "annotations": []
             },
             {
+              "name": "masterAppBarOwnership",
+              "description": "",
+              "type": {
+                "name": "LdAppBarOwnershipReporter",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
               "name": "child",
               "description": "",
               "type": {
@@ -189763,6 +189831,23 @@
               "DiagnosticableTree",
               "Object",
               "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "masterAppBarOwnership",
+          "type": {
+            "name": "LdAppBarOwnershipReporter",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
             ],
             "isNullable": false
           },
@@ -190188,37 +190273,6 @@
                 "name": "BoxConstraints",
                 "superTypes": [
                   "Constraints",
-                  "Object"
-                ],
-                "isNullable": false
-              },
-              "named": false,
-              "required": true,
-              "defaultValue": null,
-              "annotations": []
-            }
-          ],
-          "features": [],
-          "description": "",
-          "annotations": [],
-          "typeParameters": []
-        },
-        {
-          "name": "_masterOwnsDrawerToggle",
-          "returnType": {
-            "name": "bool",
-            "superTypes": [
-              "Object"
-            ],
-            "isNullable": false
-          },
-          "signature": [
-            {
-              "name": "context",
-              "description": "",
-              "type": {
-                "name": "BuildContext",
-                "superTypes": [
                   "Object"
                 ],
                 "isNullable": false
