@@ -40,6 +40,8 @@ class _FakeWindowingAdapter implements LdWindowingAdapter {
   int tooltipCalls = 0;
   int dialogCalls = 0;
   _FakeWindowHandle? lastHandle;
+  WidgetBuilder? lastPopupBuilder;
+  WidgetBuilder? lastTooltipBuilder;
 
   @override
   bool isAvailable(BuildContext context) => available;
@@ -54,6 +56,7 @@ class _FakeWindowingAdapter implements LdWindowingAdapter {
     List<SingleChildWidget> providers = const [],
   }) {
     popupCalls++;
+    lastPopupBuilder = builder;
     return lastHandle = _FakeWindowHandle();
   }
 
@@ -67,6 +70,7 @@ class _FakeWindowingAdapter implements LdWindowingAdapter {
     List<SingleChildWidget> providers = const [],
   }) {
     tooltipCalls++;
+    lastTooltipBuilder = builder;
     return lastHandle = _FakeWindowHandle();
   }
 
@@ -93,11 +97,9 @@ Widget _frame({
   required Widget child,
   required LdWindowingAdapter adapter,
 }) {
-  return ldFrame(
-    child: LdWindowingScope(
-      adapter: adapter,
-      child: child,
-    ),
+  return LdWindowingScope(
+    adapter: adapter,
+    child: ldFrame(child: child),
   );
 }
 
@@ -145,6 +147,59 @@ void main() {
     expect(adapter.lastHandle?.isClosed, isTrue);
   });
 
+  testWidgets('native tooltip content uses the Material tooltip line height', (tester) async {
+    final adapter = _FakeWindowingAdapter();
+    final refresh = ValueNotifier<int>(0);
+    addTearDown(refresh.dispose);
+    const waitDuration = Duration.zero;
+
+    await tester.pumpWidget(
+      _frame(
+        adapter: adapter,
+        child: ValueListenableBuilder<int>(
+          valueListenable: refresh,
+          builder: (context, _, __) {
+            return Stack(
+              children: [
+                Center(
+                  child: const LdTooltip(
+                    message: 'Help',
+                    waitDuration: waitDuration,
+                    child: SizedBox(width: 80, height: 32, child: Text('Hover me')),
+                  ),
+                ),
+                if (adapter.lastTooltipBuilder != null)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: Builder(builder: adapter.lastTooltipBuilder!),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final center = tester.getCenter(find.text('Hover me'));
+    await gesture.addPointer(location: center);
+    await tester.pump();
+    await gesture.moveTo(center + const Offset(1, 0));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(adapter.lastTooltipBuilder, isNotNull);
+
+    refresh.value++;
+    await tester.pump();
+
+    final content = tester.widget<Text>(find.text('Help'));
+    expect(content.style?.height, isNull);
+    expect(content.style?.fontSize, LdTheme().paragraphSize(LdSize.s));
+
+    await gesture.removePointer();
+    await tester.pump();
+  });
+
   testWidgets('LdTooltip can opt out of native windows', (tester) async {
     final adapter = _FakeWindowingAdapter();
     await tester.pumpWidget(
@@ -189,6 +244,96 @@ void main() {
     adapter.lastHandle!.close();
     await tester.pumpAndSettle();
     expect(adapter.lastHandle?.isClosed, isTrue);
+  });
+
+  testWidgets('LdContextMenu opens a native popup from an LdListItem trigger', (tester) async {
+    final adapter = _FakeWindowingAdapter();
+    await tester.pumpWidget(
+      _frame(
+        adapter: adapter,
+        child: Center(
+          child: LdContextMenu(
+            menuBuilder: (context) => const Text('Menu item'),
+            child: const LdListItem(
+              title: Text('Right click me'),
+            ),
+            builder: (context, isShuttle, open, isOpen, child) => child!,
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Right click me')),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(adapter.popupCalls, 1);
+    expect(adapter.lastHandle?.isClosed, isFalse);
+
+    adapter.lastHandle!.close();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('native context menu content provides an Overlay for menu widgets', (tester) async {
+    final adapter = _FakeWindowingAdapter();
+    final refresh = ValueNotifier<int>(0);
+    addTearDown(refresh.dispose);
+
+    await tester.pumpWidget(
+      _frame(
+        adapter: adapter,
+        child: ValueListenableBuilder<int>(
+          valueListenable: refresh,
+          builder: (context, _, __) {
+            return Stack(
+              children: [
+                Center(
+                  child: LdContextMenu(
+                    builder: (context, isShuttle, open, isOpen, child) {
+                      return GestureDetector(
+                        onTap: open,
+                        child: const Text('Open menu'),
+                      );
+                    },
+                    menuBuilder: (context) => const LdListItem(
+                      title: Text('Menu item'),
+                    ),
+                  ),
+                ),
+                if (adapter.lastPopupBuilder != null)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    width: 300,
+                    height: 400,
+                    // Hide the app's overlay, like a native popup window.
+                    child: LookupBoundary(
+                      child: Builder(builder: adapter.lastPopupBuilder!),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open menu'));
+    await tester.pumpAndSettle();
+    expect(adapter.lastPopupBuilder, isNotNull);
+
+    refresh.value++;
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Menu item'), findsOneWidget);
+
+    adapter.lastHandle!.close();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('LdContextMenu opts out of native windows', (tester) async {
@@ -269,6 +414,110 @@ void main() {
 
     expect(route.createNativeWindowRoute<void>(hostContext), isNull);
     expect(adapter.dialogCalls, 0);
+  });
+
+  testWidgets('choose and picker fields create native dialog windows', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final cases = <(String, Widget, Finder)>[
+      (
+        'LdChoose',
+        LdChoose.fromSelectItems<String>(
+          label: 'Pie',
+          placeholder: const Text('Choose a pie'),
+          items: const [
+            LdSelectItem(value: 'a', child: Text('Apple pie'), searchString: 'Apple pie'),
+          ],
+          onChanged: (_) {},
+        ),
+        find.byKey(const Key('ldChoose_trigger')),
+      ),
+      (
+        'LdDatePicker',
+        LdDatePicker(onChanged: (_) {}),
+        find.byKey(const Key('date_picker_button')),
+      ),
+      (
+        'LdTimePicker',
+        LdTimePicker(onChanged: (_) {}),
+        find.byKey(const Key('time_picker_button')),
+      ),
+      (
+        'LdDurationPicker',
+        LdDurationPicker(onChanged: (_) {}),
+        find.byKey(const Key('duration_picker_button')),
+      ),
+      (
+        'LdRecurrencePicker',
+        LdRecurrencePicker(
+          config: const LdRecurrenceConfig(showPreview: false),
+          onChanged: (_) {},
+        ),
+        find.byKey(const Key('recurrence_picker_button')),
+      ),
+      (
+        'LdRecurrenceMultiPicker',
+        LdRecurrenceMultiPicker(
+          config: const LdRecurrenceConfig(showPreview: false),
+          onChanged: (_) {},
+        ),
+        find.byKey(const Key('recurrence_multi_picker_button')),
+      ),
+    ];
+
+    for (final (name, field, trigger) in cases) {
+      final adapter = _FakeWindowingAdapter();
+      await tester.pumpWidget(
+        _frame(
+          adapter: adapter,
+          child: Center(child: field),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+
+      expect(
+        adapter.dialogCalls,
+        1,
+        reason: '$name should open a native dialog',
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('recurrence multi picker opens nested rule editor in a native dialog', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _FakeWindowingAdapter();
+    await tester.pumpWidget(
+      _frame(
+        adapter: adapter,
+        child: Center(
+          child: LdRecurrenceMultiPicker(
+            config: const LdRecurrenceConfig(showPreview: false),
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('recurrence_multi_picker_button')));
+    await tester.pumpAndSettle();
+    expect(adapter.dialogCalls, 1);
+
+    await tester.tap(find.byKey(const Key('recurrence_multi_add')));
+    await tester.pumpAndSettle();
+    expect(adapter.dialogCalls, 2);
   });
 
   testWidgets('LdModalRoute keeps the sheet overlay on narrow windows', (tester) async {

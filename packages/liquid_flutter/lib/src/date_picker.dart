@@ -88,14 +88,15 @@ class _LdDatePickerState extends State<LdDatePicker> {
             allowTapOutside: true,
             key: const Key("date_picker_button"),
             onPressed: () async {
-              final result = await Navigator.of(context).push<DateTime?>(LdModalRoute(
-                  context: context,
-                  pageBuilder: (context) => LdDatePickerModal(
-                        selectedDate: _selectedDate,
-                        minDate: widget.minDate,
-                        maxDate: widget.maxDate,
-                        label: widget.label ?? LiquidLocalizations.of(context).selectDate,
-                      )));
+              final result = await LdModalRoute<DateTime>(
+                context: context,
+                pageBuilder: (context) => LdDatePickerModal(
+                  selectedDate: _selectedDate,
+                  minDate: widget.minDate,
+                  maxDate: widget.maxDate,
+                  label: widget.label ?? LiquidLocalizations.of(context).selectDate,
+                ),
+              ).show(context, useRootNavigator: widget.useRootNavigator);
 
               if (result != null && mounted) {
                 setState(() {

@@ -178,28 +178,26 @@ void ldRecurrenceShowAllOccurrencesSheet(
   final l10n = LiquidLocalizations.of(context);
   final last = truncated || instances.isEmpty ? null : instances.last;
 
-  Navigator.of(context).push<void>(
-    LdModalRoute(
-      context: context,
-      pageBuilder: (context) {
-        return LdScaffold(
-          key: scaffoldKey,
-          body: LdAppBar.top(
-            title: Text(l10n.recurrenceAllOccurrences),
-            child: LdScaffoldBody(
-              children: [
-                LdRecurrenceTimeline(
-                  occurrences: instances,
-                  last: last,
-                  lastOccurrenceNumber: last == null ? null : instances.length,
-                  truncated: truncated,
-                  dateFormat: dateFormat,
-                ),
-              ],
-            ),
+  LdModalRoute<void>(
+    context: context,
+    pageBuilder: (context) {
+      return LdScaffold(
+        key: scaffoldKey,
+        body: LdAppBar.top(
+          title: Text(l10n.recurrenceAllOccurrences),
+          child: LdScaffoldBody(
+            children: [
+              LdRecurrenceTimeline(
+                occurrences: instances,
+                last: last,
+                lastOccurrenceNumber: last == null ? null : instances.length,
+                truncated: truncated,
+                dateFormat: dateFormat,
+              ),
+            ],
           ),
-        );
-      },
-    ),
-  );
+        ),
+      );
+    },
+  ).show(context);
 }

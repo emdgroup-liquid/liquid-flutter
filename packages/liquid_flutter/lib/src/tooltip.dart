@@ -408,7 +408,18 @@ class _LdTooltipState extends State<LdTooltip> {
 
   Widget _buildNativeWindowContent(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    final style = widget.textStyle ?? ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+    // Match the Material tooltip style produced by `getMaterialTheme` so native
+    // and overlay tooltips have the same font size and line height. In
+    // particular, do not apply `ldBuildTextStyle`'s paragraph line height
+    // (1.7), which makes native tooltips look far too spacious.
+    final style = widget.textStyle ??
+        TextStyle(
+          color: theme.text,
+          package: theme.fontFamilyPackage,
+          fontFamily: theme.fontFamily,
+          fontFamilyFallback: theme.fontFamilyFallback,
+          fontSize: theme.paragraphSize(LdSize.s),
+        );
     final Widget content;
     if (widget.richMessage != null) {
       content = Text.rich(

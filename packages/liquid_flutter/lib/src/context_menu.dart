@@ -263,17 +263,25 @@ class LdContextMenuState extends State<LdContextMenu> {
   }
 
   Widget _buildWindowMenu(BuildContext context) {
-    return NotificationListener<LdContextMenuDissmissNotification>(
-      onNotification: (notification) {
-        _windowHandle?.close();
-        return true;
-      },
-      child: _wrapNativeMenuDecoration(
-        context,
-        SingleChildScrollView(
-          child: Provider.value(
-            value: LdAppBarActionDisplayMode.contextMenu,
-            child: widget.menuBuilder(context),
+    // Native popup windows do not contain a Navigator, so there is no Overlay
+    // ancestor for widgets such as `LdListItem`'s internal `Draggable`. Wrap
+    // the menu in an overlay that sizes to its content to keep those widgets
+    // working while preserving the popup window's content-sized bounds.
+    return Overlay.wrap(
+      clipBehavior: Clip.none,
+      alwaysSizeToContent: true,
+      child: NotificationListener<LdContextMenuDissmissNotification>(
+        onNotification: (notification) {
+          _windowHandle?.close();
+          return true;
+        },
+        child: _wrapNativeMenuDecoration(
+          context,
+          SingleChildScrollView(
+            child: Provider.value(
+              value: LdAppBarActionDisplayMode.contextMenu,
+              child: widget.menuBuilder(context),
+            ),
           ),
         ),
       ),

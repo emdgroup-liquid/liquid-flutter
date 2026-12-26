@@ -34,8 +34,9 @@ LdMonkeyAction<T, IdType> showFilterModal<T extends Identifiable<IdType>, IdType
           active: filterState.activeFilters.isNotEmpty || filterState.activeSortOptions.isNotEmpty,
           leading: const Icon(LucideIcons.listFilter),
           onPressed: () {
-            Navigator.of(ctx.appContext, rootNavigator: true).push(
-              ldFilterModal<T, IdType>(ctx.appContext),
+            ldFilterModal<T, IdType>(ctx.appContext).show(
+              ctx.appContext,
+              useRootNavigator: true,
             );
           },
           child: Text(LiquidLocalizations.of(ctx.appContext).filter),

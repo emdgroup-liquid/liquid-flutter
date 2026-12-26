@@ -553,9 +553,9 @@ class _AppBarDemoState extends State<AppBarDemo> {
       menuBuilder: (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LdListItem(width: 200, onPressed: () => Navigator.of(context).pop(), title: LdText.p('Action 1')),
-          LdListItem(width: 200, onPressed: () => Navigator.of(context).pop(), title: LdText.p('Action 2')),
-          LdListItem(width: 200, onPressed: () => Navigator.of(context).pop(), title: LdText.p('Action 3')),
+          LdListItem(width: 200, onPressed: () => maybePopContextMenu(context), title: LdText.p('Action 1')),
+          LdListItem(width: 200, onPressed: () => maybePopContextMenu(context), title: LdText.p('Action 2')),
+          LdListItem(width: 200, onPressed: () => maybePopContextMenu(context), title: LdText.p('Action 3')),
         ],
       ),
     ),

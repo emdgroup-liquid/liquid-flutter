@@ -802,12 +802,14 @@ class _LdWindowAmbient {
     required this.locale,
     required this.directionality,
     required this.mediaQuery,
+    this.windowingScope,
   });
 
   final List<LocalizationsDelegate<dynamic>>? delegates;
   final Locale? locale;
   final TextDirection directionality;
   final MediaQueryData? mediaQuery;
+  final LdWindowingScope? windowingScope;
 
   static _LdWindowAmbient capture(BuildContext context) {
     final localizations = context.findAncestorWidgetOfExactType<Localizations>();
@@ -816,6 +818,7 @@ class _LdWindowAmbient {
       locale: Localizations.maybeLocaleOf(context),
       directionality: Directionality.maybeOf(context) ?? TextDirection.ltr,
       mediaQuery: MediaQuery.maybeOf(context),
+      windowingScope: context.getInheritedWidgetOfExactType<LdWindowingScope>(),
     );
   }
 }
@@ -865,6 +868,18 @@ Widget _wrapWindowContent(
     result = Localizations(
       locale: ambient.locale!,
       delegates: ambient.delegates!,
+      child: result,
+    );
+  }
+  // Native window content is rendered outside the app's tree, so re-install
+  // the windowing scope that was active where the window was opened. This
+  // keeps opt-outs (`enabled: false`) and test adapters working for components
+  // inside native dialogs and popups.
+  final scope = ambient.windowingScope;
+  if (scope != null) {
+    result = LdWindowingScope(
+      enabled: scope.enabled,
+      adapter: scope.adapter,
       child: result,
     );
   }
