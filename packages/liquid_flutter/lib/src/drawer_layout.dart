@@ -57,7 +57,7 @@ class LdDrawerLayout extends StatefulWidget {
 }
 
 class LdDrawerLayoutState extends State<LdDrawerLayout> {
-  final Object _drawerScopeId = Object();
+  final LdDrawerScope _drawerScope = LdDrawerScope();
 
   LocalHistoryEntry? _historyEntry;
 
@@ -232,7 +232,7 @@ class LdDrawerLayoutState extends State<LdDrawerLayout> {
               isOpen: effectivePanelVisible,
               isSideBySide: _isSideBySide,
               isCollapsible: widget.collapsible,
-              scope: _drawerScopeId,
+              scope: _drawerScope,
             );
 
             return Stack(

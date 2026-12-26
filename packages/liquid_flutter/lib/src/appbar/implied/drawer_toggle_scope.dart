@@ -2,6 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:liquid_flutter/src/appbar/implied/implied_features.dart';
 import 'package:liquid_flutter/src/drawer_state.dart';
 
+/// Identifies a single drawer layout instance.
+///
+/// Scopes use identity semantics: separately created scopes are never equal.
+/// The constructor is intentionally not const so instances are not
+/// canonicalized into the same object.
+final class LdDrawerScope {
+  LdDrawerScope();
+}
+
 /// A [LdDrawerState] that also identifies the drawer layout it belongs to.
 ///
 /// This lets drawer-toggle implied features stay scoped to their originating
@@ -14,7 +23,7 @@ class LdScopedDrawerState extends LdDrawerState {
     required this.scope,
   });
 
-  final Object scope;
+  final LdDrawerScope scope;
 
   @override
   bool operator ==(Object other) =>
@@ -36,7 +45,7 @@ class LdScopedAppBarImpliedFeatures extends LdAppBarImpliedFeatures {
     required this.drawerToggleScope,
   });
 
-  final Object? drawerToggleScope;
+  final LdDrawerScope? drawerToggleScope;
 
   @override
   bool operator ==(Object other) =>
