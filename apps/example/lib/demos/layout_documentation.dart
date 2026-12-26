@@ -54,7 +54,7 @@ class LayoutDocumentation extends StatelessWidget {
               ComponentsAccordion(components: {"LdContainer"}),
               LdMarkdown(
                   data:
-                      "`LdContainer` is a widget that centers content on large screens (like this page if you're on a desktop). It will allow a width of 1200 by default (configurable using the `maxWidth` parameter)."),
+                      "`LdContainer` is a widget that centers content on large screens (like this page if you're on a desktop). It centers content within a comfortable reading width of 768 by default (configurable using the `maxWidth` parameter or `LdSizingConfig.containerMaxWidth`)."),
             ],
           ),
           SpacingPaddingDocumentation(),

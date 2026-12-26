@@ -8,6 +8,7 @@ import 'package:liquid_flutter_ai/src/bubbles/system_prompt.dart';
 import 'package:liquid_flutter_ai/src/bubbles/tool_call.dart';
 import 'package:liquid_flutter_ai/src/bubbles/turn_error.dart';
 import 'package:liquid_flutter_ai/src/bubbles/user_bubble.dart';
+import 'package:liquid_flutter_ai/src/compaction/compaction_hint.dart';
 import 'package:liquid_flutter_ai/src/conversation/approval_actions.dart';
 import 'package:liquid_flutter_ai/src/conversation/appear.dart';
 import 'package:liquid_flutter_ai/src/conversation/group_items.dart';
@@ -181,6 +182,10 @@ class LdConversation extends StatefulWidget {
 
     return switch (item) {
       LdSystemPromptItem() => LdSystemPromptCard(
+        item: item,
+        animateAppear: isNew,
+      ),
+      LdCompactionSummaryItem() => LdCompactionSummaryRow(
         item: item,
         animateAppear: isNew,
       ),

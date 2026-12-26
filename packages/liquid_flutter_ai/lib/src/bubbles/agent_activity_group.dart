@@ -57,15 +57,14 @@ class _LdAgentActivityGroupState extends State<LdAgentActivityGroup> {
 
     // Always build both layers so AnimatedSize only changes height factors.
 
-    final body =  Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final item in widget.group.items) _buildItem(context, item),
-        ],
-      
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final item in widget.group.items) _buildItem(context, item),
+      ],
     );
 
-    return LdTouchableSurface(
+    final group = LdTouchableSurface(
       onPressed: _toggle,
       disabled: !_showHeader,
       active: _userExpanded,
@@ -99,9 +98,10 @@ class _LdAgentActivityGroupState extends State<LdAgentActivityGroup> {
               initialRevealed: _showBody,
               child: LdListItemConfigProvider(
                 config: LdListItemConfig(
-                  padding: _userExpanded
-                      ? theme.pad(size: LdSize.s)
-                      : EdgeInsets.zero,
+                  // While active the body is inline, so nested list items keep
+                  // their default internal padding. Inside the expanded card
+                  // the group supplies its own padding token.
+                  padding: _userExpanded ? theme.pad(size: LdSize.s) : null,
                 ),
                 child: body,
               ),
@@ -109,6 +109,15 @@ class _LdAgentActivityGroupState extends State<LdAgentActivityGroup> {
           ],
         ),
       ),
+    );
+
+    return Padding(
+      // The expanded card owns its internal padding, so give it the same
+      // bottom gap as the other transcript items.
+      padding: EdgeInsets.only(
+        bottom: _userExpanded ? theme.paddingSize(size: LdSize.s) : 0,
+      ),
+      child: group,
     );
   }
 

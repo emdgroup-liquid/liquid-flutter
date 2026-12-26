@@ -45,10 +45,7 @@ Finder _indicator() => find.textContaining('new message');
 
 /// The pending count shown by the built-in pill, read from its [LdCounter].
 int _indicatorCount(WidgetTester tester) {
-  final pill = find.ancestor(
-    of: _indicator(),
-    matching: find.byType(LdButton),
-  );
+  final pill = find.ancestor(of: _indicator(), matching: find.byType(LdButton));
   return tester
       .widget<LdCounter>(
         find.descendant(of: pill, matching: find.byType(LdCounter)),
@@ -154,14 +151,10 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'New reply'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'New reply'),
+      ]);
 
       _expectIndicator(tester, 1);
       expect(find.text(' new messages'), findsNothing);
@@ -254,14 +247,10 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
+      ]);
 
       _expectIndicator(tester, 1);
       expect(
@@ -273,15 +262,11 @@ void main() {
       );
 
       // One more agent item while the pill is visible: the counter tracks it.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
-          const LdToolCallItem(id: 't40', name: 'search', toolCallId: 'tc40'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'First reply'),
+        const LdToolCallItem(id: 't40', name: 'search', toolCallId: 'tc40'),
+      ]);
 
       _expectIndicator(tester, 2);
     },
@@ -295,37 +280,37 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a1', markdown: 'Reply'),
-          const LdToolCallItem(id: 't1', name: 'search', toolCallId: 'tc1'),
-          const LdApprovalItem(id: 'ap1', title: 'Allow?', status: LdApprovalStatus.pending),
-          const LdReasoningItem(id: 'r1', content: 'Thinking'),
-          const LdTurnErrorItem(id: 'e1', message: 'Failed'),
-          const LdGenuiSurfaceItem(id: 'g1', surfaceId: 'surface-1'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a1', markdown: 'Reply'),
+        const LdToolCallItem(id: 't1', name: 'search', toolCallId: 'tc1'),
+        const LdApprovalItem(
+          id: 'ap1',
+          title: 'Allow?',
+          status: LdApprovalStatus.pending,
+        ),
+        const LdReasoningItem(id: 'r1', content: 'Thinking'),
+        const LdTurnErrorItem(id: 'e1', message: 'Failed'),
+        const LdGenuiSurfaceItem(id: 'g1', surfaceId: 'surface-1'),
+      ]);
 
       _expectIndicator(tester, 6);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a1', markdown: 'Reply'),
-          const LdToolCallItem(id: 't1', name: 'search', toolCallId: 'tc1'),
-          const LdApprovalItem(id: 'ap1', title: 'Allow?', status: LdApprovalStatus.pending),
-          const LdReasoningItem(id: 'r1', content: 'Thinking'),
-          const LdTurnErrorItem(id: 'e1', message: 'Failed'),
-          const LdGenuiSurfaceItem(id: 'g1', surfaceId: 'surface-1'),
-          const LdUserMessageItem(id: 'u40', text: 'User follow-up'),
-          const LdSystemPromptItem(id: 's1', content: 'Extra system prompt'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a1', markdown: 'Reply'),
+        const LdToolCallItem(id: 't1', name: 'search', toolCallId: 'tc1'),
+        const LdApprovalItem(
+          id: 'ap1',
+          title: 'Allow?',
+          status: LdApprovalStatus.pending,
+        ),
+        const LdReasoningItem(id: 'r1', content: 'Thinking'),
+        const LdTurnErrorItem(id: 'e1', message: 'Failed'),
+        const LdGenuiSurfaceItem(id: 'g1', surfaceId: 'surface-1'),
+        const LdUserMessageItem(id: 'u40', text: 'User follow-up'),
+        const LdSystemPromptItem(id: 's1', content: 'Extra system prompt'),
+      ]);
 
       _expectIndicator(tester, 6);
     },
@@ -350,18 +335,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Same id, more streamed markdown: no trigger.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ...seed.take(39),
-          const LdAgentMarkdownItem(
-            id: 'a39',
-            markdown: 'A much longer streaming answer',
-            isStreaming: true,
-          ),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ...seed.take(39),
+        const LdAgentMarkdownItem(
+          id: 'a39',
+          markdown: 'A much longer streaming answer',
+          isStreaming: true,
+        ),
+      ]);
       expect(_indicator(), findsNothing);
 
       // A tool call arrives, then only its status changes.
@@ -377,20 +358,16 @@ void main() {
       await _appendAndSettle(tester, controller, withTool);
       _expectIndicator(tester, 1);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ...withTool.take(40),
-          const LdToolCallItem(
-            id: 't40',
-            name: 'search',
-            toolCallId: 'tc40',
-            status: LdToolCallStatus.done,
-            result: 'found it',
-          ),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ...withTool.take(40),
+        const LdToolCallItem(
+          id: 't40',
+          name: 'search',
+          toolCallId: 'tc40',
+          status: LdToolCallStatus.done,
+          result: 'found it',
+        ),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -402,22 +379,16 @@ void main() {
       final controller = ScrollController();
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(
-        _conversation(controller, _seedTranscript()),
-      );
+      await tester.pumpWidget(_conversation(controller, _seedTranscript()));
       await _pumpSettled(tester);
 
       // Appends while following do not count.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       expect(_indicator(), findsNothing);
       expect(
         controller.position.pixels,
@@ -430,17 +401,13 @@ void main() {
       expect(_indicator(), findsNothing);
 
       // Only genuinely new appends count from here on.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -452,16 +419,12 @@ void main() {
     addTearDown(controller.dispose);
     await _mountAndUnpin(tester, controller);
 
-    await _appendAndSettle(
-      tester,
-      controller,
-      [
-        ..._seedTranscript(),
-        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-      ],
-    );
+    await _appendAndSettle(tester, controller, [
+      ..._seedTranscript(),
+      const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+      const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+      const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+    ]);
     _expectIndicator(tester, 3);
 
     // Scroll partway toward the newest content without entering the band.
@@ -490,16 +453,12 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       _expectIndicator(tester, 3);
 
       // Drag toward the newest content until the bottom band is reached.
@@ -519,17 +478,13 @@ void main() {
         greaterThan(80),
       );
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -543,16 +498,12 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       _expectIndicator(tester, 3);
 
       final startPixels = controller.position.pixels;
@@ -564,7 +515,11 @@ void main() {
 
       final progress =
           (controller.position.pixels - startPixels) / (target - startPixels);
-      expect(progress, greaterThan(0.5), reason: 'ease-out covers most distance early');
+      expect(
+        progress,
+        greaterThan(0.5),
+        reason: 'ease-out covers most distance early',
+      );
       expect(progress, lessThan(1.0), reason: 'animation still running');
       _expectIndicator(tester, 3);
 
@@ -581,17 +536,13 @@ void main() {
       );
 
       // Re-pinned: a later append is followed without an indicator.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ]);
       expect(_indicator(), findsNothing);
       expect(
         controller.position.pixels,
@@ -609,16 +560,12 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       _expectIndicator(tester, 3);
 
       await tester.tap(_indicator());
@@ -640,10 +587,14 @@ void main() {
       ];
       await tester.pumpWidget(_conversation(controller, grew));
       await tester.pump(); // Layout the new rows.
+      // New rows reveal from zero height; advance a frame so their growth
+      // registers in the scroll extent before asserting.
+      await tester.pump(const Duration(milliseconds: 100));
       expect(
         controller.position.maxScrollExtent,
         greaterThan(animationTarget),
-        reason: 'the append must grow the scroll extent past the animation '
+        reason:
+            'the append must grow the scroll extent past the animation '
             'target captured at tap time',
       );
 
@@ -661,14 +612,10 @@ void main() {
       expect(_indicator(), findsNothing);
 
       // Re-pinned: a later append is followed without an indicator.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ...grew,
-          const LdAgentMarkdownItem(id: 'a46', markdown: 'Reply 46'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ...grew,
+        const LdAgentMarkdownItem(id: 'a46', markdown: 'Reply 46'),
+      ]);
       expect(_indicator(), findsNothing);
       expect(
         controller.position.pixels,
@@ -686,16 +633,12 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
 
       await tester.tap(_indicator());
       await tester.pump();
@@ -721,36 +664,33 @@ void main() {
     },
   );
 
-  testWidgets('with reduced motion, tapping jumps instantly and hides at once', (
-    tester,
-  ) async {
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
-    await _mountAndUnpin(tester, controller);
+  testWidgets(
+    'with reduced motion, tapping jumps instantly and hides at once',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
 
-    await _appendAndSettle(
-      tester,
-      controller,
-      [
+      await _appendAndSettle(tester, controller, [
         ..._seedTranscript(),
         const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
         const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
         const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-      ],
-    );
-    _expectIndicator(tester, 3);
+      ]);
+      _expectIndicator(tester, 3);
 
-    await tester.tap(_indicator());
+      await tester.tap(_indicator());
 
-    // No intermediate frames: the jump already landed.
-    expect(
-      controller.position.pixels,
-      closeTo(controller.position.maxScrollExtent, 0.5),
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(_indicator(), findsNothing);
-  });
+      // No intermediate frames: the jump already landed.
+      expect(
+        controller.position.pixels,
+        closeTo(controller.position.maxScrollExtent, 0.5),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(_indicator(), findsNothing);
+    },
+  );
 
   testWidgets('emptying the transcript clears the count without counting the '
       'reseeded items', (tester) async {
@@ -758,16 +698,12 @@ void main() {
     addTearDown(controller.dispose);
     await _mountAndUnpin(tester, controller);
 
-    await _appendAndSettle(
-      tester,
-      controller,
-      [
-        ..._seedTranscript(),
-        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-      ],
-    );
+    await _appendAndSettle(tester, controller, [
+      ..._seedTranscript(),
+      const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+      const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+      const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+    ]);
     _expectIndicator(tester, 3);
 
     // Transcript reset: emptied.
@@ -780,11 +716,10 @@ void main() {
     await _appendAndSettle(tester, controller, reseeded);
     expect(_indicator(), findsNothing);
 
-    await _appendAndSettle(
-      tester,
-      controller,
-      [...reseeded, const LdAgentMarkdownItem(id: 'x1', markdown: 'New')],
-    );
+    await _appendAndSettle(tester, controller, [
+      ...reseeded,
+      const LdAgentMarkdownItem(id: 'x1', markdown: 'New'),
+    ]);
     _expectIndicator(tester, 1);
   });
 
@@ -795,39 +730,27 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       _expectIndicator(tester, 3);
 
       // Whole-transcript swap: the tracked tail 'a42' is gone.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          for (var i = 0; i < 40; i++)
-            LdUserMessageItem(id: 'n$i', text: 'Fresh $i'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        for (var i = 0; i < 40; i++)
+          LdUserMessageItem(id: 'n$i', text: 'Fresh $i'),
+      ]);
       expect(_indicator(), findsNothing);
 
       // Only appends after the new tail count.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          for (var i = 0; i < 40; i++)
-            LdUserMessageItem(id: 'n$i', text: 'Fresh $i'),
-          const LdAgentMarkdownItem(id: 'x1', markdown: 'New'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        for (var i = 0; i < 40; i++)
+          LdUserMessageItem(id: 'n$i', text: 'Fresh $i'),
+        const LdAgentMarkdownItem(id: 'x1', markdown: 'New'),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -851,7 +774,9 @@ void main() {
         LdUserMessageItem(id: 'u$i', text: 'Message $i'),
     ];
 
-    await tester.pumpWidget(_conversation(controller, items, itemBuilder: smallItemBuilder));
+    await tester.pumpWidget(
+      _conversation(controller, items, itemBuilder: smallItemBuilder),
+    );
     await _pumpSettled(tester);
     expect(controller.position.maxScrollExtent, 0);
 
@@ -882,29 +807,21 @@ void main() {
       addTearDown(controller.dispose);
       await _mountAndUnpin(tester, controller);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+      ]);
       expect(
         find.bySemanticsLabel('1 new message, scroll to bottom'),
         findsOneWidget,
       );
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ]);
       const label = '3 new messages, scroll to bottom';
       expect(find.bySemanticsLabel(label), findsOneWidget);
 
@@ -927,25 +844,16 @@ void main() {
     (tester) async {
       final controller = ScrollController();
       addTearDown(controller.dispose);
-      await _mountAndUnpin(
-        tester,
-        controller,
-        showNewMessagesIndicator: false,
-      );
+      await _mountAndUnpin(tester, controller, showNewMessagesIndicator: false);
 
       final pixelsAfterScrollUp = controller.position.pixels;
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-        showNewMessagesIndicator: false,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ], showNewMessagesIndicator: false);
 
       expect(_indicator(), findsNothing);
       expect(find.text('Reply 40'), findsNothing);
@@ -969,15 +877,10 @@ void main() {
       );
       await _pumpSettled(tester);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-        ],
-        showNewMessagesIndicator: false,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+      ], showNewMessagesIndicator: false);
 
       expect(_indicator(), findsNothing);
       expect(find.text('Reply 40'), findsOneWidget);
@@ -1059,14 +962,10 @@ void main() {
       expect(_indicator(), findsNothing);
 
       // Only appends after re-enabling count, from zero.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ...disabledBacklog,
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ...disabledBacklog,
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -1103,14 +1002,10 @@ void main() {
       expect(_indicator(), findsNothing);
 
       // The count starts fresh: only appends after re-enabling count.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ...withPending,
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-      );
+      await _appendAndSettle(tester, controller, [
+        ...withPending,
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ]);
       _expectIndicator(tester, 1);
     },
   );
@@ -1131,27 +1026,17 @@ void main() {
       // Mounting and scrolling up happen at count 0: the builder stays idle.
       expect(counts, isEmpty);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+      ], newMessagesBuilder: builder);
       expect(counts, [1]);
 
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+      ], newMessagesBuilder: builder);
       expect(counts, [1, 2]);
     },
   );
@@ -1167,16 +1052,11 @@ void main() {
       }
 
       await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+      ], newMessagesBuilder: builder);
 
       expect(find.text('CUSTOM: 2 pending'), findsOneWidget);
       expect(_indicator(), findsNothing);
@@ -1203,17 +1083,12 @@ void main() {
       }
 
       await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ], newMessagesBuilder: builder);
       expect(find.text('JUMP 3'), findsOneWidget);
 
       // Reduced motion (this file's default): the tap jumps instantly.
@@ -1229,18 +1104,13 @@ void main() {
       final invocationsAfterClear = counts.length;
 
       // Re-pinned: later appends follow without re-invoking the builder.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ], newMessagesBuilder: builder);
       expect(counts.length, invocationsAfterClear);
       expect(find.text('JUMP 4'), findsNothing);
       expect(
@@ -1263,17 +1133,12 @@ void main() {
       }
 
       await _mountAndUnpin(tester, controller, newMessagesBuilder: builder);
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+      ], newMessagesBuilder: builder);
 
       // The builder ran, but nothing indicator-like renders.
       expect(invocations, greaterThan(0));
@@ -1289,18 +1154,13 @@ void main() {
       final invocationsAtBottom = invocations;
 
       // Appends while pinned still follow, with no further invocations.
-      await _appendAndSettle(
-        tester,
-        controller,
-        [
-          ..._seedTranscript(),
-          const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
-          const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
-          const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
-          const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
-        ],
-        newMessagesBuilder: builder,
-      );
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdAgentMarkdownItem(id: 'a40', markdown: 'Reply 40'),
+        const LdAgentMarkdownItem(id: 'a41', markdown: 'Reply 41'),
+        const LdAgentMarkdownItem(id: 'a42', markdown: 'Reply 42'),
+        const LdAgentMarkdownItem(id: 'a43', markdown: 'Reply 43'),
+      ], newMessagesBuilder: builder);
       expect(invocations, invocationsAtBottom);
       expect(
         controller.position.pixels,

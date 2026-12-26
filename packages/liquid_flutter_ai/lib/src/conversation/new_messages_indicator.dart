@@ -151,7 +151,9 @@ class LdConversationNewMessagesController extends ChangeNotifier {
     var added = 0;
     for (var i = tailIndex + 1; i < items.length; i++) {
       final item = items[i];
-      if (item is! LdUserMessageItem && item is! LdSystemPromptItem) {
+      if (item is! LdUserMessageItem &&
+          item is! LdSystemPromptItem &&
+          item is! LdCompactionSummaryItem) {
         added++;
       }
     }
