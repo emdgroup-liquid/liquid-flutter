@@ -60,22 +60,32 @@ class LdReferenceChip extends StatelessWidget {
       ),
     );
 
-    final tappable = switch (onTap) {
-      null => tag,
-      final onTap => MouseRegion(
+    final tappable = LdWrapConditional(
+      condition: onTap != null,
+      builder: (context, child) => MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: tag,
+          child: child,
         ),
       ),
+      child: tag,
+    );
+
+    final tooltipMessage = switch (reference) {
+      LdFileReference(:final path) => path,
+      LdTextReference() => null,
     };
 
-    final content = switch (reference) {
-      LdFileReference(:final path) => Tooltip(message: path, child: tappable),
-      LdTextReference() => tappable,
-    };
+    final content = LdWrapConditional(
+      condition: tooltipMessage != null,
+      builder: (context, child) => Tooltip(
+        message: tooltipMessage!,
+        child: child,
+      ),
+      child: tappable,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -18,8 +18,6 @@ class ReferenceSyntax extends InlineSyntax {
     final pos = startMatchPos ?? parser.pos;
     if (pos >= parser.source.length) return false;
     if (parser.source.codeUnitAt(pos) != $at) return false;
-    // File references inside link text are left as literal text.
-    if (parser.hasOpenLink) return false;
 
     final match = ReferenceScanner.matchAt(parser.source, pos);
     if (match == null) return false;

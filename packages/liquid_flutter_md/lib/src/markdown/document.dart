@@ -99,8 +99,50 @@ class Document {
   ///
   /// [baseOffset] is added to all source offsets produced by [InlineParser],
   /// allowing callers to map inline positions back to the original document.
-  List<Node> parseInline(String text, {int baseOffset = 0}) =>
-      InlineParser(text, this, baseOffset: baseOffset).parse();
+  List<Node> parseInline(String text, {int baseOffset = 0}) {
+    final nodes = InlineParser(text, this, baseOffset: baseOffset).parse();
+    _unwrapReferencesInLinks(nodes);
+    return nodes;
+  }
+
+  /// Replaces parsed file-reference elements inside actual link text with
+  /// their literal token text.
+  ///
+  /// Whether an opening bracket belongs to a link is only known once its
+  /// closing bracket resolves, so reference tokens are parsed while scanning
+  /// and then restored to plain text for links that actually resolve.
+  static void _unwrapReferencesInLinks(List<Node> nodes) {
+    for (final node in nodes) {
+      if (node is! Element || node.children == null) continue;
+      if (node.tag == 'a') {
+        final unwrapped = _unwrapReferenceElements(node.children!);
+        node.children!.setAll(0, unwrapped);
+      } else {
+        _unwrapReferencesInLinks(node.children!);
+      }
+    }
+  }
+
+  static List<Node> _unwrapReferenceElements(List<Node> nodes) {
+    final result = <Node>[];
+    for (final node in nodes) {
+      if (node is Element && node.tag == 'ld-ref') {
+        final text = Text(node.textContent);
+        if (node.sourceOffset != null) text.sourceOffset = node.sourceOffset;
+        if (node.sourceLength != null) text.sourceLength = node.sourceLength;
+        result.add(text);
+      } else if (node is Element &&
+          node.children != null &&
+          node.children!.isNotEmpty) {
+        final unwrapped = _unwrapReferenceElements(node.children!);
+        node.children!.setAll(0, unwrapped);
+        result.add(node);
+      } else {
+        result.add(node);
+      }
+    }
+    return result;
+  }
 
   void _parseInlineContent(List<Node> nodes, {bool parseReferences = true}) {
     for (var i = 0; i < nodes.length; i++) {

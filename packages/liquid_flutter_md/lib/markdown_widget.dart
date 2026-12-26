@@ -1053,16 +1053,18 @@ InlineSpan _buildReferenceSpan(
   final child = builder(context, reference);
   if (child == null) return TextSpan(text: literalToken);
   final onReferenceTap = options.onReferenceTap;
-  final Widget widget = onReferenceTap == null
-      ? child
-      : MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onReferenceTap(reference),
-            child: child,
-          ),
-        );
+  final Widget widget = LdWrapConditional(
+    condition: onReferenceTap != null,
+    builder: (context, child) => MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onReferenceTap!(reference),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
   return WidgetSpan(alignment: PlaceholderAlignment.middle, child: widget);
 }
 

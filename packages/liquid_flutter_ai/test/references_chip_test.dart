@@ -220,6 +220,48 @@ void main() {
     expect(paragraph.didExceedMaxLines, isTrue);
   });
 
+  testWidgets('toggling onTap and reference kind updates wrappers safely', (
+    tester,
+  ) async {
+    var taps = 0;
+    Widget build({required LdReference reference, VoidCallback? onTap}) {
+      return _wrap(
+        Center(
+          child: LdReferenceChip(
+            key: const ValueKey('chip'),
+            reference: reference,
+            onTap: onTap,
+          ),
+        ),
+      );
+    }
+
+    const file = LdFileReference(path: 'lib/src/event.tl', line: 19);
+    const text = LdTextReference(messageId: 'msg-1', excerpt: 'quoted');
+
+    await tester.pumpWidget(build(reference: file, onTap: () => taps++));
+    expect(find.byType(Tooltip), findsOneWidget);
+    await tester.tap(find.text('event.tl (19)'));
+    await tester.pump();
+    expect(taps, 1);
+
+    await tester.pumpWidget(build(reference: file));
+    expect(find.byType(Tooltip), findsOneWidget);
+    await tester.tap(find.text('event.tl (19)'));
+    await tester.pump();
+    expect(taps, 1);
+
+    await tester.pumpWidget(build(reference: text, onTap: () => taps++));
+    expect(find.byType(Tooltip), findsNothing);
+    await tester.tap(find.text('quoted'));
+    await tester.pump();
+    expect(taps, 2);
+
+    await tester.pumpWidget(build(reference: text));
+    expect(find.byType(Tooltip), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('RTL layout keeps the file path readable with LTR direction', (
     tester,
   ) async {

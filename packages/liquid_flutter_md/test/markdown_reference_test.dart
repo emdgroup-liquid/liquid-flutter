@@ -288,6 +288,81 @@ void main() {
         expect(anchor.attributes['href'], 'https://example.com');
       });
 
+      test('reference link text leaves tokens untouched', () {
+        final paragraph =
+            _parseWithReferences(
+                  '[see @lib/a.dart:19][ref]\n\n'
+                  '[ref]: https://example.com\n',
+                ).single
+                as md.Element;
+        expect(_descendants(paragraph, 'ld-ref'), isEmpty);
+        final anchor = _descendants(paragraph, 'a').single;
+        expect(anchor.textContent, 'see @lib/a.dart:19');
+        expect(anchor.attributes['href'], 'https://example.com');
+      });
+
+      test('image alt text leaves tokens untouched', () {
+        final paragraph =
+            _parseWithReferences(
+                  '![see @lib/a.dart:19](https://example.com/image.png)',
+                ).single
+                as md.Element;
+        expect(_descendants(paragraph, 'ld-ref'), isEmpty);
+        final image = _descendants(paragraph, 'img').single;
+        expect(image.attributes['alt'], 'see @lib/a.dart:19');
+        expect(
+          image.attributes['src'],
+          'https://example.com/image.png',
+        );
+      });
+
+      test('unclosed opening bracket does not hide later file tokens', () {
+        const source = 'a [broken link see @lib/a.dart:19';
+        final paragraph = _parseWithReferences(source).single as md.Element;
+        final elements = _descendants(paragraph, 'ld-ref').toList();
+        expect(elements, hasLength(1));
+        expect(elements.single.attributes['path'], 'lib/a.dart');
+        expect(elements.single.attributes['line'], '19');
+        expect(paragraph.textContent, source);
+      });
+
+      test('unclosed image bracket does not hide later file tokens', () {
+        const source = '![alt see @lib/a.dart:19';
+        final paragraph = _parseWithReferences(source).single as md.Element;
+        final elements = _descendants(paragraph, 'ld-ref').toList();
+        expect(elements, hasLength(1));
+        expect(elements.single.attributes['path'], 'lib/a.dart');
+        expect(elements.single.attributes['line'], '19');
+        expect(paragraph.textContent, source);
+      });
+
+      test('unresolved shortcut link does not hide file tokens', () {
+        const source = '[see @lib/a.dart:19]';
+        final paragraph = _parseWithReferences(source).single as md.Element;
+        final elements = _descendants(paragraph, 'ld-ref').toList();
+        expect(elements, hasLength(1));
+        expect(elements.single.attributes['path'], 'lib/a.dart');
+        expect(elements.single.attributes['line'], '19');
+        expect(paragraph.textContent, source);
+      });
+
+      test('unclosed bracket before inline link still parses link text '
+          'and later tokens', () {
+        const source =
+            'a [broken [see @lib/a.dart:19](https://example.com) '
+            'then @lib/b.dart';
+        final paragraph = _parseWithReferences(source).single as md.Element;
+        final elements = _descendants(paragraph, 'ld-ref').toList();
+        expect(elements, hasLength(1));
+        expect(elements.single.attributes['path'], 'lib/b.dart');
+        final anchor = _descendants(paragraph, 'a').single;
+        expect(anchor.textContent, 'see @lib/a.dart:19');
+        expect(
+          paragraph.textContent,
+          'a [broken see @lib/a.dart:19 then @lib/b.dart',
+        );
+      });
+
       test('link destination leaves tokens untouched', () {
         final paragraph =
             _parseWithReferences('[x](@lib/a.dart:19)').single as md.Element;

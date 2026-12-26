@@ -19,6 +19,31 @@ Widget _withTheme(Widget child) {
   );
 }
 
+class _ReferenceStateProbe extends StatefulWidget {
+  const _ReferenceStateProbe({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_ReferenceStateProbe> createState() => _ReferenceStateProbeState();
+}
+
+class _ReferenceStateProbeState extends State<_ReferenceStateProbe> {
+  int _builds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _builds++;
+    return Text('probe:$_builds');
+  }
+}
+
 void main() {
   testWidgets('renders flat list as rich text', (tester) async {
     await tester.pumpWidget(
@@ -530,6 +555,36 @@ void main() {
 
       expect(find.text('direct-chip'), findsOneWidget);
       expect(built, [const LdFileReference(path: 'lib/a.dart', line: 19)]);
+    });
+
+    testWidgets('toggling onReferenceTap preserves the reference widget state', (
+      tester,
+    ) async {
+      var probeInits = 0;
+      Widget build({required bool tappable}) {
+        return _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19',
+            parseReferences: true,
+            referenceBuilder: (context, reference) => _ReferenceStateProbe(
+              onInit: () => probeInits++,
+            ),
+            onReferenceTap: tappable ? (_) {} : null,
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(tappable: false));
+      expect(find.text('probe:1'), findsOneWidget);
+      expect(probeInits, 1);
+
+      await tester.pumpWidget(build(tappable: true));
+      expect(find.text('probe:2'), findsOneWidget);
+      expect(probeInits, 1);
+
+      await tester.pumpWidget(build(tappable: false));
+      expect(find.text('probe:3'), findsOneWidget);
+      expect(probeInits, 1);
     });
   });
 }
