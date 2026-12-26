@@ -1,3 +1,39 @@
+## 23.0.0-27
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **monkey:** detect side-by-side chrome from rendered master app bar ([40a6831](commit/40a6831))
+- **md:** continue task lists when pressing Enter ([0927bea](commit/0927bea))
+- handle optimistic updates for detached list items ([#243](issues/243)) ([f01d681](commit/f01d681))
+- size app bar container to multi-panel panel bounds ([#246](issues/246)) ([dddb9f3](commit/dddb9f3))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Param added in default constructor: `masterAppBarOwnership` (named, required)
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ➕ Methods annotation added: `rollbackItemUpdate` (@override), `scheduleItemUpdate` (@override)
+
+**`class` _AppBarFrameState** ([lib/src/appbar/appbar_frame.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f5dae86f88f57d7eacd239b0beba44a7a95e301f01ff1dd11b53d1ec43864c92))
+- ❇️ Param added in method `_containerPadding`: `parentMetrics` (positional, required)
+
+**`class` _LdAppBarWidgetState** ([lib/src/appbar/appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-3fa4ae735c9f6ca4c26ac958e08eaa30e2da735b6e0f0ed00665eb6c2b2bb49f))
+- ❇️ Property added: `_ownershipReporter`
+
+**`class` _LdMonkeyShellState<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Property added: `_masterAppBarOwnership`
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Property added: `masterAppBarOwnership`
+- ❌ Method removed: `_masterOwnsDrawerToggle`
+
 ## 23.0.0-26
 Released on: 12/26/2026, changelog automatically generated.
 
