@@ -2,6 +2,12 @@
 
 ### Features
 
+- Add `LdReferenceEditingController` for composing prompts with inline
+  reference chips: renders parsed references as `LdReferenceChip` spans with a
+  flat-text invariant, inserts file and quoted-text references with separator
+  and parse validation, removes whole tokens atomically on Backspace/Delete and
+  overlapping edits, supports chip dismissal, and exposes a cached,
+  deduplicated `references` list.
 - Add `LdReferenceChip` for rendering parsed prompt references inline: file
   references show the basename with line or line range and keep the full path
   in a tooltip; quoted-text references show a quote icon and excerpt. The chip

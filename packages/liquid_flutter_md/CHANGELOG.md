@@ -2,6 +2,8 @@
 
 ### Features
 
+- Export `ReferenceScanner` and `ReferenceMatch` for offset-aware reference
+  consumers such as the compose editing controller.
 - Add inline prompt references: `LdReference` (`LdFileReference`,
   `LdTextReference`) grammar and token parsing, `ReferenceSyntax` in a new
   `ExtensionSet.gitHubWebWithReferences`, and opt-in `LdMarkdown` rendering via

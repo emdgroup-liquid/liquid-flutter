@@ -16,6 +16,7 @@ export 'src/conversation/approval_actions.dart';
 export 'src/conversation/appear.dart';
 export 'src/compose/compose_bar.dart';
 export 'src/references/ld_reference_chip.dart';
+export 'src/references/ld_reference_editing_controller.dart';
 export 'package:cross_file/cross_file.dart' show XFile;
 export 'package:liquid_flutter_md/liquid_flutter_md.dart'
     show LdReference, LdFileReference, LdTextReference;
