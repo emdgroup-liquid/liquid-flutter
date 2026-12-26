@@ -693,6 +693,129 @@ void main() {
       });
     });
 
+    group('detached item updates', () {
+      LdListController<_TestItem, int> createDetachedRepository({
+        required Future<_TestItem?> Function(BuildContext context, int id, _TestItem newItem) updateItem,
+      }) {
+        return LdListController.fromModel(
+          LdCallbackModel<_TestItem, int, _TestItem, _TestItem>(
+            pageSize: 1,
+            fetchListWithParameters: (parameters) async => LdListPage<_TestItem>(
+              newItems: parameters.offset == 0 ? [_TestItem(1, 'Item 1', 10)] : [],
+              hasMore: false,
+              total: 1,
+            ),
+            getById: (context, id) async => _TestItem(id, 'Detached $id', id * 10),
+            getOffsetByIdFn: (parameters) async => null,
+            updateItem: updateItem,
+            autoCache: false,
+            autoInvalidateCache: false,
+          ),
+        );
+      }
+
+      testWidgets('marks detached item updating with optimistic value and confirms server value', (tester) async {
+        final updateGate = Completer<void>();
+        final repository = createDetachedRepository(
+          updateItem: (context, id, newItem) async {
+            await updateGate.future;
+            return newItem.copyWith(name: 'Server $id');
+          },
+        );
+
+        final ctx = await _pumpAndGetContext(tester);
+        await _loadRepository(tester, repository, ctx);
+        await repository.loadViewingItem(ctx, 99);
+        expect(repository.detachedItemsById[99]?.state, equals(LdPaginatorItemState.loaded));
+
+        final updateFuture = repository.model.update(ctx, 99, _TestItem(99, 'Optimistic 99', 990));
+        await tester.pump();
+
+        final inFlight = repository.getItemById(99);
+        expect(inFlight?.state, equals(LdPaginatorItemState.updating));
+        expect(inFlight?.value?.name, equals('Optimistic 99'));
+        expect(inFlight?.previousValue?.name, equals('Detached 99'));
+        expect(repository.detachedItemsById[99]?.state, equals(LdPaginatorItemState.updating));
+
+        updateGate.complete();
+        final result = await updateFuture;
+        await tester.pump();
+
+        expect(result?.name, equals('Server 99'));
+        final confirmed = repository.getItemById(99);
+        expect(confirmed?.state, equals(LdPaginatorItemState.loaded));
+        expect(confirmed?.value?.name, equals('Server 99'));
+        expect(repository.detachedItemsById[99]?.value?.name, equals('Server 99'));
+      });
+
+      testWidgets('rolls back detached item to pre-update value on persist failure', (tester) async {
+        final repository = createDetachedRepository(
+          updateItem: (context, id, newItem) async {
+            throw Exception('Update failed');
+          },
+        );
+
+        final ctx = await _pumpAndGetContext(tester);
+        await _loadRepository(tester, repository, ctx);
+        await repository.loadViewingItem(ctx, 99);
+
+        await expectLater(
+          () => repository.model.update(ctx, 99, _TestItem(99, 'Optimistic 99', 111)),
+          throwsException,
+        );
+        await tester.pump();
+
+        final item = repository.getItemById(99);
+        expect(item?.state, equals(LdPaginatorItemState.loaded));
+        expect(item?.value?.name, equals('Detached 99'));
+        expect(item?.value?.value, equals(990));
+        expect(repository.detachedItemsById[99]?.state, equals(LdPaginatorItemState.loaded));
+        expect(repository.detachedItemsById[99]?.value?.name, equals('Detached 99'));
+      });
+
+      testWidgets('completes when refresh clears detached map during in-flight update', (tester) async {
+        final updateGate = Completer<void>();
+        final repository = createDetachedRepository(
+          updateItem: (context, id, newItem) async {
+            await updateGate.future;
+            return newItem.copyWith(name: 'Server $id');
+          },
+        );
+
+        final ctx = await _pumpAndGetContext(tester);
+        await _loadRepository(tester, repository, ctx);
+        await repository.loadViewingItem(ctx, 99);
+
+        final updateFuture = repository.model.update(ctx, 99, _TestItem(99, 'Optimistic 99', 990));
+        await tester.pump();
+        expect(repository.detachedItemsById[99]?.state, equals(LdPaginatorItemState.updating));
+
+        await repository.refreshList(context: ctx, reason: LdFetchReason.refresh);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        expect(repository.detachedItemsById.containsKey(99), isFalse);
+
+        updateGate.complete();
+        await expectLater(updateFuture, completes);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        expect(repository.hasError, isFalse);
+      });
+
+      testWidgets('confirmItemUpdate for an unknown item is a no-op', (tester) async {
+        final repository = createDetachedRepository(
+          updateItem: (context, id, newItem) async => newItem,
+        );
+
+        final ctx = await _pumpAndGetContext(tester);
+        await _loadRepository(tester, repository, ctx);
+
+        expect(
+          () => repository.confirmItemUpdate(12345, _TestItem(12345, 'Unknown', 1)),
+          returnsNormally,
+        );
+        expect(repository.getItemById(12345), isNull);
+      });
+    });
+
     group('refresh behavior', () {
       testWidgets('refreshList ignores a fetch error after disposal', (tester) async {
         final repository = createRepository();

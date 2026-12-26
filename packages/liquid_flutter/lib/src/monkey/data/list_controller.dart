@@ -157,6 +157,39 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
   }
 
   @override
+  void scheduleItemUpdate(IdType id, T? newValue) {
+    if (_isDetached(id)) {
+      final item = _detachedItemsById[id]!;
+      final updated = LdPaginatorItem<T>(
+        value: newValue ?? item.value,
+        state: LdPaginatorItemState.updating,
+        previousValue: item.previousValue ?? item.value,
+      );
+      _detachedItemsById[id] = updated;
+      notifyItemUpdated(updated);
+      return;
+    }
+    super.scheduleItemUpdate(id, newValue);
+  }
+
+  @override
+  Future<void> rollbackItemUpdate(IdType id, {T? newValue}) async {
+    final detachedItem = _detachedItemsById[id];
+    if (detachedItem != null && super.getItemById(id) == null) {
+      if (detachedItem.state == LdPaginatorItemState.updating) {
+        final restored = LdPaginatorItem<T>(
+          value: newValue ?? detachedItem.previousValue ?? detachedItem.value,
+          state: LdPaginatorItemState.loaded,
+        );
+        _detachedItemsById[id] = restored;
+        notifyItemUpdated(restored);
+      }
+      return;
+    }
+    await super.rollbackItemUpdate(id, newValue: newValue);
+  }
+
+  @override
   void confirmItemUpdate(IdType id, T? newValue) {
     final detachedItem = _detachedItemsById[id];
     if (detachedItem != null) {
@@ -180,11 +213,19 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
         super.confirmItemUpdate(id, newValue);
       } else {
         // Sub-case A: item is only in the detached map.
-        _detachedItemsById[id] = LdPaginatorItem<T>(
+        final confirmed = LdPaginatorItem<T>(
           value: newValue ?? detachedItem.value,
           state: LdPaginatorItemState.loaded,
         );
+        _detachedItemsById[id] = confirmed;
+        notifyItemUpdated(confirmed);
       }
+      return;
+    }
+    if (super.getItemById(id) == null) {
+      // The item is not known to this controller anymore (for example a
+      // refresh cleared the detached map while the update was in flight).
+      // The persist already succeeded, so there is nothing left to confirm.
       return;
     }
     super.confirmItemUpdate(id, newValue);
