@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/bubbles/stream_reveal.dart';
+import 'package:liquid_flutter_ai/src/references/ld_reference_capture.dart';
 import 'package:liquid_flutter_ai/src/references/ld_reference_chip.dart';
 import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 
@@ -28,6 +29,18 @@ class LdAgentMarkdownReply extends StatelessWidget {
   /// Called when a rendered reference in [markdown] is tapped.
   final void Function(LdReference reference)? onReferenceTap;
 
+  /// Called when a text selection in [markdown] is captured as a quoted-text
+  /// reference.
+  ///
+  /// When set, the reply renders [LdReferenceCapture] instead of its own
+  /// [SelectionArea].
+  final ValueChanged<LdTextReference>? onAddReference;
+
+  /// Message id embedded in references captured from this reply.
+  ///
+  /// Used when [onAddReference] is set; defaults to an empty id when omitted.
+  final String? messageId;
+
   const LdAgentMarkdownReply({
     super.key,
     required this.markdown,
@@ -35,12 +48,30 @@ class LdAgentMarkdownReply extends StatelessWidget {
     this.animateAppear = true,
     this.referenceBuilder,
     this.onReferenceTap,
+    this.onAddReference,
+    this.messageId,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final animate = animateAppear || isStreaming;
+    final content = LdMarkdown(
+      data: markdown,
+      parseReferences: true,
+      referenceBuilder:
+          referenceBuilder ??
+          (context, reference) => LdReferenceChip(reference: reference),
+      onReferenceTap: onReferenceTap,
+    );
+    final selectable = switch (onAddReference) {
+      final onAdd? => LdReferenceCapture(
+        messageId: messageId ?? '',
+        onAddReference: onAdd,
+        child: content,
+      ),
+      null => SelectionArea(child: content),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -60,20 +91,7 @@ class LdAgentMarkdownReply extends StatelessWidget {
             initialRevealed: !animate,
             child: LdStreamReveal(
               active: isStreaming,
-              child: SizedBox(
-                width: double.infinity,
-                child: SelectionArea(
-                  child: LdMarkdown(
-                    data: markdown,
-                    parseReferences: true,
-                    referenceBuilder:
-                        referenceBuilder ??
-                        (context, reference) =>
-                            LdReferenceChip(reference: reference),
-                    onReferenceTap: onReferenceTap,
-                  ),
-                ),
-              ),
+              child: SizedBox(width: double.infinity, child: selectable),
             ).insetBottom(size: LdSize.s),
           ),
       ],

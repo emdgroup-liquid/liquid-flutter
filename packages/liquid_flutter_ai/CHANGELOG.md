@@ -2,6 +2,13 @@
 
 ### Features
 
+- Add `LdReferenceCapture` to turn a text selection into a quoted-text
+  reference: it owns the `SelectionArea`, snapshots the selected text, appends
+  an "Add reference" item to the selection context menu, and binds a
+  configurable shortcut (default `Cmd/Ctrl+L`) above the selection region.
+  `LdAgentMarkdownReply` gains `onAddReference` and optional `messageId` to use
+  it instead of its own `SelectionArea`, and `LdConversation.onAddReference`
+  forwards through `defaultItemBuilder` with each agent item's id.
 - Render reference chips in the transcript: `LdAgentMarkdownReply` and
   `LdUserBubble` now parse references via `LdMarkdown(parseReferences: true)`,
   default to `LdReferenceChip`, and accept optional `referenceBuilder` and

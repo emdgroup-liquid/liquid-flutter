@@ -92,6 +92,13 @@ class LdConversation extends StatefulWidget {
   /// tapped. Forwarded alongside [referenceBuilder].
   final void Function(LdReference reference)? onReferenceTap;
 
+  /// Called when a text selection in an agent markdown item is captured as a
+  /// quoted-text reference.
+  ///
+  /// Agent markdown items are wired automatically with their item id as the
+  /// reference's `messageId`.
+  final ValueChanged<LdTextReference>? onAddReference;
+
   /// When set and greater than 0, items before this index are hidden until the
   /// user reveals them via the built-in control at the oldest end of the list.
   final int? hideBeforeIndex;
@@ -143,6 +150,7 @@ class LdConversation extends StatefulWidget {
     this.onToolCallPressed,
     this.referenceBuilder,
     this.onReferenceTap,
+    this.onAddReference,
     this.hideBeforeIndex,
     this.empty,
     this.header,
@@ -166,6 +174,7 @@ class LdConversation extends StatefulWidget {
     Widget? Function(BuildContext context, LdReference reference)?
     referenceBuilder,
     void Function(LdReference reference)? onReferenceTap,
+    ValueChanged<LdTextReference>? onAddReference,
   }) {
     // True only for pieces appended after the transcript was first shown.
     final isNew = LdConversationEntrance.isNewOf(context);
@@ -203,6 +212,8 @@ class LdConversation extends StatefulWidget {
           animateAppear: isNew,
           referenceBuilder: referenceBuilder,
           onReferenceTap: onReferenceTap,
+          onAddReference: onAddReference,
+          messageId: item.id,
         ),
       LdToolCallItem() =>
         toolCallOverride?.call(item)?.call(context) ??
@@ -500,6 +511,7 @@ class _LdConversationState extends State<LdConversation> {
     final onToolCallPressed = widget.onToolCallPressed;
     final referenceBuilder = widget.referenceBuilder;
     final onReferenceTap = widget.onReferenceTap;
+    final onAddReference = widget.onAddReference;
 
     Widget resolvedItemBuilder(
       BuildContext context,
@@ -528,6 +540,7 @@ class _LdConversationState extends State<LdConversation> {
               onToolCallPressed: onToolCallPressed,
               referenceBuilder: referenceBuilder,
               onReferenceTap: onReferenceTap,
+              onAddReference: onAddReference,
             );
           },
         ),
