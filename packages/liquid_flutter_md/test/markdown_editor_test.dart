@@ -686,6 +686,72 @@ void main() {
         expect(ctrl.text, '* item\n* ');
       });
 
+      test('continues unchecked task list with -', () {
+        final ctrl = LdMarkdownEditingController(text: '- [ ] something');
+        addTearDown(ctrl.dispose);
+        ctrl.selection = const TextSelection.collapsed(offset: 15);
+
+        insertNewlineAtCursor(ctrl);
+
+        expect(ctrl.text, '- [ ] something\n- [ ] ');
+        expect(ctrl.selection.baseOffset, 22);
+      });
+
+      test('continues checked task list with -', () {
+        final ctrl = LdMarkdownEditingController(text: '- [x] something');
+        addTearDown(ctrl.dispose);
+        ctrl.selection = const TextSelection.collapsed(offset: 15);
+
+        insertNewlineAtCursor(ctrl);
+
+        expect(ctrl.text, '- [x] something\n- [x] ');
+        expect(ctrl.selection.baseOffset, 22);
+      });
+
+      test('continues task list with * and + markers', () {
+        final star = LdMarkdownEditingController(text: '* [ ] star');
+        addTearDown(star.dispose);
+        star.selection = const TextSelection.collapsed(offset: 10);
+        insertNewlineAtCursor(star);
+        expect(star.text, '* [ ] star\n* [ ] ');
+
+        final plus = LdMarkdownEditingController(text: '+ [x] plus');
+        addTearDown(plus.dispose);
+        plus.selection = const TextSelection.collapsed(offset: 10);
+        insertNewlineAtCursor(plus);
+        expect(plus.text, '+ [x] plus\n+ [x] ');
+      });
+
+      test('continues indented task list item preserving indentation', () {
+        final ctrl = LdMarkdownEditingController(text: '  - [ ] nested');
+        addTearDown(ctrl.dispose);
+        ctrl.selection = const TextSelection.collapsed(offset: 14);
+
+        insertNewlineAtCursor(ctrl);
+
+        expect(ctrl.text, '  - [ ] nested\n  - [ ] ');
+      });
+
+      test('removes empty unchecked task list item', () {
+        final ctrl = LdMarkdownEditingController(text: '- [ ] ');
+        addTearDown(ctrl.dispose);
+        ctrl.selection = const TextSelection.collapsed(offset: 6);
+
+        insertNewlineAtCursor(ctrl);
+
+        expect(ctrl.text, '');
+      });
+
+      test('removes empty checked task list item', () {
+        final ctrl = LdMarkdownEditingController(text: '- [x] ');
+        addTearDown(ctrl.dispose);
+        ctrl.selection = const TextSelection.collapsed(offset: 6);
+
+        insertNewlineAtCursor(ctrl);
+
+        expect(ctrl.text, '');
+      });
+
       test('continues ordered list', () {
         final ctrl = LdMarkdownEditingController(text: '1. item');
         addTearDown(ctrl.dispose);
