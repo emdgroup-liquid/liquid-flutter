@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
 import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/monkey/intents.dart';
 import 'package:provider/provider.dart';
@@ -56,6 +57,8 @@ class LdDrawerLayout extends StatefulWidget {
 }
 
 class LdDrawerLayoutState extends State<LdDrawerLayout> {
+  final Object _drawerScopeId = Object();
+
   LocalHistoryEntry? _historyEntry;
 
   bool _panelVisible = false;
@@ -225,10 +228,11 @@ class LdDrawerLayoutState extends State<LdDrawerLayout> {
 
             // A non-collapsible drawer is pinned open while side-by-side.
             final effectivePanelVisible = (!widget.collapsible && _isSideBySide) || _panelVisible;
-            final drawerState = LdDrawerState(
+            final drawerState = LdScopedDrawerState(
               isOpen: effectivePanelVisible,
               isSideBySide: _isSideBySide,
               isCollapsible: widget.collapsible,
+              scope: _drawerScopeId,
             );
 
             return Stack(
@@ -248,14 +252,14 @@ class LdDrawerLayoutState extends State<LdDrawerLayout> {
                   dampingCoefficient: 9,
                   panel: Provider.value(
                     value: LdDrawerSlot.drawer,
-                    child: Provider.value(
+                    child: Provider<LdDrawerState>.value(
                       value: drawerState,
                       child: widget.drawer,
                     ),
                   ),
                   body: Provider.value(
                     value: LdDrawerSlot.body,
-                    child: Provider.value(
+                    child: Provider<LdDrawerState>.value(
                       value: drawerState,
                       child: widget.body,
                     ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
 import 'package:liquid_flutter/src/monkey/intents.dart';
 
 import 'package:provider/provider.dart';
@@ -137,6 +138,44 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
     };
   }
 
+  bool _masterOwnsDrawerToggle(BuildContext context) {
+    if (masterPage is! LdMonkeyMasterPage) {
+      return false;
+    }
+
+    final masterAppBarConfig = context.watch<LdMonkeyMasterAppbarConfig?>()?.appbarConfig;
+    final appBarConfig = context.watch<LdAppBarConfig?>();
+    final implyFeatures = masterAppBarConfig?.implyFeatures ?? appBarConfig?.implyFeatures;
+
+    return implyFeatures == null || implyFeatures.contains(LdAppBarImpliedFeature.drawerToggle);
+  }
+
+  Widget _buildDetailPanel(BuildContext context, Widget child) {
+    final drawerScope = switch (context.read<LdDrawerState?>()) {
+      LdScopedDrawerState(scope: final scope) => scope,
+      _ => null,
+    };
+    if (drawerScope == null || !_masterOwnsDrawerToggle(context)) {
+      return child;
+    }
+
+    final inheritedFeatures = context.watch<LdAppBarImpliedFeatures?>()?.features ?? const <LdAppBarImpliedFeature>{};
+
+    return Provider<LdAppBarImpliedFeatures>.value(
+      // The standard master app bar owns the drawer toggle while both
+      // panels are visible. Suppress the detail app bar's duplicate without
+      // affecting stacked layouts or nested drawers.
+      value: LdScopedAppBarImpliedFeatures(
+        features: {
+          ...inheritedFeatures,
+          LdAppBarImpliedFeature.drawerToggle,
+        },
+        drawerToggleScope: drawerScope,
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -147,9 +186,6 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
         final effectiveLayout = _getEffectiveLayoutMode(showingDetail, constraints);
 
         final routeConfig = context.watch<LdMonkeyRouteConfig<T, IdType>>();
-
-        final inheritedImpliedFeatures =
-            context.watch<LdAppBarImpliedFeatures?>()?.features ?? const <LdAppBarImpliedFeature>{};
 
         final location = GoRouter.of(context).routerDelegate.state.name;
 
@@ -199,17 +235,9 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                     panelPosition: LdPanelPosition.right,
                     initialPanelFraction: detailPanelFraction,
                     body: masterPage,
-                    panel: Provider<LdAppBarImpliedFeatures>.value(
-                      // The master app bar owns the drawer toggle while both
-                      // panels are visible. Suppress the detail app bar's
-                      // duplicate without affecting stacked layouts.
-                      value: LdAppBarImpliedFeatures(
-                        features: {
-                          ...inheritedImpliedFeatures,
-                          LdAppBarImpliedFeature.drawerToggle,
-                        },
-                      ),
-                      child: PreventAutoFocus(
+                    panel: _buildDetailPanel(
+                      context,
+                      PreventAutoFocus(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             border: Border(
