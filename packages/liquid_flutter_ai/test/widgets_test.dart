@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 Widget _wrap(Widget child) {
   return LdThemeProvider(
@@ -331,6 +332,73 @@ void main() {
     await tester.pump();
 
     expect(sent, 'hello');
+  });
+
+  testWidgets(
+      'LdComposeBar in a narrow right panel uses the panel width for container sizing',
+      (tester) async {
+    const layoutWidth = 969.0;
+    const panelWidth = 439.0;
+    const containerMaxWidth = 768.0;
+    LdAppBarMetrics? metrics;
+
+    final theme = LdTheme()
+      ..sizingConfig = LdSizingConfig(containerMaxWidth: containerMaxWidth);
+
+    await tester.binding.setSurfaceSize(const Size(layoutWidth, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      LdThemeProvider(
+        theme: theme,
+        child: MaterialApp(
+          localizationsDelegates: const [LiquidLocalizations.delegate],
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(size: Size(layoutWidth, 800)),
+              child: SizedBox(
+                width: layoutWidth,
+                height: 800,
+                child: LdMultiPanelLayout(
+                  mode: LdMultiPanelLayoutMode.sideBySide,
+                  panelPosition: LdPanelPosition.right,
+                  panelWidth: panelWidth,
+                  initialPanelVisible: true,
+                  body: const SizedBox.expand(),
+                  panel: LdComposeBar(
+                    child: Builder(
+                      builder: (context) {
+                        metrics = context.watch<LdAppBarMetrics?>();
+                        return const SizedBox.expand();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(metrics, isNotNull);
+
+    final normalPadding =
+        LdTheme.of(tester.element(find.byType(LdComposeBar))).pad(size: LdSize.m);
+
+    // Only the normal bar padding may be applied as own margin; the old bug
+    // added (layoutWidth - containerMaxWidth) / 2 of centering on top.
+    expect(metrics!.configuredInsets.left, closeTo(normalPadding.left, 0.5));
+    expect(metrics!.configuredInsets.right, closeTo(normalPadding.right, 0.5));
+
+    // The panel offset must still be applied as a system inset so the bar is
+    // positioned inside the visible panel strip.
+    expect(
+      metrics!.systemInsets.left,
+      closeTo(layoutWidth - panelWidth, 0.5),
+    );
+    expect(metrics!.systemInsets.right, closeTo(0, 0.5));
   });
 
   testWidgets('LdComposeBar keeps input focus after tapping send', (
