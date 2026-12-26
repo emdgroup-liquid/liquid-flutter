@@ -1,3 +1,137 @@
+## 0.0.1-10
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **references:** address cycle 2 review findings ([80d7c92](commit/80d7c92))
+- **references:** address cycle 1 review findings ([f97503b](commit/f97503b))
+- **liquid_flutter_ai:** show click cursor on reference chip dismiss ([97d1ee3](commit/97d1ee3))
+- **liquid_flutter_ai:** compact reference chips and keep boundary edits safe ([ad97a9e](commit/ad97a9e))
+### Features
+
+- **liquid_flutter_md:** add inline prompt references grammar and rendering ([a22b9f5](commit/a22b9f5))
+- **liquid_flutter_ai:** capture selected reply text as a reference ([390a122](commit/390a122))
+- **liquid_flutter_ai:** render reference chips in the transcript ([3e4afb9](commit/3e4afb9))
+- **liquid_flutter_ai:** add LdReferenceEditingController ([f3b915a](commit/f3b915a))
+- **liquid_flutter_ai:** add LdReferenceChip ([4e6f6f2](commit/4e6f6f2))
+- **example:** demonstrate inline prompt references ([6baa9d0](commit/6baa9d0))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdFileReference** ([lib/src/markdown/reference.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-4e8b8f7f9dbbea35c29141906425d4d8dee52d2dfd32454b0ff12bc4234fff74))
+- ❇️ Class added: `LdFileReference`
+
+**`class` LdMarkdown** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Params added in default constructor: `parseReferences` (named, optional, default: false), `referenceBuilder` (named, optional), `onReferenceTap` (named, optional)
+- ❇️ Properties added: `parseReferences`, `referenceBuilder`, `onReferenceTap`
+
+**`class` LdReference** ([lib/src/markdown/reference.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-4e8b8f7f9dbbea35c29141906425d4d8dee52d2dfd32454b0ff12bc4234fff74))
+- ❇️ Class added: `LdReference`
+
+**`class` LdTextReference** ([lib/src/markdown/reference.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-4e8b8f7f9dbbea35c29141906425d4d8dee52d2dfd32454b0ff12bc4234fff74))
+- ❇️ Class added: `LdTextReference`
+
+**`class` ReferenceMatch** ([lib/src/markdown/reference.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-4e8b8f7f9dbbea35c29141906425d4d8dee52d2dfd32454b0ff12bc4234fff74))
+- ❇️ Class added: `ReferenceMatch`
+
+**`class` ReferenceScanner** ([lib/src/markdown/reference.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-4e8b8f7f9dbbea35c29141906425d4d8dee52d2dfd32454b0ff12bc4234fff74))
+- ❇️ Class added: `ReferenceScanner`
+
+**`class` ReferenceSyntax** ([lib/src/markdown/inline_syntaxes/reference_syntax.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-3ab7f557ace45ee9ab36c890fad0e09057bde2edd360125d2a8fb9ff632b09b2))
+- ❇️ Class added: `ReferenceSyntax`
+
+**`function` buildText** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Params added in function `buildText`: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional)
+
+**`function` buildTextSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Params added in function `buildTextSpan`: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional)
+
+**`function` markdownToWidgets** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Params added in function `markdownToWidgets`: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional)
+
+#### 👀 Patch changes
+
+**`class` _LdMarkdownState** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Property added: `_cachedParseReferences`
+
+**`class` _MarkdownRenderOptions** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Class added: `_MarkdownRenderOptions`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 Added `characters`: with version `^1.4.1`
+
+**`function` _buildAnchorSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_buildAnchorSpan`: `children` (positional, required), `onLinkTap` (named, optional)
+- ❇️ Params added in function `_buildAnchorSpan`: `options` (named, required), `childrenBuilder` (named, required)
+
+**`function` _buildLdRefSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Function added: `_buildLdRefSpan`
+
+**`function` _buildList** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_buildList`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_buildList`: `options` (named, required)
+
+**`function` _buildNestedListItem** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_buildNestedListItem`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_buildNestedListItem`: `options` (named, required)
+
+**`function` _buildReferenceSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Function added: `_buildReferenceSpan`
+
+**`function` _buildStandaloneListItem** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_buildStandaloneListItem`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_buildStandaloneListItem`: `options` (named, required)
+
+**`function` _buildSuperscriptSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_buildSuperscriptSpan`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_buildSuperscriptSpan`: `options` (named, required)
+
+**`function` _buildText** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Function added: `_buildText`
+
+**`function` _buildTextSpan** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Function added: `_buildTextSpan`
+
+**`function` _combineBlockWidgets** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_combineBlockWidgets`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_combineBlockWidgets`: `options` (named, required)
+
+**`function` _elementToBlockWidget** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_elementToBlockWidget`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_elementToBlockWidget`: `options` (named, required)
+
+**`function` _flatListSpans** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_flatListSpans`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_flatListSpans`: `options` (named, required)
+
+**`function` _getDocument** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Param added in function `_getDocument`: `parseReferences` (named, optional, default: false)
+
+**`function` _inlineNodesToSpans** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_inlineNodesToSpans`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_inlineNodesToSpans`: `options` (named, required)
+
+**`function` _listItemInlineSpans** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_listItemInlineSpans`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_listItemInlineSpans`: `options` (named, required)
+
+**`function` _markdownToWidgets** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Function added: `_markdownToWidgets`
+
+**`function` _nodeToBlockWidget** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_nodeToBlockWidget`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_nodeToBlockWidget`: `options` (named, required)
+
+**`function` _parseMarkdownNodes** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❇️ Param added in function `_parseMarkdownNodes`: `parseReferences` (named, optional, default: false)
+
+**`function` _tableCellContent** ([lib/markdown_widget.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-9..liquid_flutter_md/v0.0.1-10#diff-ed771ba8e44e4634e65cf206b648bcdfc734e96895a1b5874d229b917fc6f162))
+- ❌ Params removed in function `_tableCellContent`: `onLinkTap` (named, optional), `onHashtagTap` (named, optional), `imageBuilder` (named, optional)
+- ❇️ Param added in function `_tableCellContent`: `options` (named, required)
+
 ## Unreleased
 
 ### Features
