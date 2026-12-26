@@ -267,8 +267,10 @@ class LdModalRoute<T> extends PageRoute<T> {
   /// Creates a route that renders this modal in a native desktop dialog window.
   ///
   /// Returns `null` when windowing is unavailable, when the platform is not a
-  /// supported desktop platform, or when this route should render as a sheet.
-  /// Callers must fall back to pushing this route directly.
+  /// supported desktop platform, or when the modal explicitly requests a sheet
+  /// with [LdModalTypeMode.sheet]. A native dialog is an external window, so
+  /// the parent window's size does not make an `auto` modal fall back to a
+  /// sheet. Callers must fall back to pushing this route directly.
   Route<R>? createNativeWindowRoute<R>(
     BuildContext context, {
     RouteSettings? settings,
@@ -276,14 +278,11 @@ class LdModalRoute<T> extends PageRoute<T> {
     if (windowMode == LdWindowMode.disabled) {
       return null;
     }
-    final adapter = LdWindowingScope.maybeAdapter(context);
-    if (adapter == null) {
+    if (modalTypeMode == LdModalTypeMode.sheet) {
       return null;
     }
-    final screenSize = MediaQuery.sizeOf(context);
-    if (_shouldBeSheet(
-      BoxConstraints(maxWidth: screenSize.width, maxHeight: screenSize.height),
-    )) {
+    final adapter = LdWindowingScope.maybeAdapter(context);
+    if (adapter == null) {
       return null;
     }
 
@@ -292,7 +291,7 @@ class LdModalRoute<T> extends PageRoute<T> {
     try {
       return adapter.createDialogRoute<R>(
         context: context,
-        size: _configuredDialogSize(context),
+        size: _configuredDialogSize(),
         title: windowTitle,
         settings: settings ?? this.settings,
         providers: [
@@ -310,33 +309,16 @@ class LdModalRoute<T> extends PageRoute<T> {
     }
   }
 
-  Size _configuredDialogSize(BuildContext context) {
-    final availableSize = MediaQuery.sizeOf(context);
-    late Size configuredSize;
-    switch (dialogSize ?? LdSize.m) {
-      case LdSize.xs:
-        configuredSize = const Size(400, 300);
-      case LdSize.s:
-        configuredSize = const Size(300, 400);
-      case LdSize.m:
-        configuredSize = const Size(500, 500);
-      case LdSize.l:
-        configuredSize = const Size(900, 700);
-    }
+  Size _configuredDialogSize() {
     if (fixedDialogSize != null) {
-      configuredSize = fixedDialogSize!;
+      return fixedDialogSize!;
     }
-    final minPadding = LdTheme.of(context).pad(size: LdSize.l);
-    return Size(
-      configuredSize.width.clamp(
-        0.0,
-        availableSize.width - minPadding.horizontal,
-      ),
-      configuredSize.height.clamp(
-        0.0,
-        availableSize.height - minPadding.vertical,
-      ),
-    );
+    return switch (dialogSize ?? LdSize.m) {
+      LdSize.xs => const Size(400, 300),
+      LdSize.s => const Size(300, 400),
+      LdSize.m => const Size(500, 500),
+      LdSize.l => const Size(900, 700),
+    };
   }
 
   Widget _buildWindowContent(BuildContext context) {

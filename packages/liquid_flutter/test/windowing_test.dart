@@ -39,6 +39,7 @@ class _FakeWindowingAdapter implements LdWindowingAdapter {
   int popupCalls = 0;
   int tooltipCalls = 0;
   int dialogCalls = 0;
+  Size? lastDialogSize;
   _FakeWindowHandle? lastHandle;
   WidgetBuilder? lastPopupBuilder;
   WidgetBuilder? lastTooltipBuilder;
@@ -84,6 +85,7 @@ class _FakeWindowingAdapter implements LdWindowingAdapter {
     List<SingleChildWidget> providers = const [],
   }) {
     dialogCalls++;
+    lastDialogSize = size;
     return PageRouteBuilder<T>(
       settings: settings,
       transitionDuration: Duration.zero,
@@ -520,7 +522,12 @@ void main() {
     expect(adapter.dialogCalls, 2);
   });
 
-  testWidgets('LdModalRoute keeps the sheet overlay on narrow windows', (tester) async {
+  testWidgets('LdModalRoute uses a native dialog on narrow windows when auto', (tester) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final adapter = _FakeWindowingAdapter();
     late BuildContext hostContext;
     await tester.pumpWidget(
@@ -538,8 +545,36 @@ void main() {
     final route = LdModalRoute<void>(
       context: hostContext,
       modalTypeMode: LdModalTypeMode.auto,
-      sheetBreakpoint: tester.view.physicalSize.width + 1,
+      sheetBreakpoint: 900,
       pageBuilder: (context) => const Text('Dialog'),
+    );
+
+    expect(route.createNativeWindowRoute<void>(hostContext), isNotNull);
+    expect(adapter.dialogCalls, 1);
+    // Native dialogs are external windows and keep their configured size
+    // instead of being clamped to the parent window.
+    expect(adapter.lastDialogSize, const Size(500, 500));
+  });
+
+  testWidgets('LdModalRoute keeps an explicit sheet on the overlay', (tester) async {
+    final adapter = _FakeWindowingAdapter();
+    late BuildContext hostContext;
+    await tester.pumpWidget(
+      _frame(
+        adapter: adapter,
+        child: Builder(
+          builder: (context) {
+            hostContext = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    final route = LdModalRoute<void>(
+      context: hostContext,
+      modalTypeMode: LdModalTypeMode.sheet,
+      pageBuilder: (context) => const Text('Sheet'),
     );
 
     expect(route.createNativeWindowRoute<void>(hostContext), isNull);

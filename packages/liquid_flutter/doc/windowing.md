@@ -85,13 +85,15 @@ fall back to overlays because no parent window exists.
 | `LdTooltip` | Tooltip window anchored to the child | Material `Tooltip` |
 | `LdModalRoute` | Dialog window when the route renders as a dialog | Overlay dialog or sheet |
 
-`LdModalRoute` only uses a native dialog when it would render as a dialog. On
-narrow windows, or when `modalTypeMode` resolves to a sheet, it keeps the
-overlay sheet implementation. Native dialog windows have no barrier and are
-modal to their parent through the operating system. Built-in picker fields such
-as `LdChoose`, `LdDatePicker`, `LdTimePicker`, `LdDurationPicker` and the
-recurrence pickers open through `LdModalRoute`, so they use native dialog
-windows too.
+`LdModalRoute` uses a native dialog window whenever windowing is available,
+including `modalTypeMode: LdModalTypeMode.auto` on a narrow parent window: the
+dialog is an external window, so it is not constrained to the parent's size and
+does not need to fall back to a bottom sheet. An explicit
+`modalTypeMode: LdModalTypeMode.sheet` stays on the overlay sheet. Native dialog
+windows have no barrier and are modal to their parent through the operating
+system. Built-in picker fields such as `LdChoose`, `LdDatePicker`,
+`LdTimePicker`, `LdDurationPicker` and the recurrence pickers open through
+`LdModalRoute`, so they use native dialog windows too.
 
 Context menu items should close the menu with `maybePopContextMenu(context)`.
 It closes both native popup windows and overlay context-menu routes.
