@@ -158,19 +158,22 @@ class LdReferenceChip extends StatelessWidget {
   }
 
   Widget _buildDismiss(VoidCallback onDismiss) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: 'Dismiss reference',
-      onTap: onDismiss,
-      child: GestureDetector(
-        key: _kDismissKey,
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Semantics(
+        container: true,
+        button: true,
+        label: 'Dismiss reference',
         onTap: onDismiss,
-        child: const SizedBox(
-          width: _kDismissTargetSize,
-          height: _kDismissTargetSize,
+        child: GestureDetector(
+          key: _kDismissKey,
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: onDismiss,
+          child: const SizedBox(
+            width: _kDismissTargetSize,
+            height: _kDismissTargetSize,
+          ),
         ),
       ),
     );

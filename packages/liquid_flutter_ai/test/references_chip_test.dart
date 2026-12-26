@@ -174,6 +174,30 @@ void main() {
     expect(dismissSize, const Size(32, 32));
   });
 
+  testWidgets('dismiss affordance shows a click cursor', (tester) async {
+    const reference = LdFileReference(path: 'lib/src/event.tl', line: 19);
+
+    await tester.pumpWidget(
+      _wrap(
+        Center(
+          child: LdReferenceChip(reference: reference, onDismiss: () {}),
+        ),
+      ),
+    );
+
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('ld-reference-chip-dismiss')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is MouseRegion &&
+              widget.cursor == SystemMouseCursors.click,
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('semantics exposes full token, button flag and tappable hint', (
     tester,
   ) async {
