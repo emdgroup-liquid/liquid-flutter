@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/src/widgets/_window.dart' as fw;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1084,6 +1085,64 @@ void main() {
         expect(await nativeRoute!.popped, 'done');
         expect(WidgetsBinding.instance.platformDispatcher.views.length, 2);
         expect(barrierFinder, findsNothing);
+      }
+      await _disposeNativeHost(tester);
+    }
+  }, skip: skipNativeWindows);
+
+  testWidgets('native dialogs close on escape when barrier dismissible', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    for (final dismissible in <bool>[false, true]) {
+      late BuildContext hostContext;
+      late NavigatorState navigator;
+      await tester.pumpWidget(
+        _nativeHost(
+          child: Builder(
+            builder: (context) {
+              hostContext = context;
+              navigator = Navigator.of(context);
+              return ElevatedButton(
+                key: const Key('open'),
+                onPressed: () {
+                  final route = LdModalRoute<void>(
+                    context: hostContext,
+                    modalTypeMode: LdModalTypeMode.dialog,
+                    dialogSize: LdSize.s,
+                    barrierDismissible: dismissible,
+                    pageBuilder: (context) => const SizedBox(
+                      key: Key('content'),
+                      width: 240,
+                      height: 180,
+                    ),
+                  );
+                  final nativeRoute = route.createNativeWindowRoute<void>(hostContext);
+                  expect(nativeRoute, isNotNull);
+                  navigator.push<void>(nativeRoute!);
+                },
+                child: const Text('Open'),
+              );
+            },
+          ),
+        ),
+        wrapWithView: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      if (dismissible) {
+        expect(find.byKey(const Key('content')), findsNothing);
+        expect(WidgetsBinding.instance.platformDispatcher.views.length, 2);
+      } else {
+        expect(find.byKey(const Key('content')), findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
       }
       await _disposeNativeHost(tester);
     }

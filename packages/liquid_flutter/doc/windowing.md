@@ -94,14 +94,22 @@ picker fields such as `LdChoose`, `LdDatePicker`, `LdTimePicker`,
 `LdDurationPicker` and the recurrence pickers open through `LdModalRoute`, so
 they use native dialog windows too.
 
-On macOS and Windows, native dialogs are satellite windows whose height and
-width shrink to their content, clamped to the route's `dialogSize` /
-`fixedDialogSize`. The parent window receives a modal barrier that blocks
-interaction with the app and dismisses the dialog on tap when
-`barrierDismissible` is true; `barrierDismissible: false` keeps it open.
-Where Flutter does not implement shrink-wrap satellite windows (Linux, and
-macOS on Flutter releases without satellite support), Liquid Flutter falls
-back to a modal dialog window at the configured size.
+Native dialogs are modal `DialogWindowController` windows, placed by the
+operating system inside the screen and presented without a satellite panel's
+title bar. On macOS and Windows their content is clamped to the route's
+`dialogSize` / `fixedDialogSize` and the window shrinks to fit that content.
+Windows uses Flutter's shrink-wrap dialog directly; on macOS Liquid Flutter
+measures the laid-out content and resizes the dialog because Flutter's macOS
+dialog factory does not forward shrink-wrap constraints yet. Linux keeps a
+fixed-size modal dialog at the configured size.
+
+The parent window also hosts a modal barrier with the route's barrier color
+and semantics label. `barrierDismissible: true` lets that barrier dismiss the
+route and lets Escape close the dialog; `barrierDismissible: false` keeps it
+open. Where the operating system makes the native dialog system-modal and
+disables the parent window (macOS sheets and Windows owned dialogs), clicks on
+the parent cannot reach the barrier, so use an explicit close/Done control or
+Escape to dismiss those dialogs.
 
 Context menu items should close the menu with `maybePopContextMenu(context)`.
 It closes both native popup windows and overlay context-menu routes.

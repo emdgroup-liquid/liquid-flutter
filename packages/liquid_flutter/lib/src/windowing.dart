@@ -18,6 +18,7 @@ import 'package:flutter/src/foundation/_features.dart' show isWindowingEnabled;
 import 'package:flutter/src/widgets/_window.dart' as fw;
 import 'package:flutter/src/widgets/_window_positioner.dart' as fw_positioner;
 import 'package:flutter/widgets.dart';
+import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:liquid_flutter/src/surface.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -766,56 +767,52 @@ BoxConstraints _dialogContentConstraints(Size size) {
   );
 }
 
-fw.BaseWindowController _createDialogWindowController({
+({fw.BaseWindowController controller, bool contentSized}) _createDialogWindowController({
   required fw.BaseWindowController parent,
   required Size size,
   required String? title,
   required _LdDialogWindowRoute<dynamic> route,
 }) {
   final constraints = _dialogContentConstraints(size);
-  // A native dialog is an external window. Satellite windows are positioned
-  // relative to the parent but stay modeless, which lets the parent window
-  // route provide a real dismissible backdrop. Flutter's Linux windowing
-  // implementation does not support satellites yet, so keep the modal dialog
-  // there.
+  final delegate = _LdDialogWindowDelegate(route);
+  // Native dialog windows are modal to their parent and placed by the OS,
+  // which keeps them inside the screen and avoids a panel title bar.
   if (defaultTargetPlatform == TargetPlatform.linux) {
-    return fw.DialogWindowController(
-      parent: parent,
-      size: size,
-      title: title,
-      delegate: _LdDialogWindowDelegate(route),
-    );
-  }
-  try {
-    return fw.SatelliteWindowController.shrinkWrap(
-      parent: parent,
-      title: title,
-      delegate: _LdSatelliteDialogDelegate(route),
-      constraints: constraints,
-      initialPositioner: fw_positioner.WindowPositioner(
-        parentAnchor: fw_positioner.WindowPositionerAnchor.center,
-        childAnchor: fw_positioner.WindowPositionerAnchor.center,
-        constraintAdjustment: const fw_positioner.WindowPositionerConstraintAdjustment(
-          slideX: true,
-          slideY: true,
-          resizeX: true,
-          resizeY: true,
-        ),
+    return (
+      controller: fw.DialogWindowController(
+        parent: parent,
+        size: size,
+        title: title,
+        delegate: delegate,
       ),
+      contentSized: false,
     );
-  } on UnimplementedError {
-    // Flutter 3.50 does not implement satellites on macOS yet. Fall back to a
-    // fixed-size modal dialog; its shrink-wrap dialog controller does not
-    // forward the constraints to macOS there, which prevents automatic content
-    // sizing.
-    return fw.DialogWindowController(
+  }
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    // Windows forwards the constraints for shrink-wrap dialogs.
+    return (
+      controller: fw.DialogWindowController.shrinkWrap(
+        parent: parent,
+        title: title,
+        delegate: delegate,
+        constraints: constraints,
+      ),
+      contentSized: true,
+    );
+  }
+  // Flutter's macOS dialog implementation drops the constraints passed to
+  // DialogWindowController.shrinkWrap, so the window is created at the
+  // configured maximum size and resized to the measured content after layout.
+  return (
+    controller: fw.DialogWindowController(
       parent: parent,
       size: size,
       constraints: constraints,
       title: title,
-      delegate: _LdDialogWindowDelegate(route),
-    );
-  }
+      delegate: delegate,
+    ),
+    contentSized: true,
+  );
 }
 
 fw_positioner.WindowPositioner _toPositioner(LdWindowPosition position) {
@@ -886,6 +883,7 @@ Widget _wrapWindowContent(
   double shadowInset = 0,
   bool navigatorShim = true,
   bool shrinkWrap = true,
+  bool dismissOnEscape = false,
   BoxConstraints? contentConstraints,
 }) {
   Widget content = Builder(builder: builder);
@@ -899,6 +897,7 @@ Widget _wrapWindowContent(
     content = _LdWindowNavigatorShim(
       onPop: onPop,
       shrinkWrap: shrinkWrap,
+      dismissOnEscape: dismissOnEscape,
       child: content,
     );
   }
@@ -948,36 +947,56 @@ Widget _wrapWindowContent(
 /// A minimal navigator that lets window content call
 /// `Navigator.of(context).pop()` even though the content is rendered outside
 /// the main navigator (the window manager lives above it).
-class _LdWindowNavigatorShim extends StatelessWidget {
+class _LdWindowNavigatorShim extends StatefulWidget {
   const _LdWindowNavigatorShim({
     required this.child,
     required this.onPop,
     this.shrinkWrap = true,
+    this.dismissOnEscape = false,
   });
 
   final Widget child;
   final void Function(Object? result) onPop;
   final bool shrinkWrap;
+  final bool dismissOnEscape;
+
+  @override
+  State<_LdWindowNavigatorShim> createState() => _LdWindowNavigatorShimState();
+}
+
+class _LdWindowNavigatorShimState extends State<_LdWindowNavigatorShim> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
     Widget navigator = Navigator(
-      pages: <Page<void>>[_LdWindowContentPage(child: child)],
+      key: _navigatorKey,
+      pages: <Page<void>>[_LdWindowContentPage(child: widget.child)],
       // ignore: deprecated_member_use
       onPopPage: (Route<dynamic> route, dynamic result) {
-        onPop(result);
+        widget.onPop(result);
         // The native window owns the lifecycle; keep the shim route mounted
         // until the window closes.
         return false;
       },
     );
-    if (shrinkWrap) {
+    if (widget.shrinkWrap) {
       // Let the navigator and its overlay shrink to the dialog content instead
       // of expanding to the window's maximum constraints. Dialog content
       // applies those maximum constraints itself.
       navigator = UnconstrainedBox(
         alignment: Alignment.topLeft,
         child: navigator,
+      );
+    }
+    if (widget.dismissOnEscape) {
+      navigator = CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            _navigatorKey.currentState?.maybePop();
+          },
+        },
+        child: Focus(autofocus: true, child: navigator),
       );
     }
     return HeroControllerScope.none(child: navigator);
@@ -1167,23 +1186,6 @@ class _LdDialogWindowDelegate with fw.DialogWindowControllerDelegate {
   }
 }
 
-class _LdSatelliteDialogDelegate with fw.SatelliteWindowControllerDelegate {
-  _LdSatelliteDialogDelegate(this.route);
-
-  final _LdDialogWindowRoute<dynamic> route;
-
-  @override
-  void onWindowCloseRequested(fw.SatelliteWindowController controller) {
-    route.popFromWindow(null);
-  }
-
-  @override
-  void onWindowDestroyed() {
-    route.handleWindowDestroyed();
-    super.onWindowDestroyed();
-  }
-}
-
 class _LdDialogWindowRoute<T> extends Route<T> {
   _LdDialogWindowRoute({
     required fw.BaseWindowController parent,
@@ -1207,16 +1209,17 @@ class _LdDialogWindowRoute<T> extends Route<T> {
         _barrierColor = barrierColor,
         _barrierDismissible = barrierDismissible,
         _barrierLabel = barrierLabel {
-    _controller = _createDialogWindowController(
+    final created = _createDialogWindowController(
       parent: _parent,
       size: _size,
       title: _title,
       route: this,
     );
-    // Satellite dialogs size their window to the content. Fixed-size modal
-    // dialog windows (Linux, and macOS without satellite support) should let
-    // the navigator fill that window instead.
-    _shrinkWrapContent = _controller is fw.SatelliteWindowController;
+    _controller = created.controller;
+    // Content-sized dialogs let the navigator shrink to the content instead
+    // of filling the configured maximum window size. Fixed-size dialog
+    // windows (Linux) should let the navigator fill that window.
+    _shrinkWrapContent = created.contentSized;
   }
 
   final fw.BaseWindowController _parent;
@@ -1240,6 +1243,7 @@ class _LdDialogWindowRoute<T> extends Route<T> {
   bool _popped = false;
   bool _destroyed = false;
   bool _destroyScheduled = false;
+  Size? _appliedContentSize;
 
   @override
   List<OverlayEntry> get overlayEntries => _overlayEntries;
@@ -1266,13 +1270,23 @@ class _LdDialogWindowRoute<T> extends Route<T> {
       builder: (windowContext) => _wrapWindowContent(
         windowContext,
         _providers,
-        (context) => ConstrainedBox(
-          constraints: _dialogContentConstraints(_size),
-          child: _builder(context),
-        ),
+        (context) {
+          Widget content = ConstrainedBox(
+            constraints: _dialogContentConstraints(_size),
+            child: _builder(context),
+          );
+          if (_shrinkWrapContent) {
+            content = SizeReportingWidget(
+              onSizeChange: _applyContentSize,
+              child: content,
+            );
+          }
+          return content;
+        },
         onPop: popFromWindow,
         ambient: _ambient,
         shrinkWrap: _shrinkWrapContent,
+        dismissOnEscape: _barrierDismissible,
       ),
     );
     _entry = entry;
@@ -1299,6 +1313,32 @@ class _LdDialogWindowRoute<T> extends Route<T> {
         }
       });
     });
+  }
+
+  /// Resizes a content-sized dialog window to the measured content while
+  /// honoring the configured maximum dialog size.
+  void _applyContentSize(Size size) {
+    if (!_shrinkWrapContent || _destroyed || _popped || _destroyScheduled) {
+      return;
+    }
+    final controller = _controller;
+    if (controller.isDestroyed) {
+      return;
+    }
+    final width = size.width <= 0 ? 1.0 : size.width.clamp(1.0, _size.width);
+    final height = size.height <= 0 ? 1.0 : size.height.clamp(1.0, _size.height);
+    final next = Size(width, height);
+    if (next == _appliedContentSize) {
+      return;
+    }
+    _appliedContentSize = next;
+    try {
+      if (controller is fw.DialogWindowController) {
+        controller.setSize(next);
+      }
+    } on UnsupportedError {
+      // Ignore: the feature is no longer enabled.
+    }
   }
 
   void popFromWindow(Object? result) {
