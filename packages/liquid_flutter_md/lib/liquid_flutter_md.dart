@@ -27,3 +27,5 @@ export 'src/markdown_format_state.dart'
         LdMarkdownBlockFormat,
         LdMarkdownHeadingState;
 export 'src/markdown_editor.dart' show LdMarkdownEditor;
+export 'src/markdown_toolbar.dart'
+    show LdMarkdownToolbar, LdMarkdownToolbarButton, LdMarkdownToolbarBuilder;
