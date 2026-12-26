@@ -1,3 +1,37 @@
+## 0.0.1-8
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- address review findings for markdown checkbox toggle ([612690e](commit/612690e))
+- toggle markdown task checkboxes in editor ([2bb24d6](commit/2bb24d6))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdMarkdownEditingController** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Property added: `onCheckboxChanged`
+- ❇️ Method added: `toggleCheckboxAt`
+
+#### 👀 Patch changes
+
+**`class` LdMarkdownEditingController** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Param added in method `_emitLine`: `sourceOffset` (named, required)
+
+**`class` _LdMarkdownEditorState** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Method added: `_syncControllerCallbacks`
+
+**`function` _isCheckedCheckState** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_isCheckedCheckState`
+
+**`function` _isValidCheckState** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_isValidCheckState`
+
+**`function` _toggledCheckState** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-7..liquid_flutter_md/v0.0.1-8#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_toggledCheckState`
+
 ## 0.0.1-7
 Released on: 12/21/2026, changelog automatically generated.
 
