@@ -21,5 +21,9 @@ export 'src/markdown/reference.dart'
         ReferenceScanner;
 export 'src/markdown_editing_controller.dart' show LdMarkdownEditingController;
 export 'src/markdown_format_state.dart'
-    show LdMarkdownFormatState, LdMarkdownInlineFormat;
+    show
+        LdMarkdownFormatState,
+        LdMarkdownInlineFormat,
+        LdMarkdownBlockFormat,
+        LdMarkdownHeadingState;
 export 'src/markdown_editor.dart' show LdMarkdownEditor;

@@ -4,6 +4,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'markdown_format_state.dart';
 
 part 'markdown_inline_spans.dart';
+part 'markdown_block_commands.dart';
 
 /// Source character for an unchecked task-list marker (`- [ ]`).
 const _uncheckedCheckState = ' ';
@@ -445,28 +446,29 @@ class LdMarkdownEditingController extends TextEditingController {
     }
 
     final fences = _markdownFencedCodeRanges(source);
+    final block = _computeBlockFormatSnapshot(source, sel, fences);
     final active = <LdMarkdownInlineFormat>{};
 
     if (sel.isCollapsed) {
       final offset = sel.baseOffset;
-      if (source.isEmpty || _isInFencedCode(offset, fences)) {
-        return const LdMarkdownFormatState();
-      }
-      final lineInfo = _lineAtOffset(source, offset);
-      final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
-      final localCaret = offset - lineInfo.start;
-      for (final span in localSpans) {
-        if (span.contentStart <= localCaret && localCaret <= span.contentEnd) {
-          active.add(span.format);
+      if (source.isNotEmpty && !_isInFencedCode(offset, fences)) {
+        final lineInfo = _lineAtOffset(source, offset);
+        final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
+        final localCaret = offset - lineInfo.start;
+        for (final span in localSpans) {
+          if (span.contentStart <= localCaret &&
+              localCaret <= span.contentEnd) {
+            active.add(span.format);
+          }
         }
+        final empty = _emptyInlineSpanAtCaret(
+          lineInfo.line,
+          localCaret,
+          localSpans,
+        );
+        if (empty != null) active.addAll(empty.formats);
       }
-      final empty = _emptyInlineSpanAtCaret(
-        lineInfo.line,
-        localCaret,
-        localSpans,
-      );
-      if (empty != null) active.addAll(empty.formats);
-      return _formatStateFrom(active);
+      return _formatStateFrom(active, block);
     }
 
     final start = sel.start;
@@ -477,17 +479,32 @@ class LdMarkdownEditingController extends TextEditingController {
         active.add(span.format);
       }
     }
-    return _formatStateFrom(active);
+    return _formatStateFrom(active, block);
   }
 
   static LdMarkdownFormatState _formatStateFrom(
     Set<LdMarkdownInlineFormat> formats,
+    ({
+      bool bulletList,
+      bool orderedList,
+      bool taskList,
+      bool blockquote,
+      bool codeBlock,
+      LdMarkdownHeadingState heading,
+    })
+    block,
   ) {
     return LdMarkdownFormatState(
       bold: formats.contains(LdMarkdownInlineFormat.bold),
       italic: formats.contains(LdMarkdownInlineFormat.italic),
       strikethrough: formats.contains(LdMarkdownInlineFormat.strikethrough),
       inlineCode: formats.contains(LdMarkdownInlineFormat.inlineCode),
+      bulletList: block.bulletList,
+      orderedList: block.orderedList,
+      taskList: block.taskList,
+      blockquote: block.blockquote,
+      codeBlock: block.codeBlock,
+      heading: block.heading,
     );
   }
 
@@ -504,6 +521,103 @@ class LdMarkdownEditingController extends TextEditingController {
   /// Toggles inline code formatting on the current selection or caret.
   void toggleInlineCode() =>
       _toggleInline(LdMarkdownInlineFormat.inlineCode, '`');
+
+  /// Sets the ATX heading level (1–6) on every line touched by the current
+  /// selection or caret.
+  ///
+  /// Passing `null` or `0` clears headings to paragraph text. Existing heading
+  /// markers are replaced, never duplicated.
+  void setHeading(int? level) {
+    if (!_canRunCommand()) return;
+    final clear = level == null || level == 0;
+    if (!clear && (level < 1 || level > 6)) return;
+
+    final source = text;
+    final selection = value.selection;
+    final touched = _touchedDocumentLines(source, selection);
+    final newPrefix = clear ? '' : '${'#' * level} ';
+    final edits = <_TextEdit>[];
+
+    for (var i = touched.firstIndex; i <= touched.lastIndex; i++) {
+      final line = touched.lines[i];
+      final heading = _parseHeadingLine(line.text);
+
+      String oldPrefix;
+      String content;
+      if (heading != null) {
+        content = heading.content;
+        oldPrefix = line.text.substring(0, heading.contentStart);
+      } else {
+        if (clear) continue;
+        final stripped = _stripBlockStructure(line.text);
+        content = stripped.content;
+        oldPrefix = line.text.substring(
+          0,
+          line.text.length - stripped.content.length,
+        );
+      }
+
+      final newLine = '$newPrefix$content';
+      if (newLine == line.text) continue;
+      edits.add(
+        _TextEdit(line.start, line.start + oldPrefix.length, newPrefix),
+      );
+    }
+
+    _applyLinePrefixEdits(this, edits);
+  }
+
+  /// Toggles a `- ` bullet list prefix on every line touched by the selection.
+  void toggleBulletList() => _toggleListBlock(this, _ListBlockKind.bullet);
+
+  /// Toggles a normalized ordered list (`1. `, `2. `, …) on every line touched
+  /// by the selection.
+  void toggleOrderedList() => _toggleListBlock(this, _ListBlockKind.ordered);
+
+  /// Toggles a `- [ ] ` task list prefix on every line touched by the
+  /// selection.
+  void toggleTaskList() => _toggleListBlock(this, _ListBlockKind.task);
+
+  /// Toggles a `> ` blockquote prefix on every line touched by the selection.
+  void toggleBlockquote() => _toggleBlockquoteBlock(this);
+
+  /// Toggles a fenced triple-backtick code block around the lines touched by
+  /// the selection, or unwraps the enclosing fence.
+  void toggleCodeBlock() => _toggleCodeBlockCommand(this);
+
+  /// Inserts a Markdown link `[label](url)` at the caret, replacing any
+  /// selected text.
+  ///
+  /// No-ops when [url] is blank.
+  void insertLink(String url, String label) {
+    if (url.trim().isEmpty) return;
+    _insertInlineText(this, '[$label]($url)');
+  }
+
+  /// Inserts a Markdown image `![alt](src)` at the caret, replacing any
+  /// selected text.
+  ///
+  /// No-ops when [src] is blank.
+  void insertImage(String src, String alt) {
+    if (src.trim().isEmpty) return;
+    _insertInlineText(this, '![$alt]($src)');
+  }
+
+  /// Inserts a GFM table with [cols] columns and [rows] total rows (one header
+  /// row, a separator row, and empty body rows) as its own block.
+  ///
+  /// No-ops when [rows] or [cols] is less than 1.
+  void insertTable(int rows, int cols) => _insertTableCommand(this, rows, cols);
+
+  /// Inserts `---` as its own standalone block with blank-line separation.
+  void insertHorizontalRule() => _insertBlockText(this, '---');
+
+  /// Inserts a `[^label]` footnote reference at the caret and appends a
+  /// `[^label]: ` definition at the end of the document, placing the caret
+  /// after the definition prefix.
+  ///
+  /// No-ops when [label] is empty or contains whitespace or `]`.
+  void insertFootnote(String label) => _insertFootnoteCommand(this, label);
 
   /// Indents every line touched by the current selection by two spaces.
   void indent() => _applyLineIndent(indent: true);

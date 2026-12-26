@@ -430,17 +430,17 @@ void main() {
 
       final boldStart = fenced.indexOf('**bold**');
       ctrl.selection = TextSelection.collapsed(offset: boldStart + 3);
-      expect(ctrl.formatState, const LdMarkdownFormatState());
+      expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
 
       final codeStart = fenced.indexOf('`code`');
       ctrl.selection = TextSelection.collapsed(offset: codeStart + 2);
-      expect(ctrl.formatState, const LdMarkdownFormatState());
+      expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
 
       ctrl.selection = TextSelection(
         baseOffset: boldStart,
         extentOffset: boldStart + '**bold**'.length,
       );
-      expect(ctrl.formatState, const LdMarkdownFormatState());
+      expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
 
       ctrl.selection = TextSelection.collapsed(offset: fenced.length - 1);
       expect(ctrl.formatState, const LdMarkdownFormatState());
