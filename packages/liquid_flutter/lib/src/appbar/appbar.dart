@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/appbar/appbar_decoration.dart';
+import 'package:liquid_flutter/src/appbar/implied/appbar_ownership.dart';
 import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -205,6 +206,7 @@ class LdAppBarWidget extends StatefulWidget {
 
 class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObserver {
   final FocusScopeNode _focusScopeNode = FocusScopeNode();
+  LdAppBarOwnershipReporter? _ownershipReporter;
   bool? _barHasFocusedInputCache;
   ({
     Size physicalSize,
@@ -216,6 +218,7 @@ class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObse
 
   @override
   void dispose() {
+    _ownershipReporter?.remove(this);
     WidgetsBinding.instance.removeObserver(this);
     _focusScopeNode.removeListener(_handleFocusChange);
     FocusManager.instance.removeListener(_handleFocusChange);
@@ -355,6 +358,11 @@ class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObse
 
     final position = _effectivePosition;
     final isAttached = _effectivelyAttached();
+    final ownershipReporter = Provider.of<LdAppBarOwnershipReporter?>(context, listen: false);
+    if (!identical(_ownershipReporter, ownershipReporter)) {
+      _ownershipReporter?.remove(this);
+      _ownershipReporter = ownershipReporter;
+    }
     // Keep drag tied to the visible top bar surface, not parent metrics,
     // because wrapper/stack composition can make parent-level checks stale.
     final enableWindowDrag = _isInTopSlot && widget.implyFeatures.contains(LdAppBarImpliedFeature.windowControls);
@@ -377,7 +385,7 @@ class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObse
       builder: (context) {
         // Watch metrics injected by AppBarFrame so this builder rebuilds
         // whenever metrics change (e.g. isScrolledUnder, level, position).
-        context.watch<LdAppBarMetrics?>();
+        final appBarMetrics = context.watch<LdAppBarMetrics?>();
 
         final showWindowControls = MacOSWindowControls.canShow(context) &&
             widget.implyFeatures.contains(LdAppBarImpliedFeature.windowControls);
@@ -391,6 +399,21 @@ class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObse
             LdAppBarBackButton.canShow(context) && widget.implyFeatures.contains(LdAppBarImpliedFeature.back);
         final showWindowsWindowControls = WindowsWindowControls.canShow(context) &&
             widget.implyFeatures.contains(LdAppBarImpliedFeature.windowControls);
+
+        if (ownershipReporter != null) {
+          if (_isInTopSlot) {
+            ownershipReporter.report(
+              owner: this,
+              level: appBarMetrics?.level ?? 0,
+              features: {
+                if (showDrawerOpenButton || showDrawerCloseButton) LdAppBarImpliedFeature.drawerToggle,
+                if (showWindowControls || showWindowsWindowControls) LdAppBarImpliedFeature.windowControls,
+              },
+            );
+          } else {
+            ownershipReporter.remove(this);
+          }
+        }
 
         return LdButtonConfigProvider(
           config: const LdButtonConfig(mode: LdButtonMode.ghost, size: LdSize.m),
