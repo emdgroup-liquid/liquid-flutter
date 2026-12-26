@@ -6,6 +6,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
 import 'package:liquid_flutter_md/src/markdown_platform.dart';
+import 'package:liquid_flutter_md/src/markdown_toolbar.dart';
 
 int? _headingLevelForKey(LogicalKeyboardKey key) => switch (key) {
   LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 1,
@@ -110,6 +111,23 @@ class LdMarkdownEditor extends StatefulWidget {
   /// stack. When null the text field manages its own undo history.
   final UndoHistoryController? undoController;
 
+  /// Whether to show the formatting toolbar around the editor field.
+  ///
+  /// When enabled, the field is wrapped in an adaptive [LdRawAppBar] with a
+  /// [LdMarkdownToolbar] content: top-pinned and wrapping on desktop, and a
+  /// bottom bar that scrolls horizontally above the soft keyboard on mobile.
+  /// Defaults to `false`, leaving the editor unchanged.
+  final bool toolbar;
+
+  /// Custom widgets rendered before the built-in toolbar groups.
+  final List<Widget> toolbarLeading;
+
+  /// Custom widgets rendered after the built-in toolbar groups.
+  final List<Widget> toolbarTrailing;
+
+  /// Optional builder that can wrap or replace the generated toolbar content.
+  final LdMarkdownToolbarBuilder? toolbarBuilder;
+
   const LdMarkdownEditor({
     super.key,
     this.controller,
@@ -132,6 +150,10 @@ class LdMarkdownEditor extends StatefulWidget {
     this.expands = false,
     this.enableSwipeToIndent = true,
     this.undoController,
+    this.toolbar = false,
+    this.toolbarLeading = const <Widget>[],
+    this.toolbarTrailing = const <Widget>[],
+    this.toolbarBuilder,
   });
 
   @override
@@ -143,6 +165,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   bool _ownsController = false;
   late FocusNode _focusNode;
   bool _ownsFocusNode = false;
+  TextSelection? _lastValidSelection;
 
   @override
   void initState() {
@@ -156,6 +179,8 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       _controller = widget.controller!;
     }
     _syncControllerCallbacks();
+    _recordValidSelection();
+    _controller.addListener(_recordValidSelection);
 
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
@@ -173,13 +198,54 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != null &&
         widget.controller != oldWidget.controller) {
+      _controller.removeListener(_recordValidSelection);
       if (_ownsController) {
         _controller.dispose();
         _ownsController = false;
       }
       _controller = widget.controller!;
+      _lastValidSelection = null;
+      _recordValidSelection();
+      _controller.addListener(_recordValidSelection);
     }
     _syncControllerCallbacks();
+  }
+
+  static bool _isSelectionWithinText(TextSelection selection, int length) {
+    return selection.isValid &&
+        selection.baseOffset >= 0 &&
+        selection.extentOffset >= 0 &&
+        selection.baseOffset <= length &&
+        selection.extentOffset <= length;
+  }
+
+  void _recordValidSelection() {
+    final value = _controller.value;
+    if (_isSelectionWithinText(value.selection, value.text.length)) {
+      _lastValidSelection = value.selection;
+    }
+  }
+
+  TextSelection _effectiveToolbarSelection() {
+    final value = _controller.value;
+    if (_isSelectionWithinText(value.selection, value.text.length)) {
+      return value.selection;
+    }
+    final last = _lastValidSelection;
+    if (last != null && _isSelectionWithinText(last, value.text.length)) {
+      return last;
+    }
+    return TextSelection.collapsed(offset: value.text.length);
+  }
+
+  void _prepareEditorForToolbarAction() {
+    if (widget.disabled) return;
+    if (_focusNode.hasFocus) return;
+    final selection = _effectiveToolbarSelection();
+    if (_controller.selection != selection) {
+      _controller.selection = selection;
+    }
+    _focusNode.requestFocus();
   }
 
   /// Keeps the controller's interaction callbacks in sync with the widget.
@@ -194,6 +260,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   @override
   void dispose() {
     _focusNode.removeListener(_onFocusChange);
+    _controller.removeListener(_recordValidSelection);
     if (_ownsController) _controller.dispose();
     if (_ownsFocusNode) _focusNode.dispose();
     super.dispose();
@@ -430,21 +497,48 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
           : null,
     );
 
-    if (!widget.enableSwipeToIndent ||
-        widget.disabled ||
-        !theme.platform.isMobile) {
-      return textField;
-    }
+    final field =
+        !widget.enableSwipeToIndent ||
+            widget.disabled ||
+            !theme.platform.isMobile
+        ? textField
+        : Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handlePointerDown,
+            onPointerMove: _handlePointerMove,
+            onPointerUp: _handlePointerUp,
+            onPointerCancel: _handlePointerCancel,
+            child: textField,
+          );
 
-    // Use a raw Listener instead of a GestureDetector: the TextField's
-    // selection recognizer claims horizontal drags in the gesture arena.
-    return Listener(
+    if (!widget.toolbar) return field;
+
+    final toolbarContent = Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: _handlePointerDown,
-      onPointerMove: _handlePointerMove,
-      onPointerUp: _handlePointerUp,
-      onPointerCancel: _handlePointerCancel,
-      child: textField,
+      onPointerDown: (_) => _prepareEditorForToolbarAction(),
+      child: LdMarkdownToolbar(
+        controller: _controller,
+        leading: widget.toolbarLeading,
+        trailing: widget.toolbarTrailing,
+        builder: widget.toolbarBuilder,
+        disabled: widget.disabled,
+      ),
+    );
+
+    return LdRawAppBar(
+      positionMode: LdAppBarPositionMode.adaptive,
+      avoidViewInsets: true,
+      attached: true,
+      content: toolbarContent,
+      child: Builder(
+        builder: (context) {
+          final padding = MediaQuery.paddingOf(context);
+          return Padding(
+            padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+            child: field,
+          );
+        },
+      ),
     );
   }
 }
