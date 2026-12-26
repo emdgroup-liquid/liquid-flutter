@@ -9,6 +9,7 @@ import 'extension_set.dart';
 import 'inline_parser.dart';
 import 'inline_syntaxes/inline_syntax.dart';
 import 'line.dart';
+import 'reference.dart';
 import 'util.dart';
 
 /// Maintains the context needed to parse a Markdown document.
@@ -98,24 +99,130 @@ class Document {
   ///
   /// [baseOffset] is added to all source offsets produced by [InlineParser],
   /// allowing callers to map inline positions back to the original document.
-  List<Node> parseInline(String text, {int baseOffset = 0}) =>
-      InlineParser(text, this, baseOffset: baseOffset).parse();
+  List<Node> parseInline(String text, {int baseOffset = 0}) {
+    final nodes = InlineParser(text, this, baseOffset: baseOffset).parse();
+    _unwrapReferencesInLinks(nodes);
+    return nodes;
+  }
 
-  void _parseInlineContent(List<Node> nodes) {
+  /// Replaces parsed file-reference elements inside actual link text with
+  /// their literal token text.
+  ///
+  /// Whether an opening bracket belongs to a link is only known once its
+  /// closing bracket resolves, so reference tokens are parsed while scanning
+  /// and then restored to plain text for links that actually resolve.
+  static void _unwrapReferencesInLinks(List<Node> nodes) {
+    for (final node in nodes) {
+      if (node is! Element || node.children == null) continue;
+      if (node.tag == 'a') {
+        final unwrapped = _unwrapReferenceElements(node.children!);
+        node.children!.setAll(0, unwrapped);
+      } else {
+        _unwrapReferencesInLinks(node.children!);
+      }
+    }
+  }
+
+  static List<Node> _unwrapReferenceElements(List<Node> nodes) {
+    final result = <Node>[];
+    for (final node in nodes) {
+      if (node is Element && node.tag == 'ld-ref') {
+        final text = Text(node.textContent);
+        if (node.sourceOffset != null) text.sourceOffset = node.sourceOffset;
+        if (node.sourceLength != null) text.sourceLength = node.sourceLength;
+        result.add(text);
+      } else if (node is Element &&
+          node.children != null &&
+          node.children!.isNotEmpty) {
+        final unwrapped = _unwrapReferenceElements(node.children!);
+        node.children!.setAll(0, unwrapped);
+        result.add(node);
+      } else {
+        result.add(node);
+      }
+    }
+    return result;
+  }
+
+  void _parseInlineContent(List<Node> nodes, {bool parseReferences = true}) {
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes[i];
       if (node is UnparsedContent) {
-        final inlineNodes = parseInline(
+        var inlineNodes = parseInline(
           node.textContent,
           baseOffset: node.sourceOffset ?? 0,
         );
+        if (!parseReferences) {
+          inlineNodes = _stripReferenceNodes(inlineNodes);
+        }
         nodes.removeAt(i);
         nodes.insertAll(i, inlineNodes);
         i += inlineNodes.length - 1;
       } else if (node is Element && node.children != null) {
-        _parseInlineContent(node.children!);
+        _parseInlineContent(
+          node.children!,
+          parseReferences:
+              parseReferences && !_suppressesReferenceParsing(node),
+        );
       }
     }
+  }
+
+  /// Headings, table cells and footnote definitions leave reference tokens as
+  /// literal text.
+  static bool _suppressesReferenceParsing(Element element) {
+    final tag = element.tag;
+    if (tag == 'td' || tag == 'th') return true;
+    if (tag.length == 2 &&
+        tag.codeUnitAt(0) == 0x68 &&
+        tag.codeUnitAt(1) >= 0x31 &&
+        tag.codeUnitAt(1) <= 0x36) {
+      return true;
+    }
+    return tag == 'li' && element.footnoteLabel != null;
+  }
+
+  /// Replaces parsed file-reference elements and `#ld-ref:` anchors with their
+  /// literal token text.
+  static List<Node> _stripReferenceNodes(List<Node> nodes) {
+    final result = <Node>[];
+    for (final node in nodes) {
+      if (node is Element && node.tag == 'ld-ref') {
+        final text = Text(node.textContent);
+        if (node.sourceOffset != null) text.sourceOffset = node.sourceOffset;
+        if (node.sourceLength != null) text.sourceLength = node.sourceLength;
+        result.add(text);
+      } else if (node is Element && node.tag == 'a') {
+        final href = node.attributes['href'] ?? '';
+        const prefix = '#ld-ref:';
+        if (href.startsWith(prefix)) {
+          String? messageId;
+          try {
+            messageId = Uri.decodeComponent(href.substring(prefix.length));
+          } catch (_) {
+            messageId = null;
+          }
+          if (messageId != null) {
+            final token = LdTextReference(
+              messageId: messageId,
+              excerpt: node.textContent,
+            ).toToken();
+            result.add(Text(token));
+            continue;
+          }
+        }
+        result.add(node);
+      } else if (node is Element &&
+          node.children != null &&
+          node.children!.isNotEmpty) {
+        final stripped = _stripReferenceNodes(node.children!);
+        node.children!.setAll(0, stripped);
+        result.add(node);
+      } else {
+        result.add(node);
+      }
+    }
+    return result;
   }
 
   /// Footnotes could be defined in arbitrary positions of a document, we need

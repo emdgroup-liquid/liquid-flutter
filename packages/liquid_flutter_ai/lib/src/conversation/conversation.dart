@@ -15,6 +15,7 @@ import 'package:liquid_flutter_ai/src/conversation/new_messages_indicator.dart';
 import 'package:liquid_flutter_ai/src/models/conversation_item.dart';
 import 'package:liquid_flutter_ai/src/models/outgoing.dart';
 import 'package:liquid_flutter_ai/src/send/outgoing_scope.dart';
+import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 import 'package:provider/provider.dart';
 import 'package:scroll_velocity_notifier/scroll_velocity_notifier.dart';
 
@@ -79,6 +80,25 @@ class LdConversation extends StatefulWidget {
   /// built-in detail modal.
   final LdToolCallPressedCallback? onToolCallPressed;
 
+  /// Builds a widget for parsed references in user and agent transcript items.
+  ///
+  /// Forwarded to [defaultItemBuilder] and, when [itemBuilder] is null (or
+  /// forwards it), to [LdUserBubble] and [LdAgentMarkdownReply], which default
+  /// to `LdReferenceChip` when this is null.
+  final Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder;
+
+  /// Called when a rendered reference in a user or agent transcript item is
+  /// tapped. Forwarded alongside [referenceBuilder].
+  final void Function(LdReference reference)? onReferenceTap;
+
+  /// Called when a text selection in an agent markdown item is captured as a
+  /// quoted-text reference.
+  ///
+  /// Agent markdown items are wired automatically with their item id as the
+  /// reference's `messageId`.
+  final ValueChanged<LdTextReference>? onAddReference;
+
   /// When set and greater than 0, items before this index are hidden until the
   /// user reveals them via the built-in control at the oldest end of the list.
   final int? hideBeforeIndex;
@@ -128,6 +148,9 @@ class LdConversation extends StatefulWidget {
     this.toolCallOverride,
     this.approval,
     this.onToolCallPressed,
+    this.referenceBuilder,
+    this.onReferenceTap,
+    this.onAddReference,
     this.hideBeforeIndex,
     this.empty,
     this.header,
@@ -148,6 +171,10 @@ class LdConversation extends StatefulWidget {
     LdConversationApprovalActions? approval,
     LdToolCallOverrideResolver? toolCallOverride,
     LdToolCallPressedCallback? onToolCallPressed,
+    Widget? Function(BuildContext context, LdReference reference)?
+    referenceBuilder,
+    void Function(LdReference reference)? onReferenceTap,
+    ValueChanged<LdTextReference>? onAddReference,
   }) {
     // True only for pieces appended after the transcript was first shown.
     final isNew = LdConversationEntrance.isNewOf(context);
@@ -172,6 +199,8 @@ class LdConversation extends StatefulWidget {
           context,
           listen: false,
         )?.sendQueuedNow(item.id),
+        referenceBuilder: referenceBuilder,
+        onReferenceTap: onReferenceTap,
       ),
       LdAgentMarkdownItem(
         markdown: final markdown,
@@ -181,6 +210,10 @@ class LdConversation extends StatefulWidget {
           markdown: markdown,
           isStreaming: isStreaming,
           animateAppear: isNew,
+          referenceBuilder: referenceBuilder,
+          onReferenceTap: onReferenceTap,
+          onAddReference: onAddReference,
+          messageId: item.id,
         ),
       LdToolCallItem() =>
         toolCallOverride?.call(item)?.call(context) ??
@@ -476,6 +509,9 @@ class _LdConversationState extends State<LdConversation> {
     final approval = widget.approval;
     final toolCallOverride = widget.toolCallOverride;
     final onToolCallPressed = widget.onToolCallPressed;
+    final referenceBuilder = widget.referenceBuilder;
+    final onReferenceTap = widget.onReferenceTap;
+    final onAddReference = widget.onAddReference;
 
     Widget resolvedItemBuilder(
       BuildContext context,
@@ -502,6 +538,9 @@ class _LdConversationState extends State<LdConversation> {
               approval: approval,
               toolCallOverride: toolCallOverride,
               onToolCallPressed: onToolCallPressed,
+              referenceBuilder: referenceBuilder,
+              onReferenceTap: onReferenceTap,
+              onAddReference: onAddReference,
             );
           },
         ),

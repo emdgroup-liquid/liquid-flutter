@@ -1,3 +1,37 @@
+## Unreleased
+
+### Features
+
+- Add `LdReferenceCapture` to turn a text selection into a quoted-text
+  reference: it owns the `SelectionArea`, snapshots the selected text, appends
+  an "Add reference" item to the selection context menu, and binds a
+  configurable shortcut (default `Cmd/Ctrl+L`) above the selection region.
+  `LdAgentMarkdownReply` gains `onAddReference` and optional `messageId` to use
+  it instead of its own `SelectionArea`, and `LdConversation.onAddReference`
+  forwards through `defaultItemBuilder` with each agent item's id.
+- Render reference chips in the transcript: `LdAgentMarkdownReply` and
+  `LdUserBubble` now parse references via `LdMarkdown(parseReferences: true)`,
+  default to `LdReferenceChip`, and accept optional `referenceBuilder` and
+  `onReferenceTap` hooks. `LdConversation.referenceBuilder` and
+  `LdConversation.onReferenceTap` forward both through `defaultItemBuilder`.
+  User bubbles now render markdown through `SelectionArea`, while keeping
+  their text style, end alignment, attachments, delivery/error chrome and
+  `fill` layout.
+- Add `LdReferenceEditingController` for composing prompts with inline
+  reference chips: renders parsed references as `LdReferenceChip` spans with a
+  flat-text invariant, inserts file and quoted-text references with separator
+  and parse validation, removes whole tokens atomically on Backspace/Delete and
+  overlapping edits, supports chip dismissal, and exposes a cached,
+  deduplicated `references` list.
+- Add `LdReferenceChip` for rendering parsed prompt references inline: file
+  references show the basename with line or line range and keep the full path
+  in a tooltip; quoted-text references show a quote icon and excerpt. The chip
+  is single-line with ellipsis, constrained to `min(240, availableWidth * 0.7)`,
+  keeps file paths LTR in RTL layouts, exposes full-token semantics, and gives
+  the dismiss affordance a 32 dp hit target.
+- Re-export `LdReference`, `LdFileReference` and `LdTextReference` from
+  `liquid_flutter_md` so hosts do not need a direct markdown dependency.
+
 ## 0.0.1-10
 Released on: 12/26/2026, changelog automatically generated.
 

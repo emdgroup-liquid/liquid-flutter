@@ -12,6 +12,7 @@ import 'inline_syntaxes/color_swatch_syntax.dart';
 import 'inline_syntaxes/emoji_syntax.dart';
 import 'inline_syntaxes/inline_html_syntax.dart';
 import 'inline_syntaxes/inline_syntax.dart';
+import 'inline_syntaxes/reference_syntax.dart';
 import 'inline_syntaxes/strikethrough_syntax.dart';
 
 /// ExtensionSets provide a simple grouping mechanism for common Markdown
@@ -66,6 +67,18 @@ class ExtensionSet {
       EmojiSyntax(),
       ColorSwatchSyntax(),
       AutolinkExtensionSyntax(),
+    ]),
+  );
+
+  /// The [gitHubWebWithReferences] extension set adds inline prompt reference
+  /// syntax (`@path:line`) on top of [gitHubWeb].
+  ///
+  /// [gitHubWeb] itself is left unchanged so reference parsing stays opt-in.
+  static final ExtensionSet gitHubWebWithReferences = ExtensionSet(
+    gitHubWeb.blockSyntaxes,
+    List<InlineSyntax>.unmodifiable(<InlineSyntax>[
+      ReferenceSyntax(),
+      ...gitHubWeb.inlineSyntaxes,
     ]),
   );
 

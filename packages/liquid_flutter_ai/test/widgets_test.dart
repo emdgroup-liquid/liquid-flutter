@@ -2541,6 +2541,281 @@ void main() {
       expect(sendAttempts, 2);
     });
   });
+
+  group('transcript reference chips', () {
+    testWidgets('user message renders a chip for a file token', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(text: 'check @lib/src/event.tl:19 now'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      expect(find.text('event.tl (19)'), findsOneWidget);
+      expect(find.textContaining('@lib/src/event.tl:19'), findsNothing);
+      final chipRight = tester.getTopRight(find.byType(LdReferenceChip)).dx;
+      expect(chipRight, greaterThan(210));
+    });
+
+    testWidgets('user message renders a chip for a quoted-text token', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'see [quoted line](#ld-ref:msg-1) here',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      expect(find.text('quoted line'), findsOneWidget);
+    });
+
+    testWidgets('agent markdown renders a file chip and fires onReferenceTap', (
+      tester,
+    ) async {
+      LdReference? tapped;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            child: LdAgentMarkdownReply(
+              markdown: 'check @lib/src/event.tl:19 now',
+              onReferenceTap: (reference) => tapped = reference,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      final chip = find.byType(LdReferenceChip);
+      await tester.tap(chip);
+      await tester.pump();
+      expect(tapped, const LdFileReference(path: 'lib/src/event.tl', line: 19));
+    });
+
+    testWidgets('custom referenceBuilder overrides the default chip', (
+      tester,
+    ) async {
+      Widget builder(BuildContext context, LdReference reference) =>
+          Text('custom:${reference.toToken()}');
+
+      await tester.pumpWidget(
+        _wrap(
+          Column(
+            children: [
+              SizedBox(
+                width: 420,
+                child: LdUserBubble(
+                  text: 'user @lib/a.dart:19',
+                  referenceBuilder: builder,
+                ),
+              ),
+              SizedBox(
+                width: 420,
+                child: LdAgentMarkdownReply(
+                  markdown: 'agent @lib/b.dart:24',
+                  referenceBuilder: builder,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsNothing);
+      expect(find.text('custom:@lib/a.dart:19'), findsOneWidget);
+      expect(find.text('custom:@lib/b.dart:24'), findsOneWidget);
+    });
+
+    testWidgets('LdConversation forwards reference hooks to default items', (
+      tester,
+    ) async {
+      final tapped = <LdReference>[];
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            height: 600,
+            child: LdConversation(
+              items: const [
+                LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
+                LdAgentMarkdownItem(id: 'a1', markdown: 'agent @lib/b.dart:24'),
+              ],
+              referenceBuilder: (context, reference) =>
+                  Text('host:${reference.toToken()}'),
+              onReferenceTap: tapped.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsNothing);
+      expect(find.text('host:@lib/a.dart:19'), findsOneWidget);
+      expect(find.text('host:@lib/b.dart:24'), findsOneWidget);
+      await tester.tap(find.text('host:@lib/b.dart:24'));
+      await tester.pump();
+      expect(tapped, [const LdFileReference(path: 'lib/b.dart', line: 24)]);
+    });
+
+    testWidgets(
+      'host groupBuilder delegating to defaultItemBuilder keeps references',
+      (tester) async {
+        final tapped = <LdReference>[];
+        Widget builder(BuildContext context, LdReference reference) =>
+            Text('host:${reference.toToken()}');
+
+        await tester.pumpWidget(
+          _wrap(
+            SizedBox(
+              width: 420,
+              height: 600,
+              child: LdConversation(
+                items: const [
+                  LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
+                  LdAgentMarkdownItem(
+                    id: 'a1',
+                    markdown: 'agent @lib/b.dart:24',
+                  ),
+                ],
+                referenceBuilder: builder,
+                onReferenceTap: tapped.add,
+                groupBuilder: (context, group, itemBuilder) {
+                  if (group is LdConversationSingletonGroup) {
+                    return LdConversation.defaultItemBuilder(
+                      context,
+                      group.item,
+                      true,
+                      referenceBuilder: builder,
+                      onReferenceTap: tapped.add,
+                    );
+                  }
+                  return LdConversation.defaultGroupBuilder(
+                    context,
+                    group,
+                    itemBuilder,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(LdReferenceChip), findsNothing);
+        expect(find.text('host:@lib/a.dart:19'), findsOneWidget);
+        expect(find.text('host:@lib/b.dart:24'), findsOneWidget);
+        await tester.tap(find.text('host:@lib/b.dart:24'));
+        await tester.pump();
+        expect(tapped, [const LdFileReference(path: 'lib/b.dart', line: 24)]);
+      },
+    );
+
+    testWidgets('user typed markdown renders without errors', (tester) async {
+      const text =
+          '# heading\n'
+          '- item\n'
+          '**bold**\n'
+          '1. x\n'
+          'https://example.com\n'
+          'second line';
+      await tester.pumpWidget(
+        _wrap(const SizedBox(width: 420, child: LdUserBubble(text: text))),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LdUserBubble), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsNothing);
+    });
+
+    testWidgets('user bubble keeps attachments alongside reference chips', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'see @lib/a.dart:19',
+              attachments: [
+                LdComposeAttachment(
+                  id: 'f1',
+                  name: 'notes.md',
+                  kind: LdAttachmentKind.file,
+                  size: 2048,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('notes.md'), findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+    });
+
+    testWidgets('user bubble keeps delivery error and retry chrome', (
+      tester,
+    ) async {
+      var retries = 0;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'failed @lib/a.dart:19',
+              delivery: LdMessageDelivery.error,
+              deliveryError: LdException(exception: Exception('offline')),
+              onRetry: () => retries++,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('ld-send-error')), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ld-send-retry')));
+      await tester.pump();
+      expect(retries, 1);
+    });
+
+    testWidgets('user bubble keeps fill layout with references', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 360,
+            height: 120,
+            child: LdUserBubble(fill: true, text: 'fill @lib/a.dart:19'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final size = tester.getSize(find.byType(LdUserBubble));
+      expect(size.width, 360);
+      expect(size.height, 120);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+    });
+  });
 }
 
 class _OutgoingHarness extends StatefulWidget {

@@ -16,7 +16,7 @@ class ConversationDemo extends StatefulWidget {
 enum _SimStreamKind { reasoning, reply }
 
 class _ConversationDemoState extends State<ConversationDemo> {
-  final _controller = TextEditingController();
+  final _controller = LdReferenceEditingController();
   final _focusNode = FocusNode();
   final _attachments = <LdComposeAttachment>[];
   final _random = Random();
@@ -703,7 +703,13 @@ Call out if you want this expanded into a full changelog entry, a PR description
           onSendNow: () => LdOutgoingScope.maybeOf(context, listen: false)?.sendQueuedNow(item.id),
         ),
       ),
-      _ => LdConversation.defaultItemBuilder(context, item, isSingleton, approval: _approvalActions),
+      _ => LdConversation.defaultItemBuilder(
+        context,
+        item,
+        isSingleton,
+        approval: _approvalActions,
+        onAddReference: _addTextReference,
+      ),
     };
   }
 
@@ -742,6 +748,16 @@ Call out if you want this expanded into a full changelog entry, a PR description
     setState(() => _hideBeforeIndex = cut > 0 ? cut : null);
   }
 
+  void _insertFileReference() {
+    _controller.insertFileReference('lib/src/event.tl', line: 19);
+    _focusNode.requestFocus();
+  }
+
+  void _addTextReference(LdTextReference reference) {
+    _controller.insertTextReference(reference);
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     return LdSendFlyScope(
@@ -776,6 +792,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
         itemBuilder: _buildItem,
         toolCallOverride: _toolCallOverride,
         hideBeforeIndex: _hideBeforeIndex,
+        onAddReference: _addTextReference,
       ),
     );
     final composeBar = LdComposeBar(
@@ -907,7 +924,18 @@ Call out if you want this expanded into a full changelog entry, a PR description
     return LdScaffold(
       body: LdAppBar.top(
         title: LdText.h('Conversation'),
-        actions: [LdButton.ghost(size: LdSize.s, onPressed: _compactHistory, child: const Text('Compact'))],
+        actions: [
+          Tooltip(
+            message: 'Reference a file',
+            child: LdButton.ghost(
+              key: const ValueKey('conversation-reference-file'),
+              size: LdSize.s,
+              onPressed: _insertFileReference,
+              child: const Text('Reference file'),
+            ),
+          ),
+          LdButton.ghost(size: LdSize.s, onPressed: _compactHistory, child: const Text('Compact')),
+        ],
         child: composeBar,
       ),
     );

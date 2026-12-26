@@ -12,6 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.11.0
+  characters: ^1.4.1
   collection: ^1.19.1
   liquid_flutter: ^23.0.0-27
   flutter_highlight: ^0.7.0
