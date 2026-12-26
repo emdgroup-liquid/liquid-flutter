@@ -229,6 +229,164 @@ void main() {
     });
   });
 
+  group('LdMarkdownEditor task list checkbox', () {
+    testWidgets(
+      'tapping an unchecked rendered checkbox updates its source and notifies once',
+      (tester) async {
+        final ctrl = LdMarkdownEditingController(text: '- [ ] task');
+        addTearDown(ctrl.dispose);
+        final changes = <String>[];
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(controller: ctrl, onChanged: changes.add),
+          ),
+        );
+
+        expect(find.byType(LdCheckbox), findsOneWidget);
+        await tester.tap(find.byType(LdCheckbox));
+        await tester.pump();
+
+        expect(ctrl.text, '- [x] task');
+        expect(changes, ['- [x] task']);
+      },
+    );
+
+    testWidgets(
+      'tapping a checked rendered checkbox clears its source and notifies once',
+      (tester) async {
+        final ctrl = LdMarkdownEditingController(text: '* [X] done');
+        addTearDown(ctrl.dispose);
+        final changes = <String>[];
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(controller: ctrl, onChanged: changes.add),
+          ),
+        );
+
+        expect(find.byType(LdCheckbox), findsOneWidget);
+        await tester.tap(find.byType(LdCheckbox));
+        await tester.pump();
+
+        expect(ctrl.text, '* [ ] done');
+        expect(changes, ['* [ ] done']);
+      },
+    );
+
+    testWidgets(
+      'only the tapped duplicate item changes and the selection is preserved',
+      (tester) async {
+        const source = '  + [ ] same\n  + [ ] same\nTail';
+        final ctrl = LdMarkdownEditingController(text: source);
+        addTearDown(ctrl.dispose);
+        final changes = <String>[];
+        const selection = TextSelection.collapsed(offset: source.length);
+        ctrl.selection = selection;
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(controller: ctrl, onChanged: changes.add),
+          ),
+        );
+
+        expect(find.byType(LdCheckbox), findsNWidgets(2));
+        await tester.tap(find.byType(LdCheckbox).at(1));
+        await tester.pump();
+
+        expect(ctrl.text, '  + [ ] same\n  + [x] same\nTail');
+        expect(ctrl.selection, selection);
+        expect(changes, ['  + [ ] same\n  + [x] same\nTail']);
+        expect(
+          tester.widget<LdCheckbox>(find.byType(LdCheckbox).at(0)).checked,
+          isFalse,
+        );
+        expect(
+          tester.widget<LdCheckbox>(find.byType(LdCheckbox).at(1)).checked,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets('toggling preserves selection and composing state', (
+      tester,
+    ) async {
+      const source = 'Intro\n- [x] task';
+      final ctrl = LdMarkdownEditingController();
+      addTearDown(ctrl.dispose);
+      const selection = TextSelection(baseOffset: 0, extentOffset: 2);
+      const composing = TextRange(start: 0, end: 5);
+      ctrl.value = const TextEditingValue(
+        text: source,
+        selection: selection,
+        composing: composing,
+      );
+
+      await tester.pumpWidget(
+        _withTheme(LdMarkdownEditor(controller: ctrl, onChanged: (_) {})),
+      );
+
+      expect(find.byType(LdCheckbox), findsOneWidget);
+      await tester.tap(find.byType(LdCheckbox));
+      await tester.pump();
+
+      expect(ctrl.text, 'Intro\n- [ ] task');
+      expect(ctrl.selection, selection);
+      expect(ctrl.value.composing, composing);
+    });
+
+    testWidgets(
+      'tapping a checkbox on the selected line keeps it rendered when unfocused',
+      (tester) async {
+        final ctrl = LdMarkdownEditingController(text: '- [ ] task');
+        addTearDown(ctrl.dispose);
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        const selection = TextSelection.collapsed(offset: 0);
+        ctrl.selection = selection;
+        ctrl.isEditing = false;
+
+        await tester.pumpWidget(
+          _withTheme(LdMarkdownEditor(controller: ctrl, focusNode: focusNode)),
+        );
+
+        expect(find.byType(LdCheckbox), findsOneWidget);
+        await tester.tap(find.byType(LdCheckbox));
+        await tester.pumpAndSettle();
+
+        expect(ctrl.text, '- [x] task');
+        expect(ctrl.selection, selection);
+        expect(focusNode.hasFocus, isFalse);
+        expect(ctrl.isEditing, isFalse);
+        expect(find.byType(LdCheckbox), findsOneWidget);
+      },
+    );
+
+    testWidgets('a disabled editor does not toggle rendered checkboxes', (
+      tester,
+    ) async {
+      final ctrl = LdMarkdownEditingController(text: '- [ ] task');
+      addTearDown(ctrl.dispose);
+      final changes = <String>[];
+
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdownEditor(
+            controller: ctrl,
+            disabled: true,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(LdCheckbox), warnIfMissed: false);
+      await tester.pump();
+
+      expect(ctrl.text, '- [ ] task');
+      expect(changes, isEmpty);
+    });
+  });
+
   group('LdMarkdownEditor — swipe to indent', () {
     Future<void> pumpEditor(
       WidgetTester tester, {

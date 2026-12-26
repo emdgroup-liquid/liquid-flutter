@@ -137,6 +137,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.onLinkTap = widget.onLinkTap;
     _controller.onHashtagTap = widget.onHashtagTap;
     _controller.imageBuilder = widget.imageBuilder;
+    _controller.onCheckboxChanged = widget.onChanged;
 
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
@@ -163,6 +164,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.onLinkTap = widget.onLinkTap;
     _controller.onHashtagTap = widget.onHashtagTap;
     _controller.imageBuilder = widget.imageBuilder;
+    _controller.onCheckboxChanged = widget.onChanged;
   }
 
   @override
