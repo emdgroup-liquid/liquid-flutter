@@ -253,6 +253,21 @@ void main() {
 
       expect(ctrl.text, 'o**ne\ntw**o');
     });
+
+    for (final wrap in wrapCases) {
+      test('${wrap.name} toggles a multi-line span on and off', () {
+        final ctrl = _controller('one\ntwo', base: 1, extent: 6);
+        addTearDown(ctrl.dispose);
+
+        wrap.invoke(ctrl);
+        expect(ctrl.text, 'o${wrap.marker}ne\ntw${wrap.marker}o');
+
+        wrap.invoke(ctrl);
+        expect(ctrl.text, 'one\ntwo');
+        final selection = ctrl.selection;
+        expect(ctrl.text.substring(selection.start, selection.end), 'ne\ntw');
+      });
+    }
   });
 
   group('LdMarkdownEditingController — collapsed caret toggles', () {
@@ -309,6 +324,17 @@ void main() {
 
       expect(ctrl.text, 'bold italic text');
       expect(ctrl.selection, const TextSelection.collapsed(offset: 7));
+    });
+
+    test('reports and unwraps a multi-line span at the caret', () {
+      final ctrl = _controller('**bo\nld**', base: 5);
+      addTearDown(ctrl.dispose);
+      expect(ctrl.formatState, const LdMarkdownFormatState(bold: true));
+
+      ctrl.toggleBold();
+
+      expect(ctrl.text, 'bo\nld');
+      expect(ctrl.selection, const TextSelection.collapsed(offset: 3));
     });
 
     final emptyCases =
@@ -414,6 +440,21 @@ void main() {
       expect(ctrl.formatState, const LdMarkdownFormatState(bold: true));
 
       ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 3);
+      expect(ctrl.formatState, const LdMarkdownFormatState());
+    });
+
+    test('reports active inline formatting across line breaks', () {
+      final ctrl = _controller('o**ne\ntw**o', base: 3, extent: 8);
+      addTearDown(ctrl.dispose);
+      expect(ctrl.formatState, const LdMarkdownFormatState(bold: true));
+
+      ctrl.selection = const TextSelection.collapsed(offset: 5);
+      expect(ctrl.formatState, const LdMarkdownFormatState(bold: true));
+
+      ctrl.selection = const TextSelection(baseOffset: 4, extentOffset: 7);
+      expect(ctrl.formatState, const LdMarkdownFormatState(bold: true));
+
+      ctrl.selection = const TextSelection.collapsed(offset: 0);
       expect(ctrl.formatState, const LdMarkdownFormatState());
     });
 

@@ -24,19 +24,6 @@ class _InlineSpanRange {
   int get contentEnd => closeStart;
   int get fullStart => openStart;
   int get fullEnd => closeEnd;
-
-  _InlineSpanRange shifted(int delta) {
-    if (delta == 0) return this;
-    return _InlineSpanRange(
-      format: format,
-      markerChar: markerChar,
-      markerLength: markerLength,
-      openStart: openStart + delta,
-      openEnd: openEnd + delta,
-      closeStart: closeStart + delta,
-      closeEnd: closeEnd + delta,
-    );
-  }
 }
 
 class _OpenInlineDelimiter {
@@ -85,17 +72,19 @@ final RegExp _markdownWordChar = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
 bool _isMarkdownWhitespace(String? char) => char == null || char.trim().isEmpty;
 
-/// Parses inline Markdown formatting spans on a single line.
+/// Parses inline Markdown formatting spans in [text] with offsets relative to
+/// [text].
 ///
 /// The parser is intentionally lightweight and token-aware: escaped markers and
 /// markers inside inline code spans are ignored, runs are decomposed into
 /// nested markers (for example `***text***` becomes a bold span wrapping an
 /// italic span), and delimiter runs must be adjacent to non-whitespace content
-/// to open or close a span.
-List<_InlineSpanRange> _parseMarkdownInlineSpans(String line) {
+/// to open or close a span. Spans may cross line breaks, so callers can pass
+/// either a single line or a whole document.
+List<_InlineSpanRange> _parseMarkdownInlineSpans(String text) {
   final spans = <_InlineSpanRange>[];
   final stack = <_OpenInlineDelimiter>[];
-  final length = line.length;
+  final length = text.length;
   var i = 0;
 
   void pushOpenRun(String char, int runStart, int runLength) {
@@ -137,7 +126,7 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String line) {
   }
 
   while (i < length) {
-    final char = line[i];
+    final char = text[i];
 
     // Backslash escapes the next character.
     if (char == '\\') {
@@ -148,16 +137,16 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String line) {
     // Inline code spans take precedence over markers inside them.
     if (char == '`') {
       var end = i;
-      while (end < length && line[end] == '`') {
+      while (end < length && text[end] == '`') {
         end++;
       }
       final runLength = end - i;
       var search = end;
       int? closeStart;
       while (search < length) {
-        if (line[search] == '`') {
+        if (text[search] == '`') {
           var closeEnd = search;
-          while (closeEnd < length && line[closeEnd] == '`') {
+          while (closeEnd < length && text[closeEnd] == '`') {
             closeEnd++;
           }
           if (closeEnd - search == runLength) {
@@ -190,12 +179,12 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String line) {
 
     if (char == '*' || char == '_' || char == '~') {
       var end = i;
-      while (end < length && line[end] == char) {
+      while (end < length && text[end] == char) {
         end++;
       }
       final runLength = end - i;
-      final prev = i > 0 ? line[i - 1] : null;
-      final next = end < length ? line[end] : null;
+      final prev = i > 0 ? text[i - 1] : null;
+      final next = end < length ? text[end] : null;
       var canOpen = next != null && !_isMarkdownWhitespace(next);
       var canClose = prev != null && !_isMarkdownWhitespace(prev);
 
@@ -253,26 +242,7 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String line) {
 
 /// Parses inline spans across all lines of [text], with document offsets.
 List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(String text) {
-  final result = <_InlineSpanRange>[];
-  var lineStart = 0;
-  for (final line in text.split('\n')) {
-    if (line.isNotEmpty) {
-      for (final span in _parseMarkdownInlineSpans(line)) {
-        result.add(span.shifted(lineStart));
-      }
-    }
-    lineStart += line.length + 1;
-  }
-  return result;
-}
-
-/// Returns the line containing [offset] along with its document start offset.
-({int start, String line}) _lineAtOffset(String text, int offset) {
-  final clamped = offset.clamp(0, text.length);
-  final lineStart = clamped == 0 ? 0 : text.lastIndexOf('\n', clamped - 1) + 1;
-  final nextBreak = text.indexOf('\n', clamped);
-  final lineEnd = nextBreak == -1 ? text.length : nextBreak;
-  return (start: lineStart, line: text.substring(lineStart, lineEnd));
+  return _parseMarkdownInlineSpans(text);
 }
 
 /// Finds an empty delimiter pair centered on [caret] in [line].

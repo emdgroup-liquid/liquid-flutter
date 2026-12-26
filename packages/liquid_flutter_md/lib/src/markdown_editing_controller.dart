@@ -452,20 +452,14 @@ class LdMarkdownEditingController extends TextEditingController {
     if (sel.isCollapsed) {
       final offset = sel.baseOffset;
       if (source.isNotEmpty && !_isInFencedCode(offset, fences)) {
-        final lineInfo = _lineAtOffset(source, offset);
-        final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
-        final localCaret = offset - lineInfo.start;
-        for (final span in localSpans) {
-          if (span.contentStart <= localCaret &&
-              localCaret <= span.contentEnd) {
+        final spans = _parseMarkdownInlineSpansInDocument(source);
+        for (final span in spans) {
+          if (_isInFencedCode(span.openStart, fences)) continue;
+          if (span.contentStart <= offset && offset <= span.contentEnd) {
             active.add(span.format);
           }
         }
-        final empty = _emptyInlineSpanAtCaret(
-          lineInfo.line,
-          localCaret,
-          localSpans,
-        );
+        final empty = _emptyInlineSpanAtCaret(source, offset, spans);
         if (empty != null) active.addAll(empty.formats);
       }
       return _formatStateFrom(active, block);
@@ -695,13 +689,7 @@ class LdMarkdownEditingController extends TextEditingController {
         return;
       }
 
-      final lineInfo = _lineAtOffset(source, caret);
-      final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
-      final empty = _emptyInlineSpanAtCaret(
-        lineInfo.line,
-        caret - lineInfo.start,
-        localSpans,
-      );
+      final empty = _emptyInlineSpanAtCaret(source, caret, spans);
       if (empty != null && empty.formats.contains(format)) {
         final remainingFormats = {...empty.formats}..remove(format);
         final remainingMarker = _markerForEmptyFormats(
