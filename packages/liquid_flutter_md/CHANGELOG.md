@@ -2,12 +2,15 @@
 
 ### Features
 
+- Add inline prompt references: `LdReference` (`LdFileReference`,
+  `LdTextReference`) with `toToken`, `parseAll`, `tryParse` and normalized
+  `capture`, `ReferenceSyntax` in the new
+  `ExtensionSet.gitHubWebWithReferences`, and opt-in `LdMarkdown` rendering via
+  `parseReferences`, `referenceBuilder` and `onReferenceTap`. The lower-level
+  `markdownToWidgets`, `buildText` and `buildTextSpan` helpers also accept
+  optional `referenceBuilder` and `onReferenceTap` hooks.
 - Export `ReferenceScanner` and `ReferenceMatch` for offset-aware reference
   consumers such as the compose editing controller.
-- Add inline prompt references: `LdReference` (`LdFileReference`,
-  `LdTextReference`) grammar and token parsing, `ReferenceSyntax` in a new
-  `ExtensionSet.gitHubWebWithReferences`, and opt-in `LdMarkdown` rendering via
-  `parseReferences`, `referenceBuilder` and `onReferenceTap`.
 
 ## 0.0.1-8
 Released on: 12/26/2026, changelog automatically generated.
