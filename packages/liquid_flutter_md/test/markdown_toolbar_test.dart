@@ -143,26 +143,34 @@ void main() {
           'Italic',
           'Strikethrough',
           'Inline code',
+          'Link',
           'Heading',
           'Bullet list',
           'Ordered list',
           'Task list',
           'Blockquote',
           'Code block',
+          'Table',
+          'Image',
           'Horizontal rule',
+          'Footnote',
         ]);
         expect(buttons.map((b) => b.icon).toList(), [
           LucideIcons.bold,
           LucideIcons.italic,
           LucideIcons.strikethrough,
           LucideIcons.code,
+          LucideIcons.link,
           LucideIcons.heading,
           LucideIcons.list,
           LucideIcons.listOrdered,
           LucideIcons.listTodo,
           LucideIcons.textQuote,
           LucideIcons.squareCode,
+          LucideIcons.table,
+          LucideIcons.image,
           LucideIcons.minus,
+          LucideIcons.superscript,
         ]);
         expect(find.byType(VerticalDivider), findsNWidgets(2));
       },
@@ -247,6 +255,16 @@ void main() {
       await tester.tap(_button('Bold'), warnIfMissed: false);
       await tester.pump();
       expect(controller.text, 'hello');
+
+      for (final label in ['Link', 'Table', 'Image', 'Footnote']) {
+        await tester.tap(_button(label), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ld-markdown-dialog-cancel')),
+          findsNothing,
+          reason: label,
+        );
+      }
     });
 
     testWidgets('each built-in control invokes its shared command', (
@@ -359,11 +377,12 @@ void main() {
       await tester.pump();
 
       expect(_buttonWidget(tester, 'Bold').shortcut, '⌘B');
+      expect(_buttonWidget(tester, 'Link').shortcut, '⌘K');
       expect(_buttonWidget(tester, 'Strikethrough').shortcut, '⇧⌘X');
       expect(_buttonWidget(tester, 'Ordered list').shortcut, '⇧⌘7');
       expect(_buttonWidget(tester, 'Blockquote').shortcut, '⇧⌘.');
       expect(_buttonWidget(tester, 'Code block').shortcut, isNull);
-      expect(find.byType(LdTooltip), findsNWidgets(11));
+      expect(find.byType(LdTooltip), findsNWidgets(15));
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.addPointer(location: Offset.zero);
@@ -403,6 +422,7 @@ void main() {
       await tester.pump();
 
       expect(_buttonWidget(tester, 'Bold').shortcut, 'Ctrl+B');
+      expect(_buttonWidget(tester, 'Link').shortcut, 'Ctrl+K');
       expect(_buttonWidget(tester, 'Strikethrough').shortcut, 'Ctrl+Shift+X');
       expect(_buttonWidget(tester, 'Ordered list').shortcut, 'Ctrl+Shift+7');
       expect(_buttonWidget(tester, 'Blockquote').shortcut, 'Ctrl+Shift+.');
@@ -421,7 +441,9 @@ void main() {
       addTearDown(controller.dispose);
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
-      final inputController = TextEditingController(text: 'editor input');
+      // Short text keeps the focused field's selection handle clear of the
+      // toolbar so taps on the heading control land on the toolbar.
+      final inputController = TextEditingController(text: 'ab');
       addTearDown(inputController.dispose);
 
       await tester.pumpWidget(
@@ -771,7 +793,7 @@ void main() {
           of: find.byKey(const ValueKey('wrapper')),
           matching: find.byType(LdMarkdownToolbarButton),
         ),
-        findsNWidgets(11),
+        findsNWidgets(15),
       );
     });
 

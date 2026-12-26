@@ -4,6 +4,8 @@ import 'package:liquid_flutter_md/src/markdown_format_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+part 'markdown_insert_dialogs.dart';
+
 /// Builds custom toolbar content from the controller and the generated
 /// default toolbar content.
 ///
@@ -238,6 +240,16 @@ class LdMarkdownToolbar extends StatelessWidget {
         size: size,
         onPressed: controller.toggleInlineCode,
       ),
+      LdMarkdownToolbarButton(
+        icon: LucideIcons.link,
+        label: 'Link',
+        shortcut: _shortcutHint(platform, key: 'K'),
+        disabled: disabled,
+        size: size,
+        onPressed: () {
+          _openLinkInsertDialog(context, controller);
+        },
+      ),
     ];
 
     final blockGroup = <Widget>[
@@ -295,11 +307,38 @@ class LdMarkdownToolbar extends StatelessWidget {
 
     final insertGroup = <Widget>[
       LdMarkdownToolbarButton(
+        icon: LucideIcons.table,
+        label: 'Table',
+        disabled: disabled,
+        size: size,
+        onPressed: () {
+          _openTableInsertDialog(context, controller);
+        },
+      ),
+      LdMarkdownToolbarButton(
+        icon: LucideIcons.image,
+        label: 'Image',
+        disabled: disabled,
+        size: size,
+        onPressed: () {
+          _openImageInsertDialog(context, controller);
+        },
+      ),
+      LdMarkdownToolbarButton(
         icon: LucideIcons.minus,
         label: 'Horizontal rule',
         disabled: disabled,
         size: size,
         onPressed: controller.insertHorizontalRule,
+      ),
+      LdMarkdownToolbarButton(
+        icon: LucideIcons.superscript,
+        label: 'Footnote',
+        disabled: disabled,
+        size: size,
+        onPressed: () {
+          _openFootnoteInsertDialog(context, controller);
+        },
       ),
     ];
 
