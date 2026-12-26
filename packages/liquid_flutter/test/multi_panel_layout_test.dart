@@ -12,10 +12,18 @@ import 'utils.dart';
 
 /// Wraps [child] with the standard liquid theme + MaterialApp used by other
 /// tests in this package. [size] defaults to 800×800.
-Widget _wrap(Widget child, {Size size = const Size(800, 800)}) {
+Widget _wrap(
+  Widget child, {
+  Size size = const Size(800, 800),
+  double? containerMaxWidth,
+}) {
   ldDisableAnimations = true;
+  final theme = LdTheme();
+  if (containerMaxWidth != null) {
+    theme.sizingConfig = LdSizingConfig(containerMaxWidth: containerMaxWidth);
+  }
   return LdThemeProvider(
-    theme: LdTheme(),
+    theme: theme,
     child: MaterialApp(
       localizationsDelegates: const [
         DefaultMaterialLocalizations.delegate,
@@ -873,6 +881,139 @@ void main() {
         tester.element(find.text('drawer')),
       );
       expect(panelState.width, drawerWidth);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // App bar container sizing inside side-by-side panels (issue #246)
+  // ---------------------------------------------------------------------------
+  group('LdMultiPanelLayout app bar container sizing', () {
+    const contentKey = Key('app-bar-content');
+
+    Widget rawAppBar() => LdRawAppBar(
+          addContainer: true,
+          content: const SizedBox(key: contentKey, height: 20),
+          child: const SizedBox.expand(),
+        );
+
+    double normalBarPadding(WidgetTester tester) {
+      final theme = LdTheme.of(tester.element(find.byKey(contentKey)));
+      return theme.pad(size: LdSize.m).horizontal;
+    }
+
+    testWidgets(
+        'right panel narrower than containerMaxWidth: content fills panel width',
+        (WidgetTester tester) async {
+      const layoutWidth = 969.0;
+      const panelWidth = 439.0;
+      await tester.binding.setSurfaceSize(const Size(layoutWidth, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrap(
+          LdMultiPanelLayout(
+            mode: LdMultiPanelLayoutMode.sideBySide,
+            panelPosition: LdPanelPosition.right,
+            panelWidth: panelWidth,
+            initialPanelVisible: true,
+            body: _placeholder('body', Colors.blue),
+            panel: rawAppBar(),
+          ),
+          size: const Size(layoutWidth, 800),
+          containerMaxWidth: 768,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contentWidth = tester.getSize(find.byKey(contentKey)).width;
+      expect(
+        contentWidth,
+        closeTo(panelWidth - normalBarPadding(tester), 0.5),
+        reason: 'Content must fill the panel width minus normal bar padding, '
+            'without extra container centering.',
+      );
+      expect(
+        tester.getCenter(find.byKey(contentKey)).dx,
+        closeTo(layoutWidth - panelWidth / 2, 0.5),
+        reason: 'Content must stay inside the visible right panel.',
+      );
+    });
+
+    testWidgets(
+        'left panel narrower than containerMaxWidth: content fills panel width',
+        (WidgetTester tester) async {
+      const layoutWidth = 969.0;
+      const panelWidth = 439.0;
+      await tester.binding.setSurfaceSize(const Size(layoutWidth, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrap(
+          LdMultiPanelLayout(
+            mode: LdMultiPanelLayoutMode.sideBySide,
+            panelPosition: LdPanelPosition.left,
+            panelWidth: panelWidth,
+            initialPanelVisible: true,
+            body: _placeholder('body', Colors.blue),
+            panel: rawAppBar(),
+          ),
+          size: const Size(layoutWidth, 800),
+          containerMaxWidth: 768,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contentWidth = tester.getSize(find.byKey(contentKey)).width;
+      expect(
+        contentWidth,
+        closeTo(panelWidth - normalBarPadding(tester), 0.5),
+        reason: 'Content must fill the panel width minus normal bar padding, '
+            'without extra container centering.',
+      );
+      expect(
+        tester.getCenter(find.byKey(contentKey)).dx,
+        closeTo(panelWidth / 2, 0.5),
+        reason: 'Content must stay inside the visible left panel.',
+      );
+    });
+
+    testWidgets(
+        'panel wider than containerMaxWidth: content is centered in the panel',
+        (WidgetTester tester) async {
+      const layoutWidth = 1400.0;
+      const panelWidth = 1000.0;
+      const containerMaxWidth = 768.0;
+      await tester.binding.setSurfaceSize(const Size(layoutWidth, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrap(
+          LdMultiPanelLayout(
+            mode: LdMultiPanelLayoutMode.sideBySide,
+            panelPosition: LdPanelPosition.right,
+            panelWidth: panelWidth,
+            initialPanelVisible: true,
+            body: _placeholder('body', Colors.blue),
+            panel: rawAppBar(),
+          ),
+          size: const Size(layoutWidth, 800),
+          containerMaxWidth: containerMaxWidth,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contentWidth = tester.getSize(find.byKey(contentKey)).width;
+      expect(
+        contentWidth,
+        closeTo(containerMaxWidth - normalBarPadding(tester), 0.5),
+        reason: 'Content must be capped at containerMaxWidth inside the panel.',
+      );
+      expect(
+        tester.getCenter(find.byKey(contentKey)).dx,
+        closeTo(layoutWidth - panelWidth / 2, 0.5),
+        reason: 'Content must be centered within the panel area, not the '
+            'full layout width.',
+      );
     });
   });
 }
