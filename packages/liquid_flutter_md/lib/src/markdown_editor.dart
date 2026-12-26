@@ -167,6 +167,27 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   bool _ownsFocusNode = false;
   TextSelection? _lastValidSelection;
 
+  // Command-owned undo history. Flutter's EditableText UndoHistory throttles
+  // pushes by 500ms and coalesces changes, which cannot represent one distinct
+  // undo entry per formatting command. The editor therefore tracks its own
+  // snapshot history and mirrors its state through the host's
+  // UndoHistoryController.
+  final List<TextEditingValue> _undoEntries = <TextEditingValue>[];
+  int _undoCursor = -1;
+  int _seenProgrammaticMutationRevision = 0;
+  DateTime? _lastTypingUndoTime;
+  bool _lastEditWasTyping = false;
+  bool _applyingHistory = false;
+  bool _historyRequestActive = false;
+  int? _historyRequestDirection;
+  String? _historyRequestStartText;
+  bool _syncingHostUndoValue = false;
+  UndoHistoryController? _boundUndoController;
+  bool _hostApplyListenersAttached = false;
+
+  static const int _undoDirection = 1;
+  static const int _redoDirection = 2;
+
   @override
   void initState() {
     super.initState();
@@ -181,6 +202,9 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _syncControllerCallbacks();
     _recordValidSelection();
     _controller.addListener(_recordValidSelection);
+    _resetUndoHistoryForController();
+    _controller.addListener(_handleControllerHistoryChanged);
+    _bindUndoController(widget.undoController);
 
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
@@ -207,6 +231,11 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       _lastValidSelection = null;
       _recordValidSelection();
       _controller.addListener(_recordValidSelection);
+      _resetUndoHistoryForController();
+      _controller.addListener(_handleControllerHistoryChanged);
+    }
+    if (widget.undoController != oldWidget.undoController) {
+      _bindUndoController(widget.undoController);
     }
     _syncControllerCallbacks();
   }
@@ -257,10 +286,207 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.onChanged = widget.onChanged;
   }
 
+  void _resetUndoHistoryForController() {
+    _undoEntries
+      ..clear()
+      ..add(_controller.value);
+    _undoCursor = 0;
+    _seenProgrammaticMutationRevision =
+        _controller.programmaticMutationRevision;
+    _lastTypingUndoTime = null;
+    _lastEditWasTyping = false;
+    _syncHostUndoValue();
+  }
+
+  void _bindUndoController(UndoHistoryController? controller) {
+    if (_boundUndoController == controller) return;
+    _unbindUndoController();
+    _boundUndoController = controller;
+    if (controller == null) return;
+    // The request listener is registered before the subtree's UndoHistory
+    // listener, so it can mark the host undo/redo transaction first.
+    controller.onUndo.addListener(_handleHostUndoRequest);
+    controller.onRedo.addListener(_handleHostRedoRequest);
+    controller.addListener(_handleHostUndoValueChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _boundUndoController != controller) return;
+      // Registered after EditableText's UndoHistory listener so our snapshot
+      // is applied last and wins over Flutter's throttled history.
+      controller.onUndo.addListener(_handleHostUndoApply);
+      controller.onRedo.addListener(_handleHostRedoApply);
+      _hostApplyListenersAttached = true;
+      _syncHostUndoValue();
+      if (_historyRequestActive) {
+        final direction = _historyRequestDirection;
+        final startText = _historyRequestStartText;
+        _historyRequestActive = false;
+        _historyRequestDirection = null;
+        _historyRequestStartText = null;
+        if (direction == _undoDirection) {
+          _performUndo(originalText: startText);
+        } else if (direction == _redoDirection) {
+          _performRedo(originalText: startText);
+        }
+      }
+    });
+  }
+
+  void _unbindUndoController() {
+    final controller = _boundUndoController;
+    if (controller == null) return;
+    controller.onUndo.removeListener(_handleHostUndoRequest);
+    controller.onRedo.removeListener(_handleHostRedoRequest);
+    controller.removeListener(_handleHostUndoValueChanged);
+    if (_hostApplyListenersAttached) {
+      controller.onUndo.removeListener(_handleHostUndoApply);
+      controller.onRedo.removeListener(_handleHostRedoApply);
+      _hostApplyListenersAttached = false;
+    }
+    _boundUndoController = null;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+  }
+
+  bool get _canUndoHistory => _undoCursor > 0;
+  bool get _canRedoHistory =>
+      _undoCursor >= 0 && _undoCursor < _undoEntries.length - 1;
+
+  void _syncHostUndoValue() {
+    final controller = _boundUndoController;
+    if (controller == null || _syncingHostUndoValue) return;
+    final expected = UndoHistoryValue(
+      canUndo: _canUndoHistory,
+      canRedo: _canRedoHistory,
+    );
+    if (controller.value == expected) return;
+    _syncingHostUndoValue = true;
+    try {
+      controller.value = expected;
+    } finally {
+      _syncingHostUndoValue = false;
+    }
+  }
+
+  void _handleHostUndoValueChanged() {
+    _syncHostUndoValue();
+  }
+
+  void _handleHostUndoRequest() {
+    _historyRequestActive = true;
+    _historyRequestDirection = _undoDirection;
+    _historyRequestStartText = _controller.text;
+  }
+
+  void _handleHostRedoRequest() {
+    _historyRequestActive = true;
+    _historyRequestDirection = _redoDirection;
+    _historyRequestStartText = _controller.text;
+  }
+
+  void _handleHostUndoApply() {
+    if (!_historyRequestActive || _historyRequestDirection != _undoDirection) {
+      return;
+    }
+    final originalText = _historyRequestStartText;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+    _performUndo(originalText: originalText);
+  }
+
+  void _handleHostRedoApply() {
+    if (!_historyRequestActive || _historyRequestDirection != _redoDirection) {
+      return;
+    }
+    final originalText = _historyRequestStartText;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+    _performRedo(originalText: originalText);
+  }
+
+  void _handleControllerHistoryChanged() {
+    if (_applyingHistory || _historyRequestActive) return;
+    final current = _controller.value;
+    final revision = _controller.programmaticMutationRevision;
+    final isCommand = revision != _seenProgrammaticMutationRevision;
+    _seenProgrammaticMutationRevision = revision;
+    if (_undoEntries.isEmpty) {
+      _undoEntries.add(current);
+      _undoCursor = 0;
+      _syncHostUndoValue();
+      return;
+    }
+    final currentEntry = _undoEntries[_undoCursor];
+    if (current.text == currentEntry.text) {
+      _undoEntries[_undoCursor] = current;
+      return;
+    }
+
+    final now = DateTime.now();
+    final canCoalesceTyping =
+        !isCommand &&
+        _lastEditWasTyping &&
+        _undoCursor == _undoEntries.length - 1 &&
+        _lastTypingUndoTime != null &&
+        now.difference(_lastTypingUndoTime!) <
+            const Duration(milliseconds: 500);
+    if (canCoalesceTyping) {
+      _undoEntries[_undoCursor] = current;
+    } else {
+      if (_undoCursor < _undoEntries.length - 1) {
+        _undoEntries.removeRange(_undoCursor + 1, _undoEntries.length);
+      }
+      _undoEntries.add(current);
+      _undoCursor = _undoEntries.length - 1;
+    }
+    _lastEditWasTyping = !isCommand;
+    _lastTypingUndoTime = isCommand ? null : now;
+    _syncHostUndoValue();
+  }
+
+  void _performUndo({String? originalText}) =>
+      _applyHistoryMove(direction: _undoDirection, originalText: originalText);
+
+  void _performRedo({String? originalText}) =>
+      _applyHistoryMove(direction: _redoDirection, originalText: originalText);
+
+  void _applyHistoryMove({required int direction, String? originalText}) {
+    final targetCursor = direction == _undoDirection
+        ? _undoCursor - 1
+        : _undoCursor + 1;
+    if (targetCursor < 0 || targetCursor >= _undoEntries.length) return;
+    final beforeText = originalText ?? _controller.text;
+    final target = _undoEntries[targetCursor];
+    _applyingHistory = true;
+    try {
+      _controller.applyHistoryValue(target);
+      _undoCursor = targetCursor;
+    } finally {
+      _applyingHistory = false;
+    }
+    _lastEditWasTyping = false;
+    _lastTypingUndoTime = null;
+    _syncHostUndoValue();
+    if (_controller.text != beforeText) {
+      _controller.onChanged?.call(_controller.text);
+    }
+  }
+
+  void _handleTextFieldChanged(String value) {
+    // Flutter's built-in UndoHistory responds to the same host controller; its
+    // intermediate value during host undo/redo must not leak to onChanged.
+    if (_historyRequestActive) return;
+    widget.onChanged?.call(value);
+  }
+
   @override
   void dispose() {
+    _unbindUndoController();
     _focusNode.removeListener(_onFocusChange);
     _controller.removeListener(_recordValidSelection);
+    _controller.removeListener(_handleControllerHistoryChanged);
     if (_ownsController) _controller.dispose();
     if (_ownsFocusNode) _focusNode.dispose();
     super.dispose();
@@ -300,6 +526,20 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     }
 
     if (!primary) return KeyEventResult.ignored;
+
+    if (key == LogicalKeyboardKey.keyZ) {
+      if (shift) {
+        _performRedo();
+      } else {
+        _performUndo();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (!isApple && key == LogicalKeyboardKey.keyY) {
+      _performRedo();
+      return KeyEventResult.handled;
+    }
 
     if (key == LogicalKeyboardKey.keyB) {
       _controller.toggleBold();
@@ -455,7 +695,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       style: textStyle,
       strutStyle: StrutStyle(forceStrutHeight: false),
       readOnly: !_focusNode.hasFocus,
-      onChanged: widget.onChanged,
+      onChanged: _handleTextFieldChanged,
       onSubmitted: widget.onSubmitted,
       cursorColor: theme.primaryColor,
       contextMenuBuilder: !widget.disabled

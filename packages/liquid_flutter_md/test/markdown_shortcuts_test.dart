@@ -263,6 +263,53 @@ void main() {
       }
     }
 
+    for (final platform in [LdPlatform.macos, LdPlatform.windows]) {
+      testWidgets(
+        'shortcuts are immediately undoable and back-to-back shortcuts are '
+        'separate undo steps on ${platform.name}',
+        (tester) async {
+          final fixture = await pumpEditor(
+            tester,
+            selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+            platform: platform,
+          );
+          final primary = _primaryKey(platform);
+
+          await sendChord(
+            tester,
+            key: LogicalKeyboardKey.keyB,
+            modifiers: [primary],
+          );
+          expect(fixture.controller.text, '**hello**');
+          expect(fixture.undoController.value.canUndo, isTrue);
+
+          await sendChord(
+            tester,
+            key: LogicalKeyboardKey.keyI,
+            modifiers: [primary],
+          );
+          expect(fixture.controller.text, '***hello***');
+          expect(fixture.undoController.value.canUndo, isTrue);
+
+          fixture.undoController.undo();
+          await tester.pump();
+          expect(fixture.controller.text, '**hello**');
+
+          fixture.undoController.undo();
+          await tester.pump();
+          expect(fixture.controller.text, 'hello');
+
+          fixture.undoController.redo();
+          await tester.pump();
+          expect(fixture.controller.text, '**hello**');
+
+          fixture.undoController.redo();
+          await tester.pump();
+          expect(fixture.controller.text, '***hello***');
+        },
+      );
+    }
+
     for (final platform in [LdPlatform.macos, LdPlatform.linux]) {
       testWidgets('wrong modifier is ignored on ${platform.name}', (
         tester,

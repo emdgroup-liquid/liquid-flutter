@@ -76,6 +76,13 @@ class LdMarkdownEditingController extends TextEditingController {
   bool isEditing = true;
 
   bool _transforming = false;
+  int _programmaticMutationRevision = 0;
+
+  /// Increments whenever a programmatic editing command mutates [value].
+  ///
+  /// Used by the editor to record an immediate, distinct undo entry per
+  /// command instead of relying on the text field's throttled undo history.
+  int get programmaticMutationRevision => _programmaticMutationRevision;
 
   /// Label (lowercased) → 1-based ordinal for footnotes that have both a
   /// reference and a definition. Rebuilt at the start of [buildTextSpan].
@@ -452,9 +459,10 @@ class LdMarkdownEditingController extends TextEditingController {
     if (sel.isCollapsed) {
       final offset = sel.baseOffset;
       if (source.isNotEmpty && !_isInFencedCode(offset, fences)) {
-        final spans = _parseMarkdownInlineSpansInDocument(source);
+        final spans = _parseMarkdownInlineSpansInDocument(
+          source,
+        ).where((span) => !_spanOverlapsFence(span, fences)).toList();
         for (final span in spans) {
-          if (_isInFencedCode(span.openStart, fences)) continue;
           if (span.contentStart <= offset && offset <= span.contentEnd) {
             active.add(span.format);
           }
@@ -467,8 +475,13 @@ class LdMarkdownEditingController extends TextEditingController {
 
     final start = sel.start;
     final end = sel.end;
-    for (final span in _parseMarkdownInlineSpansInDocument(source)) {
-      if (_isInFencedCode(span.openStart, fences)) continue;
+    if (_selectionInsideFence(start, end, fences)) {
+      return _formatStateFrom(active, block);
+    }
+    final spans = _parseMarkdownInlineSpansInDocument(
+      source,
+    ).where((span) => !_spanOverlapsFence(span, fences));
+    for (final span in spans) {
       if (span.openStart < end && span.closeEnd > start) {
         active.add(span.format);
       }
@@ -639,6 +652,7 @@ class LdMarkdownEditingController extends TextEditingController {
   /// exactly once.
   void _applyProgrammaticValue(TextEditingValue newValue) {
     if (newValue == value) return;
+    _programmaticMutationRevision++;
     _transforming = true;
     try {
       value = newValue;
@@ -648,11 +662,29 @@ class LdMarkdownEditingController extends TextEditingController {
     onChanged?.call(newValue.text);
   }
 
+  /// Applies an undo/redo snapshot without running user-input handlers.
+  ///
+  /// Returns whether the text content changed.
+  bool applyHistoryValue(TextEditingValue newValue) {
+    final textChanged = newValue.text != text;
+    if (newValue == value) return false;
+    _transforming = true;
+    try {
+      value = newValue;
+    } finally {
+      _transforming = false;
+    }
+    return textChanged;
+  }
+
   void _toggleInline(LdMarkdownInlineFormat format, String marker) {
     if (!_canRunCommand()) return;
     final source = text;
     final sel = value.selection;
-    final spans = _parseMarkdownInlineSpansInDocument(source);
+    final fences = _markdownFencedCodeRanges(source);
+    final spans = _parseMarkdownInlineSpansInDocument(
+      source,
+    ).where((span) => !_spanOverlapsFence(span, fences)).toList();
 
     if (sel.isCollapsed) {
       final caret = sel.baseOffset;
@@ -689,7 +721,9 @@ class LdMarkdownEditingController extends TextEditingController {
         return;
       }
 
-      final empty = _emptyInlineSpanAtCaret(source, caret, spans);
+      final empty = _isInFencedCode(caret, fences)
+          ? null
+          : _emptyInlineSpanAtCaret(source, caret, spans);
       if (empty != null && empty.formats.contains(format)) {
         final remainingFormats = {...empty.formats}..remove(format);
         final remainingMarker = _markerForEmptyFormats(
@@ -878,6 +912,7 @@ class LdMarkdownEditingController extends TextEditingController {
       checkStateOffset + 1,
       _toggledCheckState(checkChar),
     );
+    _programmaticMutationRevision++;
     _transforming = true;
     try {
       value = value.copyWith(text: updated);

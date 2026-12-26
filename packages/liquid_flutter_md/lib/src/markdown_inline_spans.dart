@@ -24,6 +24,19 @@ class _InlineSpanRange {
   int get contentEnd => closeStart;
   int get fullStart => openStart;
   int get fullEnd => closeEnd;
+
+  _InlineSpanRange shifted(int delta) {
+    if (delta == 0) return this;
+    return _InlineSpanRange(
+      format: format,
+      markerChar: markerChar,
+      markerLength: markerLength,
+      openStart: openStart + delta,
+      openEnd: openEnd + delta,
+      closeStart: closeStart + delta,
+      closeEnd: closeEnd + delta,
+    );
+  }
 }
 
 class _OpenInlineDelimiter {
@@ -240,9 +253,69 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String text) {
   return spans;
 }
 
-/// Parses inline spans across all lines of [text], with document offsets.
+/// Parses inline spans across paragraph blocks of [text], with document
+/// offsets.
+///
+/// Spans may cross a single line break, but parsing resets at blank lines and
+/// fenced code blocks are excluded from inline parsing so fence markers are
+/// never mistaken for inline code or emphasis delimiters.
 List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(String text) {
-  return _parseMarkdownInlineSpans(text);
+  if (text.isEmpty) return const [];
+  final fences = _markdownFencedCodeRanges(text);
+  final result = <_InlineSpanRange>[];
+  final lines = text.split('\n');
+  var lineStart = 0;
+  int? segmentStart;
+  var segmentEnd = 0;
+
+  void flushSegment() {
+    final start = segmentStart;
+    if (start == null) return;
+    segmentStart = null;
+    final segment = text.substring(start, segmentEnd);
+    for (final span in _parseMarkdownInlineSpans(segment)) {
+      result.add(span.shifted(start));
+    }
+  }
+
+  for (final line in lines) {
+    final start = lineStart;
+    final end = start + line.length;
+    lineStart = end + 1;
+    final isBlank = line.trim().isEmpty;
+    final inFence = _lineIntersectsFence(start, end, fences);
+    if (isBlank || inFence) {
+      flushSegment();
+      continue;
+    }
+    segmentStart ??= start;
+    segmentEnd = end;
+  }
+  flushSegment();
+  return result;
+}
+
+bool _lineIntersectsFence(int start, int end, List<TextRange> fences) {
+  for (final fence in fences) {
+    if (start >= fence.start && end <= fence.end) return true;
+  }
+  return false;
+}
+
+bool _spanOverlapsFence(_InlineSpanRange span, List<TextRange> fences) {
+  for (final fence in fences) {
+    if (span.openStart < fence.end && span.closeEnd > fence.start) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _selectionInsideFence(int start, int end, List<TextRange> fences) {
+  for (final fence in fences) {
+    if (start >= fence.start && end <= fence.end) return true;
+  }
+  return false;
 }
 
 /// Finds an empty delimiter pair centered on [caret] in [line].

@@ -268,6 +268,41 @@ void main() {
         expect(ctrl.text.substring(selection.start, selection.end), 'ne\ntw');
       });
     }
+
+    for (final wrap in wrapCases) {
+      test(
+        '${wrap.name} wraps selected text inside fenced code without touching '
+        'fences',
+        () {
+          final ctrl = _controller('```\nfoo\n```', base: 4, extent: 7);
+          addTearDown(ctrl.dispose);
+
+          wrap.invoke(ctrl);
+
+          expect(ctrl.text, '```\n${wrap.marker}foo${wrap.marker}\n```');
+          expect(
+            ctrl.text.substring(ctrl.selection.start, ctrl.selection.end),
+            'foo',
+          );
+          expect(ctrl.formatState.codeBlock, isTrue);
+        },
+      );
+    }
+
+    test(
+      'toggle inside fenced code treats fence-internal delimiters as source',
+      () {
+        const source = '```\n**foo**\n```';
+        final ctrl = _controller(source, base: 6, extent: 9);
+        addTearDown(ctrl.dispose);
+
+        ctrl.toggleBold();
+
+        expect(ctrl.text, '```\n****foo****\n```');
+        expect(ctrl.formatState.bold, isFalse);
+        expect(ctrl.formatState.codeBlock, isTrue);
+      },
+    );
   });
 
   group('LdMarkdownEditingController — collapsed caret toggles', () {
@@ -336,6 +371,43 @@ void main() {
       expect(ctrl.text, 'bo\nld');
       expect(ctrl.selection, const TextSelection.collapsed(offset: 3));
     });
+
+    final collapsedFenceCases =
+        <
+          ({
+            String name,
+            String marker,
+            void Function(LdMarkdownEditingController) invoke,
+          })
+        >[
+          (name: 'bold', marker: '**', invoke: (c) => c.toggleBold()),
+          (name: 'italic', marker: '*', invoke: (c) => c.toggleItalic()),
+          (
+            name: 'strikethrough',
+            marker: '~~',
+            invoke: (c) => c.toggleStrikethrough(),
+          ),
+          (
+            name: 'inline code',
+            marker: '`',
+            invoke: (c) => c.toggleInlineCode(),
+          ),
+        ];
+    for (final wrap in collapsedFenceCases) {
+      test('${wrap.name} with collapsed caret inside fenced code inserts empty '
+          'delimiters without touching fences', () {
+        final ctrl = _controller('```\nfoo\n```', base: 5);
+        addTearDown(ctrl.dispose);
+
+        wrap.invoke(ctrl);
+
+        expect(ctrl.text, '```\nf${wrap.marker}${wrap.marker}oo\n```');
+        expect(
+          ctrl.selection,
+          TextSelection.collapsed(offset: 5 + wrap.marker.length),
+        );
+      });
+    }
 
     final emptyCases =
         <
@@ -499,6 +571,55 @@ void main() {
         'foo',
       );
     });
+
+    test('does not pair italic delimiters across blank lines', () {
+      final ctrl = _controller('foo*bar\n\nbaz*qux', base: 5);
+      addTearDown(ctrl.dispose);
+
+      expect(ctrl.formatState, const LdMarkdownFormatState());
+
+      ctrl.toggleItalic();
+
+      expect(ctrl.text, 'foo*b**ar\n\nbaz*qux');
+    });
+
+    test('does not pair bold delimiters across blank lines', () {
+      final ctrl = _controller('**one\n\ntwo**', base: 4);
+      addTearDown(ctrl.dispose);
+
+      expect(ctrl.formatState, const LdMarkdownFormatState());
+
+      ctrl.toggleBold();
+
+      expect(ctrl.text, '**on****e\n\ntwo**');
+    });
+
+    test(
+      'does not pair delimiters across fenced code and ignores fence selection',
+      () {
+        const source = '**start\n```\ncode\n```\nend**';
+        final ctrl = LdMarkdownEditingController(text: source);
+        addTearDown(ctrl.dispose);
+        final codeStart = source.indexOf('code');
+
+        ctrl.selection = TextSelection(
+          baseOffset: codeStart,
+          extentOffset: codeStart + 'code'.length,
+        );
+        expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
+
+        ctrl.selection = TextSelection.collapsed(offset: codeStart + 2);
+        expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
+
+        final startCaret = source.indexOf('start') + 1;
+        ctrl.selection = TextSelection.collapsed(offset: startCaret);
+        expect(ctrl.formatState, const LdMarkdownFormatState());
+
+        final endCaret = source.indexOf('end') + 1;
+        ctrl.selection = TextSelection.collapsed(offset: endCaret);
+        expect(ctrl.formatState, const LdMarkdownFormatState());
+      },
+    );
   });
 
   group('LdMarkdownEditingController — indent and unindent', () {
@@ -869,6 +990,81 @@ void main() {
       await tester.pump();
       expect(fixture.controller.text, 'hello');
     });
+
+    testWidgets(
+      'command is immediately undoable without waiting for undo throttle',
+      (tester) async {
+        final undoController = UndoHistoryController();
+        addTearDown(undoController.dispose);
+        final fixture = await pumpEditor(
+          tester,
+          source: 'hello',
+          selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+          undoController: undoController,
+        );
+
+        fixture.controller.toggleBold();
+
+        expect(fixture.controller.text, '**hello**');
+        expect(undoController.value.canUndo, isTrue);
+
+        undoController.undo();
+        await tester.pump();
+        expect(fixture.controller.text, 'hello');
+        expect(fixture.focusNode.hasFocus, isTrue);
+        expect(undoController.value.canRedo, isTrue);
+
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(undoController.value.canUndo, isFalse);
+        expect(undoController.value.canRedo, isTrue);
+
+        undoController.redo();
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        expect(undoController.value.canUndo, isTrue);
+      },
+    );
+
+    testWidgets(
+      'back-to-back commands within milliseconds are separate undo steps',
+      (tester) async {
+        final undoController = UndoHistoryController();
+        addTearDown(undoController.dispose);
+        final fixture = await pumpEditor(
+          tester,
+          source: 'hello',
+          selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+          undoController: undoController,
+        );
+
+        fixture.controller.toggleBold();
+        await tester.pump(const Duration(milliseconds: 10));
+        fixture.controller.toggleItalic();
+        await tester.pump(const Duration(milliseconds: 10));
+
+        expect(fixture.controller.text, '***hello***');
+        expect(undoController.value.canUndo, isTrue);
+
+        undoController.undo();
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        expect(undoController.value.canUndo, isTrue);
+        expect(undoController.value.canRedo, isTrue);
+
+        undoController.undo();
+        await tester.pump();
+        expect(fixture.controller.text, 'hello');
+        expect(undoController.value.canUndo, isFalse);
+        expect(undoController.value.canRedo, isTrue);
+
+        undoController.redo();
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        undoController.redo();
+        await tester.pump();
+        expect(fixture.controller.text, '***hello***');
+      },
+    );
 
     testWidgets('active composition makes commands a safe no-op', (
       tester,

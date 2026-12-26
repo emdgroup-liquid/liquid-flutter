@@ -717,5 +717,38 @@ void main() {
         },
       );
     }
+
+    testWidgets('confirmed insert is immediately undoable without delay', (
+      tester,
+    ) async {
+      final fixture = await pumpEditorWithToolbar(
+        tester,
+        text: 'hello world',
+        base: 6,
+        extent: 11,
+      );
+
+      await _openDialog(tester, 'Link');
+      await tester.enterText(
+        _dialogInput('ld-markdown-link-url'),
+        'https://example.com',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Insert'));
+      await tester.pump();
+      await tester.pump();
+
+      const expected = 'hello [world](https://example.com)';
+      expect(fixture.controller.text, expected);
+      expect(fixture.undoController.value.canUndo, isTrue);
+
+      fixture.undoController.undo();
+      await tester.pump();
+      expect(fixture.controller.text, 'hello world');
+
+      fixture.undoController.redo();
+      await tester.pump();
+      expect(fixture.controller.text, expected);
+    });
   });
 }

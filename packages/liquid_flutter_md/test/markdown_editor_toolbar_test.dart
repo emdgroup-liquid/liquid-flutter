@@ -844,6 +844,43 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'toolbar actions are immediately undoable and back-to-back actions are '
+      'separate undo steps',
+      (tester) async {
+        final fixture = await pumpEditor(
+          tester,
+          source: 'hello',
+          selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+          toolbar: true,
+        );
+
+        await tester.tap(_toolbarButton('Bold'));
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        expect(fixture.undoController.value.canUndo, isTrue);
+
+        await tester.tap(_toolbarButton('Italic'));
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(fixture.controller.text, '***hello***');
+        expect(fixture.undoController.value.canUndo, isTrue);
+
+        fixture.undoController.undo();
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        fixture.undoController.undo();
+        await tester.pump();
+        expect(fixture.controller.text, 'hello');
+
+        fixture.undoController.redo();
+        await tester.pump();
+        expect(fixture.controller.text, '**hello**');
+        fixture.undoController.redo();
+        await tester.pump();
+        expect(fixture.controller.text, '***hello***');
+      },
+    );
   });
 
   group('LdMarkdownEditor toolbar dialogs', () {
