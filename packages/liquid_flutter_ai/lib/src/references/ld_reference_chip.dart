@@ -55,10 +55,35 @@ class LdReferenceChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(child: ExcludeSemantics(child: label)),
-          if (onDismiss != null) ...[ldHSpacerXS, _buildDismiss(onDismiss!)],
+          if (onDismiss != null) ...[
+            ldHSpacerXS,
+            const ExcludeSemantics(child: Icon(LucideIcons.x)),
+          ],
         ],
       ),
     );
+
+    // Keep the dismiss hit target at [_kDismissTargetSize] square without
+    // letting its height stretch the visual tag (or the inline line box) far
+    // above the label. The icon is painted by the tag above; the transparent
+    // target overlays it.
+    final chip = onDismiss == null
+        ? tag
+        : ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _kDismissTargetSize),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                tag,
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  child: Center(child: _buildDismiss(onDismiss!)),
+                ),
+              ],
+            ),
+          );
 
     final tappable = LdWrapConditional(
       condition: onTap != null,
@@ -70,7 +95,7 @@ class LdReferenceChip extends StatelessWidget {
           child: child,
         ),
       ),
-      child: tag,
+      child: chip,
     );
 
     final tooltipMessage = switch (reference) {
@@ -80,10 +105,8 @@ class LdReferenceChip extends StatelessWidget {
 
     final content = LdWrapConditional(
       condition: tooltipMessage != null,
-      builder: (context, child) => Tooltip(
-        message: tooltipMessage!,
-        child: child,
-      ),
+      builder: (context, child) =>
+          Tooltip(message: tooltipMessage!, child: child),
       child: tappable,
     );
 
@@ -148,7 +171,6 @@ class LdReferenceChip extends StatelessWidget {
         child: const SizedBox(
           width: _kDismissTargetSize,
           height: _kDismissTargetSize,
-          child: Center(child: Icon(LucideIcons.x)),
         ),
       ),
     );

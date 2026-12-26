@@ -440,6 +440,70 @@ void main() {
       }
     });
 
+    test('stepping the caret into a token snaps to its edge', () {
+      const tokenStart = 2;
+      const tokenEnd = tokenStart + token.length;
+
+      final left = LdReferenceEditingController(text: source);
+      select(left, const TextSelection.collapsed(offset: tokenEnd));
+      left.value = left.value.copyWith(
+        selection: const TextSelection.collapsed(offset: tokenEnd - 1),
+      );
+      expect(left.selection.baseOffset, tokenStart);
+
+      final right = LdReferenceEditingController(text: source);
+      select(right, const TextSelection.collapsed(offset: tokenStart));
+      right.value = right.value.copyWith(
+        selection: const TextSelection.collapsed(offset: tokenStart + 1),
+      );
+      expect(right.selection.baseOffset, tokenEnd);
+    });
+
+    test('typing a space at either token edge keeps the token intact', () {
+      const tokenStart = 2;
+      const tokenEnd = tokenStart + token.length;
+
+      for (final caret in [tokenStart, tokenEnd]) {
+        final controller = LdReferenceEditingController(text: source);
+        select(controller, TextSelection.collapsed(offset: caret));
+
+        final newText =
+            '${source.substring(0, caret)} ${source.substring(caret)}';
+        controller.value = TextEditingValue(
+          text: newText,
+          selection: TextSelection.collapsed(offset: caret + 1),
+        );
+
+        expect(controller.text, contains(token), reason: 'space at $caret');
+        expect(LdReference.parseAll(controller.text), hasLength(1));
+      }
+    });
+
+    test('arrowing into a token then pressing space keeps the token', () {
+      const tokenStart = 2;
+      const tokenEnd = tokenStart + token.length;
+      final controller = LdReferenceEditingController(text: source);
+      select(controller, const TextSelection.collapsed(offset: tokenEnd));
+
+      // Step left into the hidden token text; selection snaps to token start.
+      controller.value = controller.value.copyWith(
+        selection: const TextSelection.collapsed(offset: tokenEnd - 1),
+      );
+      final caret = controller.selection.baseOffset;
+      expect(caret, tokenStart);
+
+      final newText =
+          '${source.substring(0, caret)} ${source.substring(caret)}';
+      controller.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(offset: caret + 1),
+      );
+
+      expect(controller.text, contains(token));
+      expect(LdReference.parseAll(controller.text), hasLength(1));
+      expect(controller.text, 'a  $token b');
+    });
+
     test('inserting inside a token removes the whole token', () {
       final controller = LdReferenceEditingController(text: source);
       select(controller, const TextSelection.collapsed(offset: 6));
@@ -542,6 +606,83 @@ void main() {
         const LdFileReference(path: 'lib/b.dart', line: 2),
       ]);
     });
+  });
+
+  testWidgets('compose chip stays compact and fits inside the input', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    addTearDown(() => ldDisableAnimations = false);
+    const token = '@lib/a.dart:19';
+    final controller = LdReferenceEditingController(
+      text: 'check $token please',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            onSend: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final chipSize = tester.getSize(find.byType(LdReferenceChip));
+    expect(chipSize.height, lessThanOrEqualTo(32.01));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('ld-reference-chip-dismiss'))),
+      const Size(32, 32),
+    );
+
+    final chipRect = tester.getRect(find.byType(LdReferenceChip));
+    final inputRect = tester.getRect(
+      find.byKey(const Key('ldInput_container')),
+    );
+    expect(chipRect.top, greaterThanOrEqualTo(inputRect.top));
+    expect(chipRect.bottom, lessThanOrEqualTo(inputRect.bottom));
+  });
+
+  testWidgets('clicking a token edge then typing a space keeps the token', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    addTearDown(() => ldDisableAnimations = false);
+    const token = '@lib/a.dart:19';
+    final controller = LdReferenceEditingController(
+      text: 'before $token after',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            onSend: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final chipRect = tester.getRect(find.byType(LdReferenceChip));
+    await tester.tapAt(Offset(chipRect.left + 1, chipRect.center.dy));
+    await tester.pump();
+
+    final caret = controller.selection.baseOffset;
+    final source = controller.text;
+    controller.value = TextEditingValue(
+      text: '${source.substring(0, caret)} ${source.substring(caret)}',
+      selection: TextSelection.collapsed(offset: caret + 1),
+    );
+    await tester.pump();
+
+    expect(controller.text, contains(token));
+    expect(LdReference.parseAll(controller.text), hasLength(1));
   });
 
   testWidgets('LdComposeBar plus controller sends the raw token text', (

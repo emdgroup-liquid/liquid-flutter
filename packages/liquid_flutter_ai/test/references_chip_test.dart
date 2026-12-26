@@ -149,6 +149,31 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('dismiss chip stays compact while keeping a 32dp target', (
+    tester,
+  ) async {
+    const reference = LdFileReference(path: 'lib/src/event.tl', line: 19);
+
+    await tester.pumpWidget(
+      _wrap(
+        Center(
+          child: LdReferenceChip(
+            reference: reference,
+            onTap: () {},
+            onDismiss: () {},
+          ),
+        ),
+      ),
+    );
+
+    final chipSize = tester.getSize(find.byType(LdReferenceChip));
+    expect(chipSize.height, lessThanOrEqualTo(32.01));
+    final dismissSize = tester.getSize(
+      find.byKey(const ValueKey('ld-reference-chip-dismiss')),
+    );
+    expect(dismissSize, const Size(32, 32));
+  });
+
   testWidgets('semantics exposes full token, button flag and tappable hint', (
     tester,
   ) async {

@@ -140,7 +140,13 @@ class LdReferenceEditingController extends TextEditingController {
     final oldText = oldValue.text;
     final newText = newValue.text;
     if (oldText == newText) {
-      super.value = newValue;
+      super.value = newValue.copyWith(
+        selection: _snapCollapsedSelection(
+          newValue.selection,
+          oldValue.selection,
+          _scanMatches(oldText),
+        ),
+      );
       return;
     }
 
@@ -183,10 +189,57 @@ class LdReferenceEditingController extends TextEditingController {
 
     _transforming = true;
     try {
-      value = TextEditingValue(text: correctedText, selection: mappedSelection);
+      value = TextEditingValue(
+        text: correctedText,
+        selection: _snapCollapsedSelection(
+          mappedSelection,
+          oldValue.selection,
+          _scanMatches(correctedText),
+        ),
+      );
     } finally {
       _transforming = false;
     }
+  }
+
+  /// Keeps a collapsed caret from landing inside a token's hidden characters.
+  ///
+  /// The token is rendered as a single chip, so an interior caret would look
+  /// like it sits at the chip edge while any edit there expands to whole-token
+  /// removal. Moving into a token jumps to the edge in the direction of
+  /// travel: step left onto the token's start, step right onto its end.
+  static TextSelection _snapCollapsedSelection(
+    TextSelection selection,
+    TextSelection previousSelection,
+    List<ReferenceMatch> matches,
+  ) {
+    if (!selection.isValid || !selection.isCollapsed) return selection;
+    if (!previousSelection.isValid) return selection;
+
+    final offset = selection.baseOffset;
+    for (final match in matches) {
+      if (offset <= match.start || offset >= match.end) continue;
+      int snapped;
+      if (previousSelection.isCollapsed) {
+        final previous = previousSelection.baseOffset;
+        if (offset < previous) {
+          snapped = match.start;
+        } else if (offset > previous) {
+          snapped = match.end;
+        } else {
+          snapped = offset - match.start <= match.end - offset
+              ? match.start
+              : match.end;
+        }
+      } else {
+        snapped = selection.affinity == TextAffinity.upstream
+            ? match.start
+            : match.end;
+      }
+      if (snapped == offset) return selection;
+      return TextSelection.collapsed(offset: snapped);
+    }
+    return selection;
   }
 
   static ({int start, int end, String inserted}) _resolveEdit(
