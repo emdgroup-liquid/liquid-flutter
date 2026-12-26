@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-24",
+    "packageVersion": "23.0.0-25",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -117917,7 +117917,7 @@
             ],
             "isNullable": true
           },
-          "description": " The position that this item belongs to.\n Can be null for separator items.\n For regular items:\n - If item is null but position is not, the item is yet to be loaded\n - If both item and position are null, it's likely a separator",
+          "description": " The position that this item belongs to.\n Can be null for separator items.\n For regular items:\n - If [item] is null, the item at this position is yet to be loaded.\n - If [item] is present but its [LdPaginatorItem.value] is null, the\n   position is rendered as a placeholder without triggering a page fetch.\n - If both [item] and [position] are null, it's likely a separator.",
           "features": [
             "final"
           ],
@@ -118327,7 +118327,7 @@
             "superTypes": [],
             "isNullable": true
           },
-          "description": " Built when there are missing items that are being loaded",
+          "description": " Built for positions that have no value to render yet.\n\n This includes missing paginator entries that are being loaded and existing\n entries whose [LdPaginatorItem.value] is null.",
           "features": [
             "final"
           ],
@@ -119809,6 +119809,71 @@
           ],
           "features": [],
           "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_buildNullValuedItem",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "item",
+              "description": "",
+              "type": {
+                "name": "LdPaginatorItem<T>",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "position",
+              "description": "",
+              "type": {
+                "name": "int?",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": true
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Builds a loader for an existing paginator entry that has no value.\n\n Missing entries are handled by [_buildPlaceholderItem], which also fetches\n their page. Existing entries must not trigger pagination just because they\n are rendered: transient entries (for example an optimistic creation\n without a preview) may be overwritten by the fetched page.",
           "annotations": [],
           "typeParameters": []
         },
@@ -190137,6 +190202,87 @@
           "description": "",
           "annotations": [],
           "typeParameters": []
+        },
+        {
+          "name": "_masterOwnsDrawerToggle",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_buildDetailPanel",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "child",
+              "description": "",
+              "type": {
+                "name": "Widget",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
         }
       ],
       "type": "class",
@@ -190163,7 +190309,7 @@
       "filePath": "lib/src/monkey/monkey_shell.dart",
       "entryPoint": "lib/liquid_flutter.dart",
       "name": "PreventAutoFocus",
-      "description": "",
+      "description": " Prevents a newly inserted [child] from stealing focus through autofocus.\n\n When the child is replaced (see [Widget.canUpdate]), focus is excluded\n from the child for one frame. Rebuilds that reuse the same child do not\n affect focus, so a focused descendant keeps focus across rebuilds.\n\n If distinct children of the same type need to be distinguished, give them\n different keys.",
       "constructors": [
         {
           "name": "new",
