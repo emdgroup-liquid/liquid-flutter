@@ -12,6 +12,16 @@
 - Export `ReferenceScanner` and `ReferenceMatch` for offset-aware reference
   consumers such as the compose editing controller.
 
+## 0.0.1-9
+Released on: 12/26/2026, changelog automatically generated.
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-8..liquid_flutter_md/v0.0.1-9#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-24` to `^23.0.0-27`
+
 ## 0.0.1-8
 Released on: 12/26/2026, changelog automatically generated.
 

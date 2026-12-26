@@ -165,6 +165,37 @@ class LdMarkdownEditingController extends TextEditingController {
       return;
     }
 
+    final taskMatch = RegExp(r'^(\s*)([-*+]) \[([ xX])\] ').firstMatch(line);
+    if (taskMatch != null) {
+      final indent = taskMatch.group(1)!;
+      final marker = taskMatch.group(2)!;
+      final checkChar = taskMatch.group(3)!;
+      if (line.trim() == '$marker [$checkChar]') {
+        value = TextEditingValue(
+          text:
+              oldValue.text.substring(0, lineStart) +
+              oldValue.text.substring(cursorPos),
+          selection: TextSelection.collapsed(offset: lineStart),
+        );
+      } else {
+        final checkState = _isCheckedCheckState(checkChar)
+            ? _checkedCheckState
+            : _uncheckedCheckState;
+        final continuation = '$indent$marker [$checkState] ';
+        value = TextEditingValue(
+          text:
+              newValue.text.substring(0, cursorPos + 1) +
+              continuation +
+              newValue.text.substring(cursorPos + 1),
+          selection: TextSelection.collapsed(
+            offset: cursorPos + 1 + continuation.length,
+          ),
+        );
+      }
+      _transforming = false;
+      return;
+    }
+
     final unorderedMatch = RegExp(r'^(\s*)([-*+]) ').firstMatch(line);
     if (unorderedMatch != null) {
       final indent = unorderedMatch.group(1)!;

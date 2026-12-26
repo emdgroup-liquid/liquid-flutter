@@ -52,8 +52,136 @@ void main() {
     },
   );
 
-  testWidgets('stacked monkey layout keeps the drawer toggle on the detail page', (tester) async {
-    await _pumpMonkeyShell(tester, size: const Size(500, 800));
+  testWidgets(
+    'side-by-side master/detail suppresses the detail drawer toggle when the master page is wrapped',
+    (tester) async {
+      await _pumpMonkeyShell(
+        tester,
+        masterPage: _MasterPageWrapper(
+          child: LdMonkeyMasterPage<TestItem, int>(
+            buildItem: (context, item) => LdListItem(
+              title: Text(item.value?.name ?? ''),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(LdMonkeyMasterPage<TestItem, int>), findsOneWidget);
+      expect(find.byType(LdMonkeyDetailAppBars<TestItem, int>), findsOneWidget);
+      expect(_openDrawerToggles(tester), hasLength(1));
+
+      final masterToggle = find.descendant(
+        of: find.byType(LdMonkeyMasterPage<TestItem, int>),
+        matching: find.byType(LdDrawerButton),
+      );
+      expect(masterToggle, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+          matching: find.byType(LdDrawerButton),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(masterToggle);
+      await tester.pumpAndSettle();
+
+      final openedState = tester.element(find.byType(LdMonkeyShell<TestItem, int>)).read<LdDrawerState>();
+      expect(openedState.isOpen, isTrue);
+    },
+  );
+
+  testWidgets('side-by-side on macOS shows desktop window controls only on the master app bar', (tester) async {
+    await _pumpMonkeyShell(
+      tester,
+      platform: LdPlatform.macos,
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyMasterPage<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'side-by-side wrapped master page on macOS suppresses detail window controls',
+    (tester) async {
+      await _pumpMonkeyShell(
+        tester,
+        platform: LdPlatform.macos,
+        masterPage: _MasterPageWrapper(
+          child: LdMonkeyMasterPage<TestItem, int>(
+            buildItem: (context, item) => LdListItem(
+              title: Text(item.value?.name ?? ''),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(LdMonkeyMasterPage<TestItem, int>),
+          matching: find.byType(MacOSWindowControls),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+          matching: find.byType(MacOSWindowControls),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('master app bar config without windowControls falls back to the detail controls', (tester) async {
+    await _pumpMonkeyShell(
+      tester,
+      platform: LdPlatform.macos,
+      masterAppBarConfig: LdMonkeyMasterAppbarConfig(
+        appbarConfig: LdAppBarConfig(
+          implyFeatures: const {
+            LdAppBarImpliedFeature.back,
+            LdAppBarImpliedFeature.close,
+            LdAppBarImpliedFeature.drawerToggle,
+          },
+        ),
+      ),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyMasterPage<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('stacked monkey layout keeps the drawer toggle and window controls on the detail page', (tester) async {
+    await _pumpMonkeyShell(
+      tester,
+      size: const Size(500, 800),
+      platform: LdPlatform.macos,
+    );
 
     expect(find.byType(LdMonkeyMasterPage<TestItem, int>), findsNothing);
     expect(find.byType(LdMonkeyDetailAppBars<TestItem, int>), findsOneWidget);
@@ -65,11 +193,19 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('custom master without an app bar falls back to the detail drawer toggle', (tester) async {
     await _pumpMonkeyShell(
       tester,
+      platform: LdPlatform.macos,
       masterPage: const Center(child: Text('Custom master')),
     );
 
@@ -79,6 +215,13 @@ void main() {
       find.descendant(
         of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
         matching: find.byType(LdDrawerButton),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LdMonkeyDetailAppBars<TestItem, int>),
+        matching: find.byType(MacOSWindowControls),
       ),
       findsOneWidget,
     );
@@ -217,11 +360,26 @@ List<LdDrawerButton> _openDrawerToggles(WidgetTester tester) {
       .toList();
 }
 
+class _MasterPageWrapper extends StatelessWidget {
+  const _MasterPageWrapper({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Provider<int>.value(
+      value: 1,
+      child: child,
+    );
+  }
+}
+
 Future<GoRouter> _pumpMonkeyShell(
   WidgetTester tester, {
   Size size = const Size(800, 600),
   String initialLocation = '/test/1',
   bool outerDrawer = true,
+  LdPlatform? platform,
   Widget? masterPage,
   Widget? detailPage,
   LdMonkeyMasterAppbarConfig? masterAppBarConfig,
@@ -274,6 +432,7 @@ Future<GoRouter> _pumpMonkeyShell(
   );
 
   Widget app = LdThemeProvider(
+    platform: platform,
     child: MaterialApp.router(
       localizationsDelegates: const [
         ...liquidLocalizationsDelegates,
