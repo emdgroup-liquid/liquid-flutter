@@ -1,6 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
+/// Source character for an unchecked task-list marker (`- [ ]`).
+const _uncheckedCheckState = ' ';
+
+/// Source character for a checked task-list marker (`- [x]`).
+const _checkedCheckState = 'x';
+
+/// Characters accepted inside a task-list marker: space, `x`, or `X`.
+const _checkStateChars = ' xX';
+
+bool _isCheckedCheckState(String checkState) =>
+    checkState.toLowerCase() == _checkedCheckState;
+
+bool _isValidCheckState(String checkState) =>
+    checkState.length == 1 && _checkStateChars.contains(checkState);
+
+String _toggledCheckState(String checkState) => _isCheckedCheckState(checkState)
+    ? _uncheckedCheckState
+    : _checkedCheckState;
+
 /// A [TextEditingController] that renders its content as WYSIWYG markdown.
 ///
 /// Unlike the old approach, there is no `isEditing` flag — [WidgetSpan]s
@@ -34,6 +53,9 @@ class LdMarkdownEditingController extends TextEditingController {
 
   /// Called to resolve an image widget for the given src / alt pair.
   Widget? Function(String src, String alt)? imageBuilder;
+
+  /// Called after a rendered task-list checkbox changes the source markdown.
+  ValueChanged<String>? onCheckboxChanged;
 
   /// Whether the editor is currently focused/editing.
   /// When true, the line containing the cursor shows raw markdown delimiters
@@ -359,6 +381,7 @@ class LdMarkdownEditingController extends TextEditingController {
         theme,
         spans,
         context,
+        sourceOffset: lineStarts[i],
         focused: lineIsFocused,
         footnoteContinuation: footnoteContinuation,
       );
@@ -371,6 +394,41 @@ class LdMarkdownEditingController extends TextEditingController {
     }
 
     return TextSpan(style: style, children: spans);
+  }
+
+  /// Toggles the source check-state character at [checkStateOffset].
+  ///
+  /// The offset must point at the character inside a task-list marker such as
+  /// `- [ ]`. The rest of the text and the current selection/composing range
+  /// are preserved.
+  void toggleCheckboxAt(int checkStateOffset) {
+    final source = text;
+    if (checkStateOffset < 0 || checkStateOffset >= source.length) return;
+    final checkChar = source[checkStateOffset];
+    if (!_isValidCheckState(checkChar)) return;
+
+    final lineStart = checkStateOffset == 0
+        ? 0
+        : source.lastIndexOf('\n', checkStateOffset - 1) + 1;
+    final nextNewline = source.indexOf('\n', checkStateOffset);
+    final lineEnd = nextNewline == -1 ? source.length : nextNewline;
+    final line = source.substring(lineStart, lineEnd);
+    final match = _checkbox.firstMatch(line);
+    if (match == null) return;
+    if (lineStart + match.group(1)!.length != checkStateOffset) return;
+
+    final updated = source.replaceRange(
+      checkStateOffset,
+      checkStateOffset + 1,
+      _toggledCheckState(checkChar),
+    );
+    _transforming = true;
+    try {
+      value = value.copyWith(text: updated);
+    } finally {
+      _transforming = false;
+    }
+    onCheckboxChanged?.call(updated);
   }
 
   // ---------------------------------------------------------------------------
@@ -397,7 +455,9 @@ class LdMarkdownEditingController extends TextEditingController {
   static final _ul = RegExp(r'^(\s*)([-*+] )(.*)$');
   static final _ol = RegExp(r'^(\s*\d+\. )(.*)$');
   static final _fencedFence = RegExp(r'^(```|~~~)');
-  static final _checkbox = RegExp(r'^(\s*[-*+] \[)([ xX])(\] )(.*)$');
+  static final _checkbox = RegExp(
+    '^(\\s*[-*+] \\[)([$_checkStateChars])(\\] )(.*)\$',
+  );
   static final _indentedCode = RegExp(r'^( {4}|\t)(.*)$');
   static final _footnoteDef = RegExp(
     r'^([ ]{0,3}\[\^([^\] \r\n\t]+)\]:[ \t]*)(.*)$',
@@ -412,6 +472,7 @@ class LdMarkdownEditingController extends TextEditingController {
     LdTheme theme,
     List<InlineSpan> out,
     BuildContext context, {
+    required int sourceOffset,
     bool focused = false,
     bool footnoteContinuation = false,
   }) {
@@ -552,7 +613,7 @@ class LdMarkdownEditingController extends TextEditingController {
       final checkChar = cbMatch.group(2)!;
       final afterBracket = cbMatch.group(3)!;
       final content = cbMatch.group(4)!;
-      final checked = checkChar.toLowerCase() == 'x';
+      final checked = _isCheckedCheckState(checkChar);
       final markerLen =
           beforeBracket.length + checkChar.length + afterBracket.length;
       _hide(line.substring(0, markerLen - 1), out);
@@ -561,7 +622,13 @@ class LdMarkdownEditingController extends TextEditingController {
           alignment: PlaceholderAlignment.middle,
           child: Padding(
             padding: const EdgeInsets.only(right: 4),
-            child: LdCheckbox(checked: checked),
+            child: ExcludeFocus(
+              child: LdCheckbox(
+                checked: checked,
+                onChanged: (_) =>
+                    toggleCheckboxAt(sourceOffset + beforeBracket.length),
+              ),
+            ),
           ),
         ),
       );
