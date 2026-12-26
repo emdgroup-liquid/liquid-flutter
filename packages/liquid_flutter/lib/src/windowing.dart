@@ -1,7 +1,7 @@
 // Experimental integration with Flutter's desktop windowing API.
 //
 // The windowing API is still marked `@internal` by Flutter and is only
-// available from Flutter 3.47 (behind `flutter config --enable-windowing`).
+// available from Flutter 3.50 (behind `flutter config --enable-windowing`).
 // Importing it directly here keeps the rest of Liquid Flutter free of
 // implementation imports. Every entry point is guarded at runtime so that
 // mobile, web, older Flutter versions and apps without the feature flag keep
@@ -425,31 +425,18 @@ BoxConstraints? _normalizeWindowConstraints(BoxConstraints? constraints) {
   );
 }
 
-// Flutter renamed the regular window size/constraint parameters from
-// `preferredSize`/`preferredConstraints` (3.44) to `size`/`constraints` (3.47).
 fw.WindowController _createRegularWindowController({
   required Size size,
   required BoxConstraints? constraints,
   required String title,
   required fw.WindowControllerDelegate delegate,
 }) {
-  final baseArgs = <Symbol, dynamic>{
-    #title: title,
-    #delegate: delegate,
-  };
-  try {
-    return Function.apply(fw.WindowController.new, const [], {
-      ...baseArgs,
-      #size: size,
-      #constraints: constraints,
-    }) as fw.WindowController;
-  } on NoSuchMethodError {
-    return Function.apply(fw.WindowController.new, const [], {
-      ...baseArgs,
-      #preferredSize: size,
-      #preferredConstraints: constraints,
-    }) as fw.WindowController;
-  }
+  return fw.WindowController(
+    title: title,
+    size: size,
+    constraints: constraints,
+    delegate: delegate,
+  );
 }
 
 /// Provides a native windowing implementation to the components in
@@ -731,9 +718,6 @@ class LdNativeWindowingAdapter implements LdWindowingAdapter {
   }
 }
 
-// Flutter renamed the popup/tooltip constraint parameter from
-// `preferredConstraints` (3.44) to `constraints` (3.47). Resolve the shape at
-// runtime so the package works on both stable releases.
 fw.BaseWindowController _createPopupWindowController({
   required fw.BaseWindowController parent,
   required Rect anchorRect,
@@ -741,23 +725,13 @@ fw.BaseWindowController _createPopupWindowController({
   required BoxConstraints constraints,
   required fw.PopupWindowControllerDelegate delegate,
 }) {
-  final baseArgs = <Symbol, dynamic>{
-    #parent: parent,
-    #anchorRect: anchorRect,
-    #positioner: positioner,
-    #delegate: delegate,
-  };
-  try {
-    return Function.apply(fw.PopupWindowController.new, const [], {
-      ...baseArgs,
-      #constraints: constraints,
-    }) as fw.BaseWindowController;
-  } on NoSuchMethodError {
-    return Function.apply(fw.PopupWindowController.new, const [], {
-      ...baseArgs,
-      #preferredConstraints: constraints,
-    }) as fw.BaseWindowController;
-  }
+  return fw.PopupWindowController(
+    parent: parent,
+    anchorRect: anchorRect,
+    positioner: positioner,
+    constraints: constraints,
+    delegate: delegate,
+  );
 }
 
 fw.BaseWindowController _createTooltipWindowController({
@@ -767,48 +741,27 @@ fw.BaseWindowController _createTooltipWindowController({
   required BoxConstraints constraints,
   required fw.TooltipWindowControllerDelegate delegate,
 }) {
-  final baseArgs = <Symbol, dynamic>{
-    #parent: parent,
-    #anchorRect: anchorRect,
-    #positioner: positioner,
-    #delegate: delegate,
-  };
-  try {
-    return Function.apply(fw.TooltipWindowController.new, const [], {
-      ...baseArgs,
-      #constraints: constraints,
-    }) as fw.BaseWindowController;
-  } on NoSuchMethodError {
-    return Function.apply(fw.TooltipWindowController.new, const [], {
-      ...baseArgs,
-      #preferredConstraints: constraints,
-    }) as fw.BaseWindowController;
-  }
+  return fw.TooltipWindowController(
+    parent: parent,
+    anchorRect: anchorRect,
+    positioner: positioner,
+    constraints: constraints,
+    delegate: delegate,
+  );
 }
 
-// Flutter renamed `preferredSize` (3.44) to `size` (3.47).
 fw.DialogWindowController _createDialogWindowController({
   required fw.BaseWindowController parent,
   required Size size,
   required String? title,
   required fw.DialogWindowControllerDelegate delegate,
 }) {
-  final baseArgs = <Symbol, dynamic>{
-    #parent: parent,
-    #title: title,
-    #delegate: delegate,
-  };
-  try {
-    return Function.apply(fw.DialogWindowController.new, const [], {
-      ...baseArgs,
-      #size: size,
-    }) as fw.DialogWindowController;
-  } on NoSuchMethodError {
-    return Function.apply(fw.DialogWindowController.new, const [], {
-      ...baseArgs,
-      #preferredSize: size,
-    }) as fw.DialogWindowController;
-  }
+  return fw.DialogWindowController(
+    parent: parent,
+    size: size,
+    title: title,
+    delegate: delegate,
+  );
 }
 
 fw_positioner.WindowPositioner _toPositioner(LdWindowPosition position) {

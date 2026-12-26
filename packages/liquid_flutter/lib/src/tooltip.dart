@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/notifications/notifications_controller.dart';
-import 'package:liquid_flutter/src/surface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -122,9 +120,9 @@ class LdTooltip extends StatefulWidget {
     this.onTriggered,
     this.windowMode = LdWindowMode.auto,
   }) : assert(
-         (message == null) != (richMessage == null),
-         'Either `message` or `richMessage` must be specified',
-       );
+          (message == null) != (richMessage == null),
+          'Either `message` or `richMessage` must be specified',
+        );
 
   /// The text to display in the tooltip.
   final String? message;
@@ -355,17 +353,14 @@ class _LdTooltipState extends State<LdTooltip> {
         align: LdWindowAlign.center,
         offset: Offset(0, preferBelow ? offset : -offset),
       ),
-      constraints:
-          widget.constraints ??
-          const BoxConstraints(maxWidth: 360, maxHeight: 300),
+      constraints: widget.constraints ?? const BoxConstraints(maxWidth: 360, maxHeight: 300),
       providers: <SingleChildWidget>[
         ListenableProvider<LdTheme>.value(value: theme),
         if (notifications != null)
           ListenableProvider<LdNotificationsController>.value(
             value: notifications,
           ),
-        if (surfaceInfo != null)
-          Provider<LdSurfaceInfo>.value(value: surfaceInfo),
+        if (surfaceInfo != null) Provider<LdSurfaceInfo>.value(value: surfaceInfo),
       ],
       builder: _buildNativeWindowContent,
     );
@@ -413,9 +408,7 @@ class _LdTooltipState extends State<LdTooltip> {
 
   Widget _buildNativeWindowContent(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    final style =
-        widget.textStyle ??
-        ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
+    final style = widget.textStyle ?? ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.s);
     final Widget content;
     if (widget.richMessage != null) {
       content = Text.rich(
@@ -435,11 +428,8 @@ class _LdTooltipState extends State<LdTooltip> {
       );
     }
     return Container(
-      padding:
-          widget.padding ??
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration:
-          widget.decoration ??
+      padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: widget.decoration ??
           BoxDecoration(
             color: theme.surface,
             borderRadius: theme.radius(LdSize.s),
@@ -526,10 +516,7 @@ class _LdTooltipState extends State<LdTooltip> {
         final coldDelay = _coldDelay(context);
         final warmDelay = theme?.tooltipWarmDelay ?? _defaultWarmDelay;
         final warmWindow = theme?.tooltipWarmWindow ?? _defaultWarmWindow;
-        final exitDuration =
-            widget.exitDuration ??
-            TooltipTheme.of(context).exitDuration ??
-            _defaultExitDuration;
+        final exitDuration = widget.exitDuration ?? TooltipTheme.of(context).exitDuration ?? _defaultExitDuration;
 
         // Warmth is captured together with the delay handed to [Tooltip], so
         // the pointer tracking always measures against the delay that is
@@ -537,9 +524,7 @@ class _LdTooltipState extends State<LdTooltip> {
         final isWarm = registry.isWarm();
         final delay = isWarm ? warmDelay : coldDelay;
 
-        final adapter = widget.windowMode == LdWindowMode.disabled
-            ? null
-            : LdWindowingScope.maybeAdapter(context);
+        final adapter = widget.windowMode == LdWindowMode.disabled ? null : LdWindowingScope.maybeAdapter(context);
         _nativeAdapter = adapter;
         if (adapter != null) {
           return _buildNativeAnchor(

@@ -12,7 +12,8 @@ is off, every component keeps its existing overlay behavior.
 
 ## Requirements
 
-- Flutter **3.44** or newer (the windowing API was introduced in 3.44).
+- Flutter **3.50** or newer (the windowing API names `Window` / `WindowController`
+  used here were introduced in Flutter 3.50).
 - A desktop target (macOS, Linux, or Windows).
 - Enable the Flutter feature flag before building:
 
