@@ -454,15 +454,18 @@ void _toggleCodeBlockCommand(LdMarkdownEditingController controller) {
   final touched = _touchedDocumentLines(source, selection);
   final fences = _markdownFencedCodeRanges(source);
 
-  TextRange? enclosingFence;
+  var anyInFence = false;
   var allInFence = true;
   for (var i = touched.firstIndex; i <= touched.lastIndex; i++) {
     final line = touched.lines[i];
-    if (!_lineInFences(line, fences)) {
+    if (_lineInFences(line, fences)) {
+      anyInFence = true;
+    } else {
       allInFence = false;
-      break;
     }
   }
+
+  TextRange? enclosingFence;
   if (allInFence) {
     final firstLine = lines[touched.firstIndex];
     final lastLine = lines[touched.lastIndex];
@@ -473,6 +476,12 @@ void _toggleCodeBlockCommand(LdMarkdownEditingController controller) {
       }
     }
   }
+
+  // Touched lines that only partially overlap existing fences (for example
+  // starting in plain text and ending inside a fence, or spanning across a
+  // fence) cannot be wrapped or unwrapped without re-pairing the existing
+  // fences. Leave the document untouched rather than corrupting its structure.
+  if (anyInFence && enclosingFence == null) return;
 
   if (enclosingFence != null) {
     final openIndex = _lineIndexAtOffset(lines, enclosingFence.start);

@@ -134,11 +134,14 @@ class LdMarkdownToolbarButton extends StatelessWidget {
       ),
     );
 
-    if (tooltipMessage.isEmpty) return wrapped;
-    return LdTooltip(
-      message: tooltipMessage,
-      excludeFromSemantics: true,
+    return LdWrapConditional(
+      condition: tooltipMessage.isNotEmpty,
       child: wrapped,
+      builder: (context, child) => LdTooltip(
+        message: tooltipMessage,
+        excludeFromSemantics: true,
+        child: child,
+      ),
     );
   }
 }

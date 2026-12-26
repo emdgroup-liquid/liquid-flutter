@@ -278,6 +278,21 @@ void main() {
 
       expect(oldController.listenerCount, 0);
       expect(newController.listenerCount, greaterThan(0));
+      expect(oldController.onChanged, isNull);
+      expect(oldController.onCheckboxChanged, isNull);
+      expect(oldController.onLinkTap, isNull);
+      expect(oldController.onHashtagTap, isNull);
+      expect(oldController.imageBuilder, isNull);
+
+      oldController.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 3,
+      );
+      oldController.toggleBold();
+      await tester.pump();
+      expect(oldController.text, '**old**');
+      expect(changes, isEmpty);
+      expect(undoController.value.canUndo, isFalse);
 
       oldController.text = 'old mutated';
       await tester.pump();
@@ -297,13 +312,73 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(newController.listenerCount, 0);
+      expect(newController.onChanged, isNull);
+      expect(newController.onCheckboxChanged, isNull);
+      expect(newController.onLinkTap, isNull);
+      expect(newController.onHashtagTap, isNull);
+      expect(newController.imageBuilder, isNull);
 
       oldController.text = 'old mutated again';
       newController.text = 'new mutated after unmount';
       await tester.pump();
       expect(changes, ['**new**']);
       expect(oldController.text, 'old mutated again');
+
+      newController.selection = const TextSelection.collapsed(offset: 0);
+      newController.toggleBold();
+      await tester.pump();
+      expect(changes, ['**new**']);
     });
+
+    testWidgets(
+      'swapping an external controller to null uses a managed internal controller',
+      (tester) async {
+        final oldController = _TrackingController(text: 'external');
+        addTearDown(oldController.dispose);
+        final changes = <String>[];
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(controller: oldController, onChanged: changes.add),
+          ),
+        );
+        await tester.pump();
+        expect(oldController.onChanged, isNotNull);
+        expect(oldController.onCheckboxChanged, isNotNull);
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(initialValue: 'managed', onChanged: changes.add),
+          ),
+        );
+        await tester.pump();
+
+        expect(oldController.listenerCount, 0);
+        expect(oldController.onChanged, isNull);
+        expect(oldController.onCheckboxChanged, isNull);
+        expect(oldController.onLinkTap, isNull);
+        expect(oldController.onHashtagTap, isNull);
+        expect(oldController.imageBuilder, isNull);
+
+        oldController.selection = const TextSelection(
+          baseOffset: 0,
+          extentOffset: 8,
+        );
+        oldController.toggleBold();
+        await tester.pump();
+        expect(oldController.text, '**external**');
+        expect(changes, isEmpty);
+
+        final editable = tester.widget<EditableText>(find.byType(EditableText));
+        expect(editable.controller.text, 'managed');
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'managed changed');
+        await tester.pump();
+        expect(changes, ['managed changed']);
+      },
+    );
 
     testWidgets('enables suggestions by default for mobile autocomplete', (
       tester,

@@ -415,6 +415,41 @@ void main() {
         'foo\nbar',
       );
     });
+
+    final partialOverlapCases = <({String name, TextSelection selection})>[
+      (
+        name: 'starting outside and ending inside a fence',
+        selection: const TextSelection(baseOffset: 0, extentOffset: 9),
+      ),
+      (
+        name: 'starting inside and ending outside a fence',
+        selection: const TextSelection(baseOffset: 6, extentOffset: 16),
+      ),
+      (
+        name: 'spanning across a fence into plain text',
+        selection: const TextSelection(baseOffset: 0, extentOffset: 16),
+      ),
+    ];
+
+    for (final scenario in partialOverlapCases) {
+      test('no-ops on partial fence overlap (${scenario.name})', () {
+        const source = 'a\n```\ncode\n```\nb';
+        final ctrl = LdMarkdownEditingController(text: source)
+          ..selection = scenario.selection;
+        addTearDown(ctrl.dispose);
+        var notifications = 0;
+        var changes = 0;
+        ctrl.addListener(() => notifications++);
+        ctrl.onChanged = (_) => changes++;
+
+        ctrl.toggleCodeBlock();
+
+        expect(ctrl.text, source);
+        expect(ctrl.selection, scenario.selection);
+        expect(notifications, 0);
+        expect(changes, 0);
+      });
+    }
   });
 
   group('LdMarkdownEditingController — insertLink and insertImage', () {

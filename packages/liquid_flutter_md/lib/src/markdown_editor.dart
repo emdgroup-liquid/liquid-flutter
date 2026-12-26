@@ -160,9 +160,26 @@ class LdMarkdownEditor extends StatefulWidget {
   State<LdMarkdownEditor> createState() => _LdMarkdownEditorState();
 }
 
+class _MarkdownControllerCallbacks {
+  const _MarkdownControllerCallbacks({
+    required this.onLinkTap,
+    required this.onHashtagTap,
+    required this.imageBuilder,
+    required this.onCheckboxChanged,
+    required this.onChanged,
+  });
+
+  final void Function(String url, String title)? onLinkTap;
+  final void Function(String tag)? onHashtagTap;
+  final Widget? Function(String src, String alt)? imageBuilder;
+  final ValueChanged<String>? onCheckboxChanged;
+  final ValueChanged<String>? onChanged;
+}
+
 class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   late LdMarkdownEditingController _controller;
   bool _ownsController = false;
+  _MarkdownControllerCallbacks? _controllerCallbackSnapshot;
   late FocusNode _focusNode;
   bool _ownsFocusNode = false;
   TextSelection? _lastValidSelection;
@@ -199,11 +216,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     } else {
       _controller = widget.controller!;
     }
-    _syncControllerCallbacks();
-    _recordValidSelection();
-    _controller.addListener(_recordValidSelection);
-    _resetUndoHistoryForController();
-    _controller.addListener(_handleControllerHistoryChanged);
+    _attachController();
     _bindUndoController(widget.undoController);
 
     if (widget.focusNode == null) {
@@ -220,25 +233,54 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   @override
   void didUpdateWidget(LdMarkdownEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != null &&
-        widget.controller != oldWidget.controller) {
-      _controller.removeListener(_recordValidSelection);
-      _controller.removeListener(_handleControllerHistoryChanged);
+    if (widget.controller != oldWidget.controller) {
+      _detachController();
       if (_ownsController) {
         _controller.dispose();
         _ownsController = false;
       }
-      _controller = widget.controller!;
-      _lastValidSelection = null;
-      _recordValidSelection();
-      _controller.addListener(_recordValidSelection);
-      _resetUndoHistoryForController();
-      _controller.addListener(_handleControllerHistoryChanged);
+      if (widget.controller == null) {
+        _controller = LdMarkdownEditingController(
+          text: widget.initialValue ?? '',
+        );
+        _ownsController = true;
+      } else {
+        _controller = widget.controller!;
+      }
+      _attachController();
     }
     if (widget.undoController != oldWidget.undoController) {
       _bindUndoController(widget.undoController);
     }
     _syncControllerCallbacks();
+  }
+
+  void _attachController() {
+    _controllerCallbackSnapshot = _MarkdownControllerCallbacks(
+      onLinkTap: _controller.onLinkTap,
+      onHashtagTap: _controller.onHashtagTap,
+      imageBuilder: _controller.imageBuilder,
+      onCheckboxChanged: _controller.onCheckboxChanged,
+      onChanged: _controller.onChanged,
+    );
+    _lastValidSelection = null;
+    _syncControllerCallbacks();
+    _recordValidSelection();
+    _controller.addListener(_recordValidSelection);
+    _resetUndoHistoryForController();
+    _controller.addListener(_handleControllerHistoryChanged);
+  }
+
+  void _detachController() {
+    _controller.removeListener(_recordValidSelection);
+    _controller.removeListener(_handleControllerHistoryChanged);
+    final snapshot = _controllerCallbackSnapshot;
+    _controllerCallbackSnapshot = null;
+    _controller.onLinkTap = snapshot?.onLinkTap;
+    _controller.onHashtagTap = snapshot?.onHashtagTap;
+    _controller.imageBuilder = snapshot?.imageBuilder;
+    _controller.onCheckboxChanged = snapshot?.onCheckboxChanged;
+    _controller.onChanged = snapshot?.onChanged;
   }
 
   static bool _isSelectionWithinText(TextSelection selection, int length) {
@@ -486,8 +528,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   void dispose() {
     _unbindUndoController();
     _focusNode.removeListener(_onFocusChange);
-    _controller.removeListener(_recordValidSelection);
-    _controller.removeListener(_handleControllerHistoryChanged);
+    _detachController();
     if (_ownsController) _controller.dispose();
     if (_ownsFocusNode) _focusNode.dispose();
     super.dispose();
@@ -754,34 +795,41 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       ),
     );
 
-    if (!widget.toolbar) return field;
+    return LdWrapConditional(
+      condition: widget.toolbar,
+      child: field,
+      builder: (context, child) {
+        final toolbarContent = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _prepareEditorForToolbarAction(),
+          child: LdMarkdownToolbar(
+            controller: _controller,
+            leading: widget.toolbarLeading,
+            trailing: widget.toolbarTrailing,
+            builder: widget.toolbarBuilder,
+            disabled: widget.disabled,
+          ),
+        );
 
-    final toolbarContent = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _prepareEditorForToolbarAction(),
-      child: LdMarkdownToolbar(
-        controller: _controller,
-        leading: widget.toolbarLeading,
-        trailing: widget.toolbarTrailing,
-        builder: widget.toolbarBuilder,
-        disabled: widget.disabled,
-      ),
-    );
-
-    return LdRawAppBar(
-      positionMode: LdAppBarPositionMode.adaptive,
-      avoidViewInsets: true,
-      attached: true,
-      content: toolbarContent,
-      child: Builder(
-        builder: (context) {
-          final padding = MediaQuery.paddingOf(context);
-          return Padding(
-            padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
-            child: field,
-          );
-        },
-      ),
+        return LdRawAppBar(
+          positionMode: LdAppBarPositionMode.adaptive,
+          avoidViewInsets: true,
+          attached: true,
+          content: toolbarContent,
+          child: Builder(
+            builder: (context) {
+              final padding = MediaQuery.paddingOf(context);
+              return Padding(
+                padding: EdgeInsets.only(
+                  top: padding.top,
+                  bottom: padding.bottom,
+                ),
+                child: child,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
