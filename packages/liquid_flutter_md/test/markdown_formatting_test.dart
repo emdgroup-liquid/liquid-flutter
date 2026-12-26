@@ -289,20 +289,68 @@ void main() {
       );
     }
 
-    test(
-      'toggle inside fenced code treats fence-internal delimiters as source',
-      () {
-        const source = '```\n**foo**\n```';
-        final ctrl = _controller(source, base: 6, extent: 9);
-        addTearDown(ctrl.dispose);
+    for (final wrap in wrapCases) {
+      test(
+        '${wrap.name} toggles selected text inside fenced code on and off',
+        () {
+          final ctrl = _controller('```\nfoo\n```', base: 4, extent: 7);
+          addTearDown(ctrl.dispose);
 
-        ctrl.toggleBold();
+          wrap.invoke(ctrl);
 
-        expect(ctrl.text, '```\n****foo****\n```');
-        expect(ctrl.formatState.bold, isFalse);
-        expect(ctrl.formatState.codeBlock, isTrue);
-      },
-    );
+          expect(ctrl.text, '```\n${wrap.marker}foo${wrap.marker}\n```');
+          expect(
+            ctrl.text.substring(ctrl.selection.start, ctrl.selection.end),
+            'foo',
+          );
+          expect(
+            ctrl.formatState,
+            const LdMarkdownFormatState(codeBlock: true),
+          );
+
+          wrap.invoke(ctrl);
+
+          expect(ctrl.text, '```\nfoo\n```');
+          expect(
+            ctrl.selection,
+            const TextSelection(baseOffset: 4, extentOffset: 7),
+          );
+          expect(
+            ctrl.formatState,
+            const LdMarkdownFormatState(codeBlock: true),
+          );
+        },
+      );
+    }
+
+    test('toggle inside fenced code unwraps existing delimiters', () {
+      const source = '```\n**foo**\n```';
+      final ctrl = _controller(source, base: 6, extent: 9);
+      addTearDown(ctrl.dispose);
+
+      ctrl.toggleBold();
+
+      expect(ctrl.text, '```\nfoo\n```');
+      expect(
+        ctrl.selection,
+        const TextSelection(baseOffset: 4, extentOffset: 7),
+      );
+      expect(ctrl.formatState.bold, isFalse);
+      expect(ctrl.formatState.codeBlock, isTrue);
+    });
+
+    test('collapsed caret inside fenced delimiters unwraps them', () {
+      const source = '```\n**foo**\n```';
+      final ctrl = _controller(source, base: 7);
+      addTearDown(ctrl.dispose);
+
+      ctrl.toggleBold();
+
+      expect(ctrl.text, '```\nfoo\n```');
+      expect(ctrl.selection, const TextSelection.collapsed(offset: 5));
+      expect(ctrl.formatState.bold, isFalse);
+      expect(ctrl.formatState.codeBlock, isTrue);
+    });
   });
 
   group('LdMarkdownEditingController — collapsed caret toggles', () {
@@ -395,7 +443,7 @@ void main() {
         ];
     for (final wrap in collapsedFenceCases) {
       test('${wrap.name} with collapsed caret inside fenced code inserts empty '
-          'delimiters without touching fences', () {
+          'delimiters and toggles them back off without touching fences', () {
         final ctrl = _controller('```\nfoo\n```', base: 5);
         addTearDown(ctrl.dispose);
 
@@ -406,6 +454,13 @@ void main() {
           ctrl.selection,
           TextSelection.collapsed(offset: 5 + wrap.marker.length),
         );
+        expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
+
+        wrap.invoke(ctrl);
+
+        expect(ctrl.text, '```\nfoo\n```');
+        expect(ctrl.selection, const TextSelection.collapsed(offset: 5));
+        expect(ctrl.formatState, const LdMarkdownFormatState(codeBlock: true));
       });
     }
 

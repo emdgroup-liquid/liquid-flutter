@@ -120,16 +120,18 @@ class LdMarkdownToolbarButton extends StatelessWidget {
     );
 
     final wrapped = TextFieldTapRegion(
-      child: effectiveSemanticLabel == null
-          ? button
-          : MergeSemantics(
-              child: Semantics(
-                label: effectiveSemanticLabel,
-                tooltip: tooltipMessage.isEmpty ? null : tooltipMessage,
-                toggled: active,
-                child: button,
-              ),
-            ),
+      child: LdWrapConditional(
+        condition: effectiveSemanticLabel != null,
+        child: button,
+        builder: (context, child) => MergeSemantics(
+          child: Semantics(
+            label: effectiveSemanticLabel,
+            tooltip: tooltipMessage.isEmpty ? null : tooltipMessage,
+            toggled: active,
+            child: child,
+          ),
+        ),
+      ),
     );
 
     if (tooltipMessage.isEmpty) return wrapped;

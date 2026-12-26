@@ -21,6 +21,32 @@ Widget _withTheme(Widget child, {LdPlatform? platform}) {
   );
 }
 
+class _TrackingController extends LdMarkdownEditingController {
+  _TrackingController({super.text});
+
+  final Map<VoidCallback, int> _listenerCounts = <VoidCallback, int>{};
+
+  int get listenerCount =>
+      _listenerCounts.values.fold(0, (total, count) => total + count);
+
+  @override
+  void addListener(VoidCallback listener) {
+    _listenerCounts[listener] = (_listenerCounts[listener] ?? 0) + 1;
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    final count = _listenerCounts[listener] ?? 0;
+    if (count <= 1) {
+      _listenerCounts.remove(listener);
+    } else {
+      _listenerCounts[listener] = count - 1;
+    }
+    super.removeListener(listener);
+  }
+}
+
 void main() {
   group('LdMarkdownEditingController — flat-text invariant', () {
     Future<void> checkInvariant(
@@ -214,6 +240,69 @@ void main() {
       await tester.pumpWidget(_withTheme(LdMarkdownEditor(controller: ctrl)));
 
       expect(ctrl.text, 'initial');
+    });
+
+    testWidgets('swapping controllers detaches listeners from the old one', (
+      tester,
+    ) async {
+      final oldController = _TrackingController(text: 'old');
+      final newController = _TrackingController(text: 'new');
+      addTearDown(oldController.dispose);
+      addTearDown(newController.dispose);
+      final undoController = UndoHistoryController();
+      addTearDown(undoController.dispose);
+      final changes = <String>[];
+
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdownEditor(
+            controller: oldController,
+            undoController: undoController,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(oldController.listenerCount, greaterThan(0));
+
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdownEditor(
+            controller: newController,
+            undoController: undoController,
+            onChanged: changes.add,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(oldController.listenerCount, 0);
+      expect(newController.listenerCount, greaterThan(0));
+
+      oldController.text = 'old mutated';
+      await tester.pump();
+      expect(newController.text, 'new');
+      expect(changes, isEmpty);
+      expect(undoController.value.canUndo, isFalse);
+
+      newController.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 3,
+      );
+      newController.toggleBold();
+      await tester.pump();
+      expect(newController.text, '**new**');
+      expect(changes, ['**new**']);
+      expect(undoController.value.canUndo, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(newController.listenerCount, 0);
+
+      oldController.text = 'old mutated again';
+      newController.text = 'new mutated after unmount';
+      await tester.pump();
+      expect(changes, ['**new**']);
+      expect(oldController.text, 'old mutated again');
     });
 
     testWidgets('enables suggestions by default for mobile autocomplete', (

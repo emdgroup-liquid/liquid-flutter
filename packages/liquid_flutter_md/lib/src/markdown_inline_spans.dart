@@ -259,9 +259,13 @@ List<_InlineSpanRange> _parseMarkdownInlineSpans(String text) {
 /// Spans may cross a single line break, but parsing resets at blank lines and
 /// fenced code blocks are excluded from inline parsing so fence markers are
 /// never mistaken for inline code or emphasis delimiters.
-List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(String text) {
+List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(
+  String text, {
+  bool includeFencedContent = false,
+}) {
   if (text.isEmpty) return const [];
-  final fences = _markdownFencedCodeRanges(text);
+  final blocks = _markdownFencedCodeBlocks(text);
+  final fences = [for (final block in blocks) block.range];
   final result = <_InlineSpanRange>[];
   final lines = text.split('\n');
   var lineStart = 0;
@@ -284,7 +288,9 @@ List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(String text) {
     lineStart = end + 1;
     final isBlank = line.trim().isEmpty;
     final inFence = _lineIntersectsFence(start, end, fences);
-    if (isBlank || inFence) {
+    final isFenceContentLine =
+        includeFencedContent && _lineInsideFenceContent(start, end, blocks);
+    if (isBlank || (inFence && !isFenceContentLine)) {
       flushSegment();
       continue;
     }
@@ -298,6 +304,17 @@ List<_InlineSpanRange> _parseMarkdownInlineSpansInDocument(String text) {
 bool _lineIntersectsFence(int start, int end, List<TextRange> fences) {
   for (final fence in fences) {
     if (start >= fence.start && end <= fence.end) return true;
+  }
+  return false;
+}
+
+bool _lineInsideFenceContent(
+  int start,
+  int end,
+  List<({TextRange range, TextRange content})> blocks,
+) {
+  for (final block in blocks) {
+    if (start >= block.content.start && end <= block.content.end) return true;
   }
   return false;
 }
@@ -411,15 +428,19 @@ String _markerForEmptyFormats(
   return '';
 }
 
-/// Finds fenced code block ranges in [text], including the fence lines.
-List<TextRange> _markdownFencedCodeRanges(String text) {
+/// Finds fenced code blocks in [text], pairing each full range (including the
+/// fence lines) with its content range (excluding the delimiter lines).
+List<({TextRange range, TextRange content})> _markdownFencedCodeBlocks(
+  String text,
+) {
   if (text.isEmpty) return const [];
-  final ranges = <TextRange>[];
+  final blocks = <({TextRange range, TextRange content})>[];
   final lines = text.split('\n');
   var offset = 0;
   String? fenceChar;
   var fenceLength = 0;
   int? fenceStart;
+  int? contentStart;
 
   for (final line in lines) {
     final lineStart = offset;
@@ -437,6 +458,7 @@ List<TextRange> _markdownFencedCodeRanges(String text) {
           fenceChar = char;
           fenceLength = run.length;
           fenceStart = lineStart;
+          contentStart = lineEnd + 1;
         }
       }
     } else {
@@ -444,22 +466,36 @@ List<TextRange> _markdownFencedCodeRanges(String text) {
         '^[ ]{0,3}${RegExp.escape(fenceChar)}{$fenceLength,}\\s*\$',
       );
       if (closePattern.hasMatch(line)) {
-        ranges.add(TextRange(start: fenceStart!, end: lineEnd));
+        final start = contentStart!.clamp(0, lineStart).toInt();
+        blocks.add((
+          range: TextRange(start: fenceStart!, end: lineEnd),
+          content: TextRange(start: start, end: lineStart),
+        ));
         fenceChar = null;
         fenceLength = 0;
         fenceStart = null;
+        contentStart = null;
       }
     }
 
     offset = lineEnd + 1;
   }
 
-  if (fenceChar != null && fenceStart != null) {
-    ranges.add(TextRange(start: fenceStart, end: text.length));
+  if (fenceChar != null && fenceStart != null && contentStart != null) {
+    final start = contentStart.clamp(0, text.length).toInt();
+    blocks.add((
+      range: TextRange(start: fenceStart, end: text.length),
+      content: TextRange(start: start, end: text.length),
+    ));
   }
 
-  return ranges;
+  return blocks;
 }
+
+/// Finds fenced code block ranges in [text], including the fence lines.
+List<TextRange> _markdownFencedCodeRanges(String text) => [
+  for (final block in _markdownFencedCodeBlocks(text)) block.range,
+];
 
 bool _isInFencedCode(int offset, List<TextRange> fences) {
   for (final range in fences) {

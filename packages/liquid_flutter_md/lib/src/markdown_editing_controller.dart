@@ -681,10 +681,13 @@ class LdMarkdownEditingController extends TextEditingController {
     if (!_canRunCommand()) return;
     final source = text;
     final sel = value.selection;
-    final fences = _markdownFencedCodeRanges(source);
+    // Command-side spans include fenced code content so inline toggles can
+    // detect and remove existing delimiters inside fences (Format State keeps
+    // fenced content excluded separately).
     final spans = _parseMarkdownInlineSpansInDocument(
       source,
-    ).where((span) => !_spanOverlapsFence(span, fences)).toList();
+      includeFencedContent: true,
+    );
 
     if (sel.isCollapsed) {
       final caret = sel.baseOffset;
@@ -721,9 +724,7 @@ class LdMarkdownEditingController extends TextEditingController {
         return;
       }
 
-      final empty = _isInFencedCode(caret, fences)
-          ? null
-          : _emptyInlineSpanAtCaret(source, caret, spans);
+      final empty = _emptyInlineSpanAtCaret(source, caret, spans);
       if (empty != null && empty.formats.contains(format)) {
         final remainingFormats = {...empty.formats}..remove(format);
         final remainingMarker = _markerForEmptyFormats(

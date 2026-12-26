@@ -223,6 +223,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     if (widget.controller != null &&
         widget.controller != oldWidget.controller) {
       _controller.removeListener(_recordValidSelection);
+      _controller.removeListener(_handleControllerHistoryChanged);
       if (_ownsController) {
         _controller.dispose();
         _ownsController = false;
@@ -737,19 +738,21 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
           : null,
     );
 
-    final field =
-        !widget.enableSwipeToIndent ||
-            widget.disabled ||
-            !theme.platform.isMobile
-        ? textField
-        : Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: _handlePointerDown,
-            onPointerMove: _handlePointerMove,
-            onPointerUp: _handlePointerUp,
-            onPointerCancel: _handlePointerCancel,
-            child: textField,
-          );
+    final field = LdWrapConditional(
+      condition:
+          widget.enableSwipeToIndent &&
+          !widget.disabled &&
+          theme.platform.isMobile,
+      child: textField,
+      builder: (context, child) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _handlePointerDown,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerCancel,
+        child: child,
+      ),
+    );
 
     if (!widget.toolbar) return field;
 
