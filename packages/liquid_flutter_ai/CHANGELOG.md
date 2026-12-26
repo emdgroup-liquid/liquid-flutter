@@ -2,6 +2,13 @@
 
 ### Features
 
+- Render reference chips in the transcript: `LdAgentMarkdownReply` and
+  `LdUserBubble` now parse references via `LdMarkdown(parseReferences: true)`,
+  default to `LdReferenceChip`, and accept optional `referenceBuilder` and
+  `onReferenceTap` hooks. `LdConversation` forwards both through
+  `defaultItemBuilder`. User bubbles now render markdown through
+  `SelectionArea`, while keeping their text style, end alignment, attachments,
+  delivery/error chrome and `fill` layout.
 - Add `LdReferenceEditingController` for composing prompts with inline
   reference chips: renders parsed references as `LdReferenceChip` spans with a
   flat-text invariant, inserts file and quoted-text references with separator

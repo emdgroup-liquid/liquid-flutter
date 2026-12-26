@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/bubbles/stream_reveal.dart';
+import 'package:liquid_flutter_ai/src/references/ld_reference_chip.dart';
 import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 
 /// Start-aligned agent reply rendered as markdown.
@@ -18,11 +19,22 @@ class LdAgentMarkdownReply extends StatelessWidget {
   /// the first time it appears.
   final bool animateAppear;
 
+  /// Builds a widget for parsed references in [markdown].
+  ///
+  /// Defaults to [LdReferenceChip] when null.
+  final Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder;
+
+  /// Called when a rendered reference in [markdown] is tapped.
+  final void Function(LdReference reference)? onReferenceTap;
+
   const LdAgentMarkdownReply({
     super.key,
     required this.markdown,
     this.isStreaming = false,
     this.animateAppear = true,
+    this.referenceBuilder,
+    this.onReferenceTap,
   });
 
   @override
@@ -50,7 +62,17 @@ class LdAgentMarkdownReply extends StatelessWidget {
               active: isStreaming,
               child: SizedBox(
                 width: double.infinity,
-                child: SelectionArea(child: LdMarkdown(data: markdown)),
+                child: SelectionArea(
+                  child: LdMarkdown(
+                    data: markdown,
+                    parseReferences: true,
+                    referenceBuilder:
+                        referenceBuilder ??
+                        (context, reference) =>
+                            LdReferenceChip(reference: reference),
+                    onReferenceTap: onReferenceTap,
+                  ),
+                ),
               ),
             ).insetBottom(size: LdSize.s),
           ),
