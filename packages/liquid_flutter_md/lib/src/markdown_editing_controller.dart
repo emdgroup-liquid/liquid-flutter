@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
+import 'markdown_format_state.dart';
+
+part 'markdown_inline_spans.dart';
+
 /// Source character for an unchecked task-list marker (`- [ ]`).
 const _uncheckedCheckState = ' ';
 
@@ -57,6 +61,13 @@ class LdMarkdownEditingController extends TextEditingController {
   /// Called after a rendered task-list checkbox changes the source markdown.
   ValueChanged<String>? onCheckboxChanged;
 
+  /// Called once after a programmatic editing command changes the text.
+  ///
+  /// This is wired by [LdMarkdownEditor] to its `onChanged` callback so
+  /// commands, shortcuts, and gestures all notify through a single path
+  /// without double-firing with the text field's own user-input callback.
+  ValueChanged<String>? onChanged;
+
   /// Whether the editor is currently focused/editing.
   /// When true, the line containing the cursor shows raw markdown delimiters
   /// dimmed so the user can edit them; other lines render as WYSIWYG.
@@ -79,90 +90,84 @@ class LdMarkdownEditingController extends TextEditingController {
     }
 
     final oldValue = value;
-    super.value = newValue;
-
-    _handleNewlineInserted(oldValue, newValue);
-    _handleSoftTabBackspace(oldValue, newValue);
+    final adjusted =
+        _handleNewlineInserted(oldValue, newValue) ??
+        _handleSoftTabBackspace(oldValue, newValue) ??
+        newValue;
+    super.value = adjusted;
   }
 
   /// Removes a leading two-space indent pair with a single backspace, like a
   /// soft tab. Only spaces at the start of a line are collapsed.
-  void _handleSoftTabBackspace(
+  TextEditingValue? _handleSoftTabBackspace(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (newValue.text.length != oldValue.text.length - 1) return;
+    if (newValue.text.length != oldValue.text.length - 1) return null;
 
     final sel = oldValue.selection;
-    if (!sel.isValid || !sel.isCollapsed) return;
+    if (!sel.isValid || !sel.isCollapsed) return null;
 
     final deleteIndex = sel.baseOffset - 1;
-    if (deleteIndex <= 0) return;
+    if (deleteIndex <= 0) return null;
 
     final text = oldValue.text;
-    if (text[deleteIndex] != ' ' || text[deleteIndex - 1] != ' ') return;
+    if (text[deleteIndex] != ' ' || text[deleteIndex - 1] != ' ') return null;
 
     final expected =
         text.substring(0, deleteIndex) + text.substring(deleteIndex + 1);
-    if (newValue.text != expected) return;
+    if (newValue.text != expected) return null;
 
     final lineStart = text.lastIndexOf('\n', deleteIndex - 1) + 1;
     for (var i = lineStart; i <= deleteIndex; i++) {
-      if (text[i] != ' ') return;
+      if (text[i] != ' ') return null;
     }
 
-    _transforming = true;
-    value = TextEditingValue(
+    return TextEditingValue(
       text:
           text.substring(0, deleteIndex - 1) + text.substring(deleteIndex + 1),
       selection: TextSelection.collapsed(offset: deleteIndex - 1),
     );
-    _transforming = false;
   }
 
-  void _handleNewlineInserted(
+  TextEditingValue? _handleNewlineInserted(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (newValue.text.length != oldValue.text.length + 1) return;
-    if (oldValue.selection.baseOffset < 0) return;
+    if (newValue.text.length != oldValue.text.length + 1) return null;
+    if (oldValue.selection.baseOffset < 0) return null;
 
     final cursorPos = oldValue.selection.baseOffset;
-    if (cursorPos >= newValue.text.length) return;
-    if (newValue.text[cursorPos] != '\n') return;
+    if (cursorPos >= newValue.text.length) return null;
+    if (newValue.text[cursorPos] != '\n') return null;
 
     final lineStart = oldValue.text.lastIndexOf('\n', cursorPos - 1) + 1;
     final line = oldValue.text.substring(lineStart, cursorPos);
 
-    if (RegExp(r'^(\*{3,}|-{3,}|_{3,})\s*$').hasMatch(line)) return;
-
-    _transforming = true;
+    if (RegExp(r'^(\*{3,}|-{3,}|_{3,})\s*$').hasMatch(line)) return null;
 
     final orderedMatch = RegExp(r'^(\s*)(\d+)\.\s').firstMatch(line);
     if (orderedMatch != null) {
       final indent = orderedMatch.group(1)!;
       final num = int.parse(orderedMatch.group(2)!);
       if (line.trim() == '${orderedMatch.group(2)}.') {
-        value = TextEditingValue(
+        return TextEditingValue(
           text:
               oldValue.text.substring(0, lineStart) +
               oldValue.text.substring(cursorPos),
           selection: TextSelection.collapsed(offset: lineStart),
         );
-      } else {
-        final continuation = '$indent${num + 1}. ';
-        value = TextEditingValue(
-          text:
-              newValue.text.substring(0, cursorPos + 1) +
-              continuation +
-              newValue.text.substring(cursorPos + 1),
-          selection: TextSelection.collapsed(
-            offset: cursorPos + 1 + continuation.length,
-          ),
-        );
       }
-      _transforming = false;
-      return;
+      final continuation = '$indent${num + 1}. ';
+      return TextEditingValue(
+        text:
+            newValue.text.substring(0, cursorPos + 1) +
+            continuation +
+            newValue.text.substring(cursorPos + 1),
+        selection: TextSelection.collapsed(
+          offset: cursorPos + 1 + continuation.length,
+        ),
+      );
     }
 
     final taskMatch = RegExp(r'^(\s*)([-*+]) \[([ xX])\] ').firstMatch(line);
@@ -171,29 +176,26 @@ class LdMarkdownEditingController extends TextEditingController {
       final marker = taskMatch.group(2)!;
       final checkChar = taskMatch.group(3)!;
       if (line.trim() == '$marker [$checkChar]') {
-        value = TextEditingValue(
+        return TextEditingValue(
           text:
               oldValue.text.substring(0, lineStart) +
               oldValue.text.substring(cursorPos),
           selection: TextSelection.collapsed(offset: lineStart),
         );
-      } else {
-        final checkState = _isCheckedCheckState(checkChar)
-            ? _checkedCheckState
-            : _uncheckedCheckState;
-        final continuation = '$indent$marker [$checkState] ';
-        value = TextEditingValue(
-          text:
-              newValue.text.substring(0, cursorPos + 1) +
-              continuation +
-              newValue.text.substring(cursorPos + 1),
-          selection: TextSelection.collapsed(
-            offset: cursorPos + 1 + continuation.length,
-          ),
-        );
       }
-      _transforming = false;
-      return;
+      final checkState = _isCheckedCheckState(checkChar)
+          ? _checkedCheckState
+          : _uncheckedCheckState;
+      final continuation = '$indent$marker [$checkState] ';
+      return TextEditingValue(
+        text:
+            newValue.text.substring(0, cursorPos + 1) +
+            continuation +
+            newValue.text.substring(cursorPos + 1),
+        selection: TextSelection.collapsed(
+          offset: cursorPos + 1 + continuation.length,
+        ),
+      );
     }
 
     final unorderedMatch = RegExp(r'^(\s*)([-*+]) ').firstMatch(line);
@@ -201,51 +203,45 @@ class LdMarkdownEditingController extends TextEditingController {
       final indent = unorderedMatch.group(1)!;
       final marker = unorderedMatch.group(2)!;
       if (line.trim() == marker) {
-        value = TextEditingValue(
+        return TextEditingValue(
           text:
               oldValue.text.substring(0, lineStart) +
               oldValue.text.substring(cursorPos),
           selection: TextSelection.collapsed(offset: lineStart),
         );
-      } else {
-        final continuation = '$indent$marker ';
-        value = TextEditingValue(
-          text:
-              newValue.text.substring(0, cursorPos + 1) +
-              continuation +
-              newValue.text.substring(cursorPos + 1),
-          selection: TextSelection.collapsed(
-            offset: cursorPos + 1 + continuation.length,
-          ),
-        );
       }
-      _transforming = false;
-      return;
+      final continuation = '$indent$marker ';
+      return TextEditingValue(
+        text:
+            newValue.text.substring(0, cursorPos + 1) +
+            continuation +
+            newValue.text.substring(cursorPos + 1),
+        selection: TextSelection.collapsed(
+          offset: cursorPos + 1 + continuation.length,
+        ),
+      );
     }
 
     if (line.startsWith('> ')) {
       if (line.trim() == '>') {
-        value = TextEditingValue(
+        return TextEditingValue(
           text:
               oldValue.text.substring(0, lineStart) +
               oldValue.text.substring(cursorPos),
           selection: TextSelection.collapsed(offset: lineStart),
         );
-      } else {
-        final continuation = '> ';
-        value = TextEditingValue(
-          text:
-              '${newValue.text.substring(0, cursorPos + 1)}$continuation${newValue.text.substring(cursorPos + 1)}',
-          selection: TextSelection.collapsed(
-            offset: cursorPos + 1 + continuation.length,
-          ),
-        );
       }
-      _transforming = false;
-      return;
+      const continuation = '> ';
+      return TextEditingValue(
+        text:
+            '${newValue.text.substring(0, cursorPos + 1)}$continuation${newValue.text.substring(cursorPos + 1)}',
+        selection: TextSelection.collapsed(
+          offset: cursorPos + 1 + continuation.length,
+        ),
+      );
     }
 
-    _transforming = false;
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -425,6 +421,333 @@ class LdMarkdownEditingController extends TextEditingController {
     }
 
     return TextSpan(style: style, children: spans);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared formatting commands and Format State
+  // ---------------------------------------------------------------------------
+
+  /// Active inline Markdown formatting for the current selection or caret.
+  ///
+  /// Fenced code block content is treated as source and never reports active
+  /// Markdown formatting.
+  LdMarkdownFormatState get formatState {
+    final current = value;
+    final sel = current.selection;
+    if (!sel.isValid) return const LdMarkdownFormatState();
+    final source = current.text;
+    final length = source.length;
+    if (sel.baseOffset < 0 ||
+        sel.extentOffset < 0 ||
+        sel.baseOffset > length ||
+        sel.extentOffset > length) {
+      return const LdMarkdownFormatState();
+    }
+
+    final fences = _markdownFencedCodeRanges(source);
+    final active = <LdMarkdownInlineFormat>{};
+
+    if (sel.isCollapsed) {
+      final offset = sel.baseOffset;
+      if (source.isEmpty || _isInFencedCode(offset, fences)) {
+        return const LdMarkdownFormatState();
+      }
+      final lineInfo = _lineAtOffset(source, offset);
+      final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
+      final localCaret = offset - lineInfo.start;
+      for (final span in localSpans) {
+        if (span.contentStart <= localCaret && localCaret <= span.contentEnd) {
+          active.add(span.format);
+        }
+      }
+      final empty = _emptyInlineSpanAtCaret(
+        lineInfo.line,
+        localCaret,
+        localSpans,
+      );
+      if (empty != null) active.addAll(empty.formats);
+      return _formatStateFrom(active);
+    }
+
+    final start = sel.start;
+    final end = sel.end;
+    for (final span in _parseMarkdownInlineSpansInDocument(source)) {
+      if (_isInFencedCode(span.openStart, fences)) continue;
+      if (span.openStart < end && span.closeEnd > start) {
+        active.add(span.format);
+      }
+    }
+    return _formatStateFrom(active);
+  }
+
+  static LdMarkdownFormatState _formatStateFrom(
+    Set<LdMarkdownInlineFormat> formats,
+  ) {
+    return LdMarkdownFormatState(
+      bold: formats.contains(LdMarkdownInlineFormat.bold),
+      italic: formats.contains(LdMarkdownInlineFormat.italic),
+      strikethrough: formats.contains(LdMarkdownInlineFormat.strikethrough),
+      inlineCode: formats.contains(LdMarkdownInlineFormat.inlineCode),
+    );
+  }
+
+  /// Toggles bold formatting on the current selection or caret.
+  void toggleBold() => _toggleInline(LdMarkdownInlineFormat.bold, '**');
+
+  /// Toggles italic formatting on the current selection or caret.
+  void toggleItalic() => _toggleInline(LdMarkdownInlineFormat.italic, '*');
+
+  /// Toggles strikethrough formatting on the current selection or caret.
+  void toggleStrikethrough() =>
+      _toggleInline(LdMarkdownInlineFormat.strikethrough, '~~');
+
+  /// Toggles inline code formatting on the current selection or caret.
+  void toggleInlineCode() =>
+      _toggleInline(LdMarkdownInlineFormat.inlineCode, '`');
+
+  /// Indents every line touched by the current selection by two spaces.
+  void indent() => _applyLineIndent(indent: true);
+
+  /// Removes one indentation level from every line touched by the selection.
+  void unindent() => _applyLineIndent(indent: false);
+
+  bool _canRunCommand() {
+    final current = value;
+    final sel = current.selection;
+    if (!sel.isValid) return false;
+    final length = current.text.length;
+    if (sel.baseOffset < 0 ||
+        sel.extentOffset < 0 ||
+        sel.baseOffset > length ||
+        sel.extentOffset > length) {
+      return false;
+    }
+    final composing = current.composing;
+    if (composing.isValid && !composing.isCollapsed) return false;
+    return true;
+  }
+
+  /// Applies a single programmatic value mutation and notifies [onChanged]
+  /// exactly once.
+  void _applyProgrammaticValue(TextEditingValue newValue) {
+    if (newValue == value) return;
+    _transforming = true;
+    try {
+      value = newValue;
+    } finally {
+      _transforming = false;
+    }
+    onChanged?.call(newValue.text);
+  }
+
+  void _toggleInline(LdMarkdownInlineFormat format, String marker) {
+    if (!_canRunCommand()) return;
+    final source = text;
+    final sel = value.selection;
+    final spans = _parseMarkdownInlineSpansInDocument(source);
+
+    if (sel.isCollapsed) {
+      final caret = sel.baseOffset;
+      final candidates = spans
+          .where(
+            (span) =>
+                span.format == format &&
+                span.contentStart <= caret &&
+                caret <= span.contentEnd,
+          )
+          .toList();
+
+      if (candidates.isNotEmpty) {
+        candidates.sort((a, b) {
+          final aLength = a.contentEnd - a.contentStart;
+          final bLength = b.contentEnd - b.contentStart;
+          if (aLength != bLength) return aLength.compareTo(bLength);
+          return b.openStart.compareTo(a.openStart);
+        });
+        final span = candidates.first;
+        final edits = <_TextEdit>[
+          _TextEdit(span.openStart, span.openEnd, ''),
+          _TextEdit(span.closeStart, span.closeEnd, ''),
+        ];
+        final newText = _applyTextEdits(source, edits);
+        _applyProgrammaticValue(
+          TextEditingValue(
+            text: newText,
+            selection: TextSelection.collapsed(
+              offset: caret - span.markerLength,
+            ),
+          ),
+        );
+        return;
+      }
+
+      final lineInfo = _lineAtOffset(source, caret);
+      final localSpans = _parseMarkdownInlineSpans(lineInfo.line);
+      final empty = _emptyInlineSpanAtCaret(
+        lineInfo.line,
+        caret - lineInfo.start,
+        localSpans,
+      );
+      if (empty != null && empty.formats.contains(format)) {
+        final remainingFormats = {...empty.formats}..remove(format);
+        final remainingMarker = _markerForEmptyFormats(
+          empty.markerChar,
+          remainingFormats,
+        );
+        final edits = <_TextEdit>[
+          _TextEdit(caret - empty.markerLength, caret, remainingMarker),
+          _TextEdit(caret, caret + empty.markerLength, remainingMarker),
+        ];
+        final newText = _applyTextEdits(source, edits);
+        _applyProgrammaticValue(
+          TextEditingValue(
+            text: newText,
+            selection: TextSelection.collapsed(
+              offset: caret - empty.markerLength + remainingMarker.length,
+            ),
+          ),
+        );
+        return;
+      }
+
+      final newText =
+          source.substring(0, caret) +
+          marker +
+          marker +
+          source.substring(caret);
+      _applyProgrammaticValue(
+        TextEditingValue(
+          text: newText,
+          selection: TextSelection.collapsed(offset: caret + marker.length),
+        ),
+      );
+      return;
+    }
+
+    final start = sel.start;
+    final end = sel.end;
+    final intersecting = spans
+        .where(
+          (span) =>
+              span.format == format &&
+              span.openStart < end &&
+              span.closeEnd > start,
+        )
+        .toList();
+
+    if (intersecting.isNotEmpty) {
+      final edits = <_TextEdit>[];
+      for (final span in intersecting) {
+        edits.add(_TextEdit(span.openStart, span.openEnd, ''));
+        edits.add(_TextEdit(span.closeStart, span.closeEnd, ''));
+      }
+      final newText = _applyTextEdits(source, edits);
+      _applyProgrammaticValue(
+        TextEditingValue(
+          text: newText,
+          selection: TextSelection(
+            baseOffset: _mapOffsetThroughEdits(sel.baseOffset, edits),
+            extentOffset: _mapOffsetThroughEdits(sel.extentOffset, edits),
+            affinity: sel.affinity,
+            isDirectional: sel.isDirectional,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final selected = source.substring(start, end);
+    final newText =
+        source.substring(0, start) +
+        marker +
+        selected +
+        marker +
+        source.substring(end);
+    _applyProgrammaticValue(
+      TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: sel.baseOffset + marker.length,
+          extentOffset: sel.extentOffset + marker.length,
+          affinity: sel.affinity,
+          isDirectional: sel.isDirectional,
+        ),
+      ),
+    );
+  }
+
+  /// Indents or unindents every line touched by the current selection.
+  void _applyLineIndent({required bool indent}) {
+    if (!_canRunCommand()) return;
+    final sel = value.selection;
+    final source = text;
+    final start = sel.start;
+    final end = sel.end;
+
+    int lineStartAt(int offset) {
+      if (offset <= 0) return 0;
+      return source.lastIndexOf('\n', offset - 1) + 1;
+    }
+
+    final startLineStart = lineStartAt(start);
+    final probe = sel.isCollapsed ? start : end - 1;
+    final lastLineStart = lineStartAt(probe);
+
+    final lineStarts = <int>[];
+    var lineStart = startLineStart;
+    while (true) {
+      lineStarts.add(lineStart);
+      if (lineStart >= lastLineStart) break;
+      final nextBreak = source.indexOf('\n', lineStart);
+      if (nextBreak == -1 || nextBreak + 1 > lastLineStart) break;
+      lineStart = nextBreak + 1;
+    }
+
+    final edits = <({int start, int remove, String insert})>[];
+    for (final lineStart in lineStarts) {
+      if (indent) {
+        edits.add((start: lineStart, remove: 0, insert: '  '));
+      } else if (source.startsWith('  ', lineStart)) {
+        edits.add((start: lineStart, remove: 2, insert: ''));
+      } else if (source.startsWith('\t', lineStart)) {
+        edits.add((start: lineStart, remove: 1, insert: ''));
+      }
+    }
+    if (edits.isEmpty) return;
+
+    var newText = source;
+    for (final edit in edits.reversed) {
+      newText = newText.replaceRange(
+        edit.start,
+        edit.start + edit.remove,
+        edit.insert,
+      );
+    }
+
+    int mapOffset(int offset) {
+      var delta = 0;
+      for (final edit in edits) {
+        if (edit.remove == 0) {
+          if (offset >= edit.start) delta += edit.insert.length;
+        } else if (offset > edit.start) {
+          final consumed = (offset - edit.start).clamp(0, edit.remove).toInt();
+          delta += edit.insert.length - consumed;
+        }
+      }
+      return offset + delta;
+    }
+
+    _applyProgrammaticValue(
+      TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: mapOffset(sel.baseOffset),
+          extentOffset: mapOffset(sel.extentOffset),
+          affinity: sel.affinity,
+          isDirectional: sel.isDirectional,
+        ),
+      ),
+    );
   }
 
   /// Toggles the source check-state character at [checkStateOffset].

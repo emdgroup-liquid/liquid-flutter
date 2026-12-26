@@ -90,6 +90,12 @@ class LdMarkdownEditor extends StatefulWidget {
   /// (swipe left) the current line or selection. Defaults to `true`.
   final bool enableSwipeToIndent;
 
+  /// Optional undo history controller forwarded to the underlying text field.
+  ///
+  /// Hosts can use it to wire undo/redo UI and to observe the editor's undo
+  /// stack. When null the text field manages its own undo history.
+  final UndoHistoryController? undoController;
+
   const LdMarkdownEditor({
     super.key,
     this.controller,
@@ -111,6 +117,7 @@ class LdMarkdownEditor extends StatefulWidget {
     this.enableSuggestions = true,
     this.expands = false,
     this.enableSwipeToIndent = true,
+    this.undoController,
   });
 
   @override
@@ -167,6 +174,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.onHashtagTap = widget.onHashtagTap;
     _controller.imageBuilder = widget.imageBuilder;
     _controller.onCheckboxChanged = widget.onChanged;
+    _controller.onChanged = widget.onChanged;
   }
 
   @override
@@ -190,6 +198,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (widget.disabled) return KeyEventResult.ignored;
 
     final ctrl =
         HardwareKeyboard.instance.isControlPressed ||
@@ -199,29 +208,29 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     switch (event.logicalKey) {
       case LogicalKeyboardKey.tab:
         if (shift) {
-          _unindent();
+          _controller.unindent();
         } else {
-          _indent();
+          _controller.indent();
         }
         return KeyEventResult.handled;
 
       case LogicalKeyboardKey.keyB:
         if (ctrl) {
-          _wrapSelection('**', '**');
+          _controller.toggleBold();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
 
       case LogicalKeyboardKey.keyI:
         if (ctrl) {
-          _wrapSelection('*', '*');
+          _controller.toggleItalic();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
 
       case LogicalKeyboardKey.keyE:
         if (ctrl) {
-          _wrapSelection('`', '`');
+          _controller.toggleInlineCode();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -229,84 +238,6 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       default:
         return KeyEventResult.ignored;
     }
-  }
-
-  void _indent() => _applyLineIndent(indent: true);
-
-  void _unindent() => _applyLineIndent(indent: false);
-
-  /// Indents or unindents every line touched by the current selection.
-  void _applyLineIndent({required bool indent}) {
-    final sel = _controller.selection;
-    if (!sel.isValid) return;
-
-    final text = _controller.text;
-    final start = sel.start;
-    final end = sel.end;
-
-    int lineStartAt(int offset) {
-      if (offset <= 0) return 0;
-      return text.lastIndexOf('\n', offset - 1) + 1;
-    }
-
-    final startLineStart = lineStartAt(start);
-    final probe = sel.isCollapsed ? start : end - 1;
-    final lastLineStart = lineStartAt(probe);
-
-    final lineStarts = <int>[];
-    var lineStart = startLineStart;
-    while (true) {
-      lineStarts.add(lineStart);
-      if (lineStart >= lastLineStart) break;
-      final nextBreak = text.indexOf('\n', lineStart);
-      if (nextBreak == -1 || nextBreak + 1 > lastLineStart) break;
-      lineStart = nextBreak + 1;
-    }
-
-    final edits = <({int start, int remove, String insert})>[];
-    for (final ls in lineStarts) {
-      if (indent) {
-        edits.add((start: ls, remove: 0, insert: '  '));
-      } else if (text.startsWith('  ', ls)) {
-        edits.add((start: ls, remove: 2, insert: ''));
-      } else if (text.startsWith('\t', ls)) {
-        edits.add((start: ls, remove: 1, insert: ''));
-      }
-    }
-    if (edits.isEmpty) return;
-
-    var newText = text;
-    for (final edit in edits.reversed) {
-      newText = newText.replaceRange(
-        edit.start,
-        edit.start + edit.remove,
-        edit.insert,
-      );
-    }
-
-    int mapOffset(int offset) {
-      var delta = 0;
-      for (final edit in edits) {
-        if (edit.remove == 0) {
-          if (offset >= edit.start) delta += edit.insert.length;
-        } else if (offset > edit.start) {
-          final consumed = (offset - edit.start).clamp(0, edit.remove).toInt();
-          delta += edit.insert.length - consumed;
-        }
-      }
-      return offset + delta;
-    }
-
-    _controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection(
-        baseOffset: mapOffset(sel.baseOffset),
-        extentOffset: mapOffset(sel.extentOffset),
-        affinity: sel.affinity,
-        isDirectional: sel.isDirectional,
-      ),
-    );
-    widget.onChanged?.call(_controller.text);
   }
 
   // -------------------------------------------------------------------------
@@ -357,31 +288,10 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     if (delta.dx.abs() <= delta.dy.abs() * 1.5) return;
 
     if (delta.dx > 0) {
-      _indent();
+      _controller.indent();
     } else {
-      _unindent();
+      _controller.unindent();
     }
-  }
-
-  void _wrapSelection(String open, String close) {
-    final sel = _controller.selection;
-    if (!sel.isValid) return;
-    final text = _controller.text;
-    final selected = text.substring(sel.start, sel.end);
-    final newText =
-        text.substring(0, sel.start) +
-        open +
-        selected +
-        close +
-        text.substring(sel.end);
-    _controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection(
-        baseOffset: sel.start + open.length,
-        extentOffset: sel.start + open.length + selected.length,
-      ),
-    );
-    widget.onChanged?.call(_controller.text);
   }
 
   @override
@@ -396,6 +306,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     final textField = TextField(
       controller: _controller,
       focusNode: _focusNode,
+      undoController: widget.undoController,
       decoration: InputDecoration(
         border: InputBorder.none,
         focusedBorder: InputBorder.none,

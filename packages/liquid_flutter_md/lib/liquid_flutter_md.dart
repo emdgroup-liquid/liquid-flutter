@@ -20,4 +20,6 @@ export 'src/markdown/reference.dart'
         ReferenceMatch,
         ReferenceScanner;
 export 'src/markdown_editing_controller.dart' show LdMarkdownEditingController;
+export 'src/markdown_format_state.dart'
+    show LdMarkdownFormatState, LdMarkdownInlineFormat;
 export 'src/markdown_editor.dart' show LdMarkdownEditor;
