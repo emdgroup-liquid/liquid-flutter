@@ -85,6 +85,29 @@ Future<void> openTableInsertDialog(
 }
 
 final RegExp _footnoteTokenPattern = RegExp(r'\[\^([^\]]+)\]');
+final RegExp _footnoteReferencePattern = RegExp(r'\[\^([^\] \r\n\t]+)\](?!:)');
+final RegExp _footnoteDefinitionPattern = RegExp(
+  r'^[ ]{0,3}\[\^([^\] \r\n\t]+)\]:',
+  multiLine: true,
+);
+
+Set<String> _footnoteLabels(String source) => {
+  for (final match in _footnoteTokenPattern.allMatches(source))
+    match.group(1)!.trim().toLowerCase(),
+};
+
+int _footnoteOrdinalCount(String source) {
+  final defined = {
+    for (final match in _footnoteDefinitionPattern.allMatches(source))
+      match.group(1)!.toLowerCase(),
+  };
+  final referenced = {
+    for (final match in _footnoteReferencePattern.allMatches(source))
+      if (defined.contains(match.group(1)!.toLowerCase()))
+        match.group(1)!.toLowerCase(),
+  };
+  return referenced.length;
+}
 
 int _nextFootnoteLabel(String source) {
   final used = <int>{};
@@ -92,7 +115,10 @@ int _nextFootnoteLabel(String source) {
     final value = int.tryParse(match.group(1)!);
     if (value != null && value > 0) used.add(value);
   }
-  var next = 1;
+  // Start above the rendered footnote count so the suggested label does not
+  // collide with a visible footnote number rendered from a non-numeric label
+  // such as `[^bignote]`.
+  var next = _footnoteOrdinalCount(source) + 1;
   while (used.contains(next)) {
     next++;
   }
@@ -108,12 +134,16 @@ Future<void> openFootnoteInsertDialog(
   BuildContext context,
   LdMarkdownEditingController controller,
 ) async {
-  final initialLabel = '${_nextFootnoteLabel(controller.text)}';
+  final source = controller.text;
+  final initialLabel = '${_nextFootnoteLabel(source)}';
+  final existingLabels = _footnoteLabels(source);
   final label = await _showInsertRoute<String>(
     context: context,
     dialogSize: LdSize.s,
-    builder: (dialogContext) =>
-        _FootnoteInsertDialog(initialLabel: initialLabel),
+    builder: (dialogContext) => _FootnoteInsertDialog(
+      initialLabel: initialLabel,
+      existingLabels: existingLabels,
+    ),
   );
   if (label == null) return;
   controller.insertFootnote(label);
@@ -383,9 +413,13 @@ class _TableInsertDialogState extends State<_TableInsertDialog> {
 // ---------------------------------------------------------------------------
 
 class _FootnoteInsertDialog extends StatefulWidget {
-  const _FootnoteInsertDialog({required this.initialLabel});
+  const _FootnoteInsertDialog({
+    required this.initialLabel,
+    required this.existingLabels,
+  });
 
   final String initialLabel;
+  final Set<String> existingLabels;
 
   @override
   State<_FootnoteInsertDialog> createState() => _FootnoteInsertDialogState();
@@ -396,7 +430,15 @@ class _FootnoteInsertDialogState extends State<_FootnoteInsertDialog> {
     text: widget.initialLabel,
   );
 
-  bool get _isValid => _isValidFootnoteLabel(_labelController.text);
+  String get _trimmedLabel => _labelController.text.trim();
+
+  bool get _isLabelValid => _isValidFootnoteLabel(_labelController.text);
+
+  bool get _isDuplicate =>
+      _isLabelValid &&
+      widget.existingLabels.contains(_trimmedLabel.toLowerCase());
+
+  bool get _isValid => _isLabelValid && !_isDuplicate;
 
   @override
   void dispose() {
@@ -406,25 +448,41 @@ class _FootnoteInsertDialogState extends State<_FootnoteInsertDialog> {
 
   void _submit() {
     if (!_isValid) return;
-    Navigator.of(context).pop<String>(_labelController.text.trim());
+    Navigator.of(context).pop<String>(_trimmedLabel);
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
     return _InsertDialogScaffold(
       title: 'Insert footnote',
       confirmEnabled: _isValid,
       onConfirm: _submit,
-      child: LdInput(
-        key: const Key('ld-markdown-footnote-label'),
-        controller: _labelController,
-        label: 'Label',
-        hint: '1',
-        autofocus: true,
-        selectAllOnFocus: true,
-        valid: _isValid,
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _submit(),
+      child: LdAutoSpace(
+        children: [
+          LdText.p(
+            'Inserts a [^label] reference at the cursor and adds a [^label]: '
+            'definition at the end of the document. The cursor moves to the '
+            'definition so you can type the footnote text.',
+          ),
+          LdInput(
+            key: const Key('ld-markdown-footnote-label'),
+            controller: _labelController,
+            label: 'Footnote label',
+            hint: 'note',
+            autofocus: true,
+            selectAllOnFocus: true,
+            valid: _isValid,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_isDuplicate)
+            LdText.ps(
+              'This label is already used in the document. Choose another '
+              'label.',
+              color: theme.errorColorText,
+            ),
+        ],
       ),
     );
   }

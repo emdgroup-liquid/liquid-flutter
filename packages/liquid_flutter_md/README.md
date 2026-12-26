@@ -137,7 +137,7 @@ token-aware, selection-preserving, undoable edits.
 | Insert | `insertImage(src, alt)` | Insert/replace with `![alt](src)`. |
 | Insert | `insertTable(rows, cols)` | Insert a GFM table as its own block; `rows` includes the header row (one header row, a separator row, and empty body rows). |
 | Insert | `insertHorizontalRule()` | Insert `---` as its own standalone block. |
-| Insert | `insertFootnote(label)` | Insert `[^label]` at the caret and append a `[^label]: ` definition at the end of the document with blank-line separation. |
+| Insert | `insertFootnote(label)` | Insert `[^label]` at the caret and append a `[^label]: ` definition at the end of the document with blank-line separation. No-ops for an invalid or already-used label. |
 | Indent | `indent()` / `unindent()` | Indent/unindent every touched line by two spaces. Shared by `Tab`/`Shift+Tab`, mobile swipe-to-indent, and custom tools. |
 
 Inline toggles are token-aware: toggling off expands to the whole intersecting
@@ -281,9 +281,12 @@ dialogs built with Liquid form controls:
   empty.
 - **Table** (toolbar Table): picks rows and columns, defaulting to 2×2, and
   inserts a GFM header row, separator row, and empty body rows.
-- **Footnote** (toolbar Footnote): prefills the next unused numeric `[^n]`
-  label (editable), inserts the `[^n]` reference at the caret, appends the
-  `[^n]: ` definition at the end of the document with appropriate blank-line
+- **Footnote** (toolbar Footnote): explains the insert behavior in the dialog,
+  prefills the next unused numeric `[^n]` label (editable; starts above the
+  current rendered footnote count so it does not match a visible footnote
+  number), and rejects labels already used in the document (case-insensitive).
+  It inserts the `[^n]` reference at the caret, appends the `[^n]: `
+  definition at the end of the document with appropriate blank-line
   separation, and places the caret after the appended definition prefix.
 - **Horizontal rule** (toolbar Horizontal rule): inserts `---` immediately as
   its own block without a dialog.

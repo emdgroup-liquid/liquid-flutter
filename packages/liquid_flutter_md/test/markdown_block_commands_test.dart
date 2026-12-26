@@ -664,6 +664,19 @@ void main() {
       expect(ctrl.text, 'hello');
       expect(notifications, 0);
     });
+
+    test('insertFootnote no-ops when label is already used', () {
+      final ctrl = _controller('hello[^1]\n\n[^note]: note', base: 5);
+      addTearDown(ctrl.dispose);
+      var notifications = 0;
+      ctrl.addListener(() => notifications++);
+
+      ctrl.insertFootnote('1');
+      ctrl.insertFootnote('NOTE');
+
+      expect(ctrl.text, 'hello[^1]\n\n[^note]: note');
+      expect(notifications, 0);
+    });
   });
 
   group('LdMarkdownEditingController — block and insert command contract', () {

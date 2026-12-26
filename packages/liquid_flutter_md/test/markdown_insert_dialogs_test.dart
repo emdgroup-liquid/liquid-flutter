@@ -376,6 +376,10 @@ void main() {
 
         await _openDialog(tester, 'Footnote');
         expect(find.text('Insert footnote'), findsOneWidget);
+        expect(
+          find.textContaining('Inserts a [^label] reference at the cursor'),
+          findsOneWidget,
+        );
         expect(_inputText(tester, 'ld-markdown-footnote-label'), '1');
 
         await tester.tap(find.text('Insert'));
@@ -433,6 +437,61 @@ void main() {
 
       await _openDialog(tester, 'Footnote');
       expect(_inputText(tester, 'ld-markdown-footnote-label'), '1');
+    });
+
+    testWidgets(
+      'prefills a label above rendered non-numeric footnotes and inserts it',
+      (tester) async {
+        final controller = _controller(
+          'hello\n\n[^1] and [^bignote]\n\n[^1]: one\n\n[^bignote]: two',
+          base: 5,
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          _withTheme(LdMarkdownToolbar(controller: controller)),
+        );
+        await tester.pump();
+
+        await _openDialog(tester, 'Footnote');
+        expect(_inputText(tester, 'ld-markdown-footnote-label'), '3');
+
+        await tester.tap(find.text('Insert'));
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.text,
+          'hello[^3]\n\n[^1] and [^bignote]\n\n[^1]: one\n\n[^bignote]: two\n\n[^3]: ',
+        );
+      },
+    );
+
+    testWidgets('rejects a label that is already used', (tester) async {
+      final controller = _controller('hello\n\n[^note]: one', base: 5);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _withTheme(LdMarkdownToolbar(controller: controller)),
+      );
+      await tester.pump();
+
+      await _openDialog(tester, 'Footnote');
+      await tester.enterText(
+        _dialogInput('ld-markdown-footnote-label'),
+        'NOTE',
+      );
+      await tester.pump();
+      expect(_isDisabled(tester, 'Insert'), isTrue);
+      expect(find.textContaining('already used'), findsOneWidget);
+
+      await tester.tap(find.text('Insert'), warnIfMissed: false);
+      await tester.pump();
+      expect(controller.text, 'hello\n\n[^note]: one');
+
+      await tester.enterText(_dialogInput('ld-markdown-footnote-label'), '2');
+      await tester.pump();
+      expect(_isDisabled(tester, 'Insert'), isFalse);
+      expect(find.textContaining('already used'), findsNothing);
     });
 
     testWidgets('required label validation blocks confirmation', (

@@ -623,7 +623,9 @@ class LdMarkdownEditingController extends TextEditingController {
   /// `[^label]: ` definition at the end of the document, placing the caret
   /// after the definition prefix.
   ///
-  /// No-ops when [label] is empty or contains whitespace or `]`.
+  /// No-ops when [label] is empty, contains whitespace or `]`, or is already
+  /// used by a footnote reference or definition in the document (compared
+  /// case-insensitively).
   void insertFootnote(String label) => _insertFootnoteCommand(this, label);
 
   /// Indents every line touched by the current selection by two spaces.

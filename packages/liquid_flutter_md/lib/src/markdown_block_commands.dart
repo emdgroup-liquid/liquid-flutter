@@ -61,6 +61,7 @@ class _ParsedHeading {
 }
 
 final RegExp _blockHeadingLine = RegExp(r'^( {0,3})(#{1,6})(?!#)[ \t]*(.*)$');
+final RegExp _footnoteCommandToken = RegExp(r'\[\^([^\]]+)\]');
 
 _ParsedHeading? _parseHeadingLine(String line) {
   final match = _blockHeadingLine.firstMatch(line);
@@ -616,6 +617,10 @@ void _insertFootnoteCommand(
   if (!RegExp(r'^[^\]\s]+$').hasMatch(label)) return;
 
   final source = controller.text;
+  final loweredLabel = label.toLowerCase();
+  for (final match in _footnoteCommandToken.allMatches(source)) {
+    if (match.group(1)!.trim().toLowerCase() == loweredLabel) return;
+  }
   final selection = controller.value.selection;
   final reference = '[^$label]';
   final withReference = source.replaceRange(

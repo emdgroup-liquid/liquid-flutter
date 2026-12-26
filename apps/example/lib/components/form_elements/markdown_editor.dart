@@ -63,11 +63,19 @@ Inline `code`, ~~strikethrough~~, and a [link](https://flutter.dev).
 
 ---
 
-Here's a simple footnote,[^1] and here's a longer one.[^bignote]
+## Footnotes
+
+A footnote has an inline reference like this[^1] and a definition on a
+separate `[^label]: ...` line. The toolbar's Footnote button inserts a new
+reference at the cursor, appends its definition at the end of the document,
+and moves the cursor there so you can type the note text.
+
+Footnotes can contain multiple paragraphs; indent continuation lines by four
+spaces.[^2]
 
 [^1]: This is the first footnote.
 
-[^bignote]: Here's one with multiple paragraphs and code.
+[^2]: Here's one with multiple paragraphs and code.
 
     Indent paragraphs to include them in the footnote.
 
