@@ -1,7 +1,21 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
+import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
+import 'package:liquid_flutter_md/src/markdown_platform.dart';
+
+int? _headingLevelForKey(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 1,
+  LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 2,
+  LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 3,
+  LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 4,
+  LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 5,
+  LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 6,
+  _ => null,
+};
 
 /// A live WYSIWYG markdown editor in the style of Typora / Obsidian.
 ///
@@ -200,44 +214,89 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     }
     if (widget.disabled) return KeyEventResult.ignored;
 
-    final ctrl =
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
-    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final keyboard = HardwareKeyboard.instance;
+    final isApple = isAppleMarkdownPlatform(LdTheme.of(context).platform);
+    final primary = isApple
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    final shift = keyboard.isShiftPressed;
+    final alt = keyboard.isAltPressed;
+    final key = event.logicalKey;
 
-    switch (event.logicalKey) {
-      case LogicalKeyboardKey.tab:
-        if (shift) {
-          _controller.unindent();
-        } else {
-          _controller.indent();
-        }
-        return KeyEventResult.handled;
-
-      case LogicalKeyboardKey.keyB:
-        if (ctrl) {
-          _controller.toggleBold();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-
-      case LogicalKeyboardKey.keyI:
-        if (ctrl) {
-          _controller.toggleItalic();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-
-      case LogicalKeyboardKey.keyE:
-        if (ctrl) {
-          _controller.toggleInlineCode();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-
-      default:
-        return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.tab) {
+      if (shift) {
+        _controller.unindent();
+      } else {
+        _controller.indent();
+      }
+      return KeyEventResult.handled;
     }
+
+    if (!primary) return KeyEventResult.ignored;
+
+    if (key == LogicalKeyboardKey.keyB) {
+      _controller.toggleBold();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyI) {
+      _controller.toggleItalic();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyE) {
+      _controller.toggleInlineCode();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyK) {
+      unawaited(openLinkInsertDialog(context, _controller));
+      return KeyEventResult.handled;
+    }
+
+    if (shift) {
+      if (key == LogicalKeyboardKey.keyX) {
+        _controller.toggleStrikethrough();
+        return KeyEventResult.handled;
+      }
+
+      if (key == LogicalKeyboardKey.digit7 ||
+          key == LogicalKeyboardKey.numpad7 ||
+          key == LogicalKeyboardKey.ampersand) {
+        _controller.toggleOrderedList();
+        return KeyEventResult.handled;
+      }
+
+      if (key == LogicalKeyboardKey.digit8 ||
+          key == LogicalKeyboardKey.numpad8 ||
+          key == LogicalKeyboardKey.asterisk) {
+        _controller.toggleBulletList();
+        return KeyEventResult.handled;
+      }
+
+      if (key == LogicalKeyboardKey.digit9 ||
+          key == LogicalKeyboardKey.numpad9 ||
+          key == LogicalKeyboardKey.parenthesisLeft) {
+        _controller.toggleTaskList();
+        return KeyEventResult.handled;
+      }
+
+      if (key == LogicalKeyboardKey.period ||
+          key == LogicalKeyboardKey.greater) {
+        _controller.toggleBlockquote();
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (alt) {
+      final level = _headingLevelForKey(key);
+      if (level != null) {
+        _controller.setHeading(level);
+        return KeyEventResult.handled;
+      }
+    }
+
+    return KeyEventResult.ignored;
   }
 
   // -------------------------------------------------------------------------

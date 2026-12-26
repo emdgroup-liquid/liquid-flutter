@@ -1,4 +1,6 @@
-part of 'markdown_toolbar.dart';
+import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ---------------------------------------------------------------------------
 // Insert dialog infrastructure
@@ -35,7 +37,9 @@ Future<T?> _showInsertRoute<T>({
   return result;
 }
 
-Future<void> _openLinkInsertDialog(
+/// Opens the shared link insert dialog for [controller] and inserts the link
+/// when the author confirms.
+Future<void> openLinkInsertDialog(
   BuildContext context,
   LdMarkdownEditingController controller,
 ) async {
@@ -52,7 +56,7 @@ Future<void> _openLinkInsertDialog(
   controller.insertLink(url, label);
 }
 
-Future<void> _openImageInsertDialog(
+Future<void> openImageInsertDialog(
   BuildContext context,
   LdMarkdownEditingController controller,
 ) async {
@@ -67,7 +71,7 @@ Future<void> _openImageInsertDialog(
   controller.insertImage(src, result.alt);
 }
 
-Future<void> _openTableInsertDialog(
+Future<void> openTableInsertDialog(
   BuildContext context,
   LdMarkdownEditingController controller,
 ) async {
@@ -100,7 +104,7 @@ bool _isValidFootnoteLabel(String value) {
   return label.isNotEmpty && !RegExp(r'[\s\]]').hasMatch(label);
 }
 
-Future<void> _openFootnoteInsertDialog(
+Future<void> openFootnoteInsertDialog(
   BuildContext context,
   LdMarkdownEditingController controller,
 ) async {

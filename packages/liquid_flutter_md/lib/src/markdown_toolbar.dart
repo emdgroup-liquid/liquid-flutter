@@ -1,10 +1,10 @@
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_format_state.dart';
+import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
+import 'package:liquid_flutter_md/src/markdown_platform.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-
-part 'markdown_insert_dialogs.dart';
 
 /// Builds custom toolbar content from the controller and the generated
 /// default toolbar content.
@@ -17,14 +17,6 @@ typedef LdMarkdownToolbarBuilder =
       Widget defaultContent,
     );
 
-bool _isApplePlatform(LdPlatform platform) => switch (platform) {
-  LdPlatform.macos ||
-  LdPlatform.ios ||
-  LdPlatform.webMacOS ||
-  LdPlatform.webIOS => true,
-  _ => false,
-};
-
 /// Formats a platform-appropriate shortcut hint.
 ///
 /// Apple platforms use the compact modifier symbols (`⌘`, `⇧`, `⌥`); other
@@ -35,7 +27,7 @@ String _shortcutHint(
   bool shift = false,
   bool alt = false,
 }) {
-  if (_isApplePlatform(platform)) {
+  if (isAppleMarkdownPlatform(platform)) {
     final buffer = StringBuffer();
     if (alt) buffer.write('⌥');
     if (shift) buffer.write('⇧');
@@ -247,7 +239,7 @@ class LdMarkdownToolbar extends StatelessWidget {
         disabled: disabled,
         size: size,
         onPressed: () {
-          _openLinkInsertDialog(context, controller);
+          openLinkInsertDialog(context, controller);
         },
       ),
     ];
@@ -312,7 +304,7 @@ class LdMarkdownToolbar extends StatelessWidget {
         disabled: disabled,
         size: size,
         onPressed: () {
-          _openTableInsertDialog(context, controller);
+          openTableInsertDialog(context, controller);
         },
       ),
       LdMarkdownToolbarButton(
@@ -321,7 +313,7 @@ class LdMarkdownToolbar extends StatelessWidget {
         disabled: disabled,
         size: size,
         onPressed: () {
-          _openImageInsertDialog(context, controller);
+          openImageInsertDialog(context, controller);
         },
       ),
       LdMarkdownToolbarButton(
@@ -337,7 +329,7 @@ class LdMarkdownToolbar extends StatelessWidget {
         disabled: disabled,
         size: size,
         onPressed: () {
-          _openFootnoteInsertDialog(context, controller);
+          openFootnoteInsertDialog(context, controller);
         },
       ),
     ];
