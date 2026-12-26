@@ -44,14 +44,21 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
     
     
     
-    // Remove the window frame by making the window borderless
-    window.styleMask.remove(.titled)
+    // A borderless window (no `.titled`) cannot become key, so it can never
+    // regain keyboard focus after a native sheet or popup takes it away. Keep
+    // the window key-capable while removing all visible title bar chrome.
     window.styleMask.remove(.closable)
-    // Keep miniaturizable to allow programmatic minimizing
-    // window.styleMask.remove(.miniaturizable)
+    window.styleMask.insert(.titled)
+    window.styleMask.insert(.fullSizeContentView)
     
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
+    if #available(macOS 11.0, *) {
+      window.titlebarSeparatorStyle = .none
+    }
+    window.standardWindowButton(.closeButton)?.isHidden = true
+    window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+    window.standardWindowButton(.zoomButton)?.isHidden = true
 
     // Make the window background transparent
     window.isOpaque = false
@@ -244,6 +251,14 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
       object: nil
     )
     
+    // Listen for sheets closing without being ended on their parent.
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(windowWillClose(_:)),
+      name: NSWindow.willCloseNotification,
+      object: nil
+    )
+    
     // Listen for when any window becomes main
     NotificationCenter.default.addObserver(
       self,
@@ -270,7 +285,8 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
   }
   
   @objc private func windowDidBecomeKey(_ notification: Notification) {
-    guard let window = notification.object as? NSWindow else { return }
+    guard let window = notification.object as? NSWindow,
+          LiquidFlutterWindowUtilsPlugin.isPrimaryWindow(window) else { return }
     
     // If this is a new window or we don't have a current window, set it up
     if currentWindow != window {
@@ -280,7 +296,8 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
   }
   
   @objc private func windowDidBecomeMain(_ notification: Notification) {
-    guard let window = notification.object as? NSWindow else { return }
+    guard let window = notification.object as? NSWindow,
+          LiquidFlutterWindowUtilsPlugin.isPrimaryWindow(window) else { return }
     
     // If this is a new window or we don't have a current window, set it up
     if currentWindow != window {
@@ -288,10 +305,27 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
       eventApi?.onWindowReady { _ in }
     }
   }
+  
+  @objc private func windowWillClose(_ notification: Notification) {
+    guard let window = notification.object as? NSWindow,
+          let parent = window.sheetParent else { return }
+    
+    // Flutter's macOS windowing implementation closes native dialog windows
+    // without ending their parent's sheet. Without ending the sheet the primary
+    // window can never become key again, so it stops receiving keyboard input.
+    DispatchQueue.main.async {
+      if parent.attachedSheet === window {
+        parent.endSheet(window)
+      }
+      NSApplication.shared.activate(ignoringOtherApps: true)
+      parent.makeKeyAndOrderFront(nil)
+    }
+  }
 
   // MARK: - Window Notifications
   
   private func setupWindowNotifications(window: NSWindow) {
+    teardownWindowNotifications()
     currentWindow = window
     
     // Listen for window state changes
@@ -319,6 +353,31 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
     NotificationCenter.default.addObserver(
       self,
       selector: #selector(windowDidDeminiaturize(_:)),
+      name: NSWindow.didDeminiaturizeNotification,
+      object: window
+    )
+  }
+  
+  private func teardownWindowNotifications() {
+    guard let window = currentWindow else { return }
+    
+    NotificationCenter.default.removeObserver(
+      self,
+      name: NSWindow.didMoveNotification,
+      object: window
+    )
+    NotificationCenter.default.removeObserver(
+      self,
+      name: NSWindow.didResizeNotification,
+      object: window
+    )
+    NotificationCenter.default.removeObserver(
+      self,
+      name: NSWindow.didMiniaturizeNotification,
+      object: window
+    )
+    NotificationCenter.default.removeObserver(
+      self,
       name: NSWindow.didDeminiaturizeNotification,
       object: window
     )
@@ -381,19 +440,34 @@ public class LiquidFlutterWindowUtilsPlugin: NSObject, FlutterPlugin, WindowUtil
 
   // MARK: - Helper Methods
   
+  /// Whether a window is the primary application window rather than a native
+  /// popup, tooltip, or dialog created by Flutter's windowing API.
+  ///
+  /// Popups and tooltips are child windows (and panels); dialogs are attached
+  /// sheets. Window utilities must not reconfigure or track those windows.
+  private static func isPrimaryWindow(_ window: NSWindow) -> Bool {
+    if window.parent != nil || window.sheetParent != nil {
+      return false
+    }
+    if window is NSPanel {
+      return false
+    }
+    return true
+  }
+  
   private static func getCurrentWindow() -> NSWindow? {
     // Get the key window (currently active window)
-    if let keyWindow = NSApplication.shared.keyWindow {
+    if let keyWindow = NSApplication.shared.keyWindow, isPrimaryWindow(keyWindow) {
       return keyWindow
     }
     
     // Fallback to main window if no key window
-    if let mainWindow = NSApplication.shared.mainWindow {
+    if let mainWindow = NSApplication.shared.mainWindow, isPrimaryWindow(mainWindow) {
       return mainWindow
     }
     
-    // Fallback to any visible window
-    return NSApplication.shared.windows.first { $0.isVisible }
+    // Fallback to any visible primary window
+    return NSApplication.shared.windows.first { $0.isVisible && isPrimaryWindow($0) }
   }
   
   private func getFlutterViewController() -> FlutterViewController? {

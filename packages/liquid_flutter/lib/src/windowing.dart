@@ -1022,7 +1022,7 @@ class _LdChildWindowHandle implements LdWindowHandle {
       // Ignore: the feature is no longer enabled.
     }
     try {
-      if (!alreadyDestroyed) {
+      if (!alreadyDestroyed && !_controller.isDestroyed) {
         _controller.destroy();
       }
     } on UnsupportedError {
@@ -1080,6 +1080,7 @@ class _LdDialogWindowRoute<T> extends Route<T> {
   late final List<OverlayEntry> _overlayEntries;
   fw.WindowEntry? _entry;
   bool _popping = false;
+  bool _popped = false;
   bool _destroyed = false;
   bool _destroyScheduled = false;
 
@@ -1152,15 +1153,48 @@ class _LdDialogWindowRoute<T> extends Route<T> {
       }
     }
     try {
-      _controller.destroy();
+      if (!_controller.isDestroyed) {
+        _controller.destroy();
+      }
     } on UnsupportedError {
       // Ignore: the feature is no longer enabled.
     }
     _controller.dispose();
+    if (_popped) {
+      _activateParentWindow();
+    }
+  }
+
+  /// Returns input focus to the window that opened this dialog.
+  ///
+  /// Closing a native dialog does not always make its parent window key again,
+  /// which leaves the parent view unfocused and unable to receive keyboard
+  /// input. Activating the parent restores the view focus event.
+  void _activateParentWindow() {
+    try {
+      if (_parent.isDestroyed) {
+        return;
+      }
+      switch (_parent) {
+        case final fw.WindowController controller:
+          controller.activate();
+        case final fw.DialogWindowController controller:
+          controller.activate();
+        case final fw.PopupWindowController controller:
+          controller.activate();
+        default:
+          break;
+      }
+    } on UnsupportedError {
+      // Ignore: the feature is no longer enabled.
+    } on StateError {
+      // The parent window has already been destroyed.
+    }
   }
 
   @override
   bool didPop(T? result) {
+    _popped = true;
     _unregisterAndDestroy();
     return super.didPop(result);
   }
