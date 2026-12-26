@@ -790,7 +790,11 @@ void main() {
         findsOneWidget,
         reason: '$name dialog navigator should shrink-wrap',
       );
-      expect(fw.WindowScope.maybeOf(contentContext), isNotNull);
+      expect(
+        fw.WindowScope.maybeOf(contentContext),
+        isA<fw.SatelliteWindowController>(),
+        reason: '$name dialog should stay modeless over the parent barrier',
+      );
 
       navigator.pop();
       await tester.pumpAndSettle();

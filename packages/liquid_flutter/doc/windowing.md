@@ -94,22 +94,22 @@ picker fields such as `LdChoose`, `LdDatePicker`, `LdTimePicker`,
 `LdDurationPicker` and the recurrence pickers open through `LdModalRoute`, so
 they use native dialog windows too.
 
-Native dialogs are modal `DialogWindowController` windows, placed by the
-operating system inside the screen and presented without a satellite panel's
-title bar. On macOS and Windows their content is clamped to the route's
-`dialogSize` / `fixedDialogSize` and the window shrinks to fit that content.
-Windows uses Flutter's shrink-wrap dialog directly; on macOS Liquid Flutter
-measures the laid-out content and resizes the dialog because Flutter's macOS
-dialog factory does not forward shrink-wrap constraints yet. Linux keeps a
-fixed-size modal dialog at the configured size.
+Native dialogs are modeless satellite windows centered over the parent and
+sized to their content, clamped to the route's `dialogSize` /
+`fixedDialogSize`. Staying modeless keeps the parent window active so the modal
+barrier described below can receive clicks. On macOS Liquid Flutter removes
+the satellite panel's title bar and traffic-light controls so the dialog reads
+as a content panel. Linux, and Flutter releases without satellite support on
+macOS, fall back to a modal `DialogWindowController` window: Linux keeps the
+configured fixed size, while macOS measures the laid-out content and resizes
+the dialog after layout.
 
-The parent window also hosts a modal barrier with the route's barrier color
-and semantics label. `barrierDismissible: true` lets that barrier dismiss the
+The parent window hosts a modal barrier with the route's barrier color and
+semantics label. `barrierDismissible: true` lets that barrier dismiss the
 route and lets Escape close the dialog; `barrierDismissible: false` keeps it
-open. Where the operating system makes the native dialog system-modal and
-disables the parent window (macOS sheets and Windows owned dialogs), clicks on
-the parent cannot reach the barrier, so use an explicit close/Done control or
-Escape to dismiss those dialogs.
+open. The modal fallback cannot receive pointer events in the parent window
+because the operating system disables it; use an explicit close/Done control
+or Escape to dismiss dialogs in that fallback.
 
 Context menu items should close the menu with `maybePopContextMenu(context)`.
 It closes both native popup windows and overlay context-menu routes.

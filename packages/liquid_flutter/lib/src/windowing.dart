@@ -20,6 +20,8 @@ import 'package:flutter/src/widgets/_window_positioner.dart' as fw_positioner;
 import 'package:flutter/widgets.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:liquid_flutter/src/surface.dart';
+import 'package:liquid_flutter/src/windowing_macos_chrome_stub.dart'
+    if (dart.library.ffi) 'package:liquid_flutter/src/windowing_macos_chrome_ffi.dart' as macos_chrome;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -774,45 +776,60 @@ BoxConstraints _dialogContentConstraints(Size size) {
   required _LdDialogWindowRoute<dynamic> route,
 }) {
   final constraints = _dialogContentConstraints(size);
-  final delegate = _LdDialogWindowDelegate(route);
-  // Native dialog windows are modal to their parent and placed by the OS,
-  // which keeps them inside the screen and avoids a panel title bar.
+  // A native dialog is an external window. Satellite windows are positioned
+  // relative to the parent but stay modeless, which lets the parent window
+  // route provide a real dismissible backdrop. Flutter's Linux windowing
+  // implementation does not support satellites yet, so keep the modal dialog
+  // there.
   if (defaultTargetPlatform == TargetPlatform.linux) {
     return (
       controller: fw.DialogWindowController(
         parent: parent,
         size: size,
         title: title,
-        delegate: delegate,
+        delegate: _LdDialogWindowDelegate(route),
       ),
       contentSized: false,
     );
   }
-  if (defaultTargetPlatform == TargetPlatform.windows) {
-    // Windows forwards the constraints for shrink-wrap dialogs.
+  try {
+    final controller = fw.SatelliteWindowController.shrinkWrap(
+      parent: parent,
+      title: title,
+      delegate: _LdSatelliteDialogDelegate(route),
+      constraints: constraints,
+      initialPositioner: fw_positioner.WindowPositioner(
+        parentAnchor: fw_positioner.WindowPositionerAnchor.center,
+        childAnchor: fw_positioner.WindowPositionerAnchor.center,
+        constraintAdjustment: const fw_positioner.WindowPositionerConstraintAdjustment(
+          slideX: true,
+          slideY: true,
+          resizeX: true,
+          resizeY: true,
+        ),
+      ),
+    );
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      // Satellite windows are NSPanels with a utility title bar and traffic
+      // lights. Remove the chrome so dialogs read as content panels while
+      // remaining modeless over the parent's modal barrier.
+      macos_chrome.configureNativeModalWindow(controller);
+    }
+    return (controller: controller, contentSized: true);
+  } on UnimplementedError {
+    // Flutter 3.50 does not implement satellites on macOS yet. Fall back to a
+    // modal dialog window and shrink it to the measured content after layout.
     return (
-      controller: fw.DialogWindowController.shrinkWrap(
+      controller: fw.DialogWindowController(
         parent: parent,
-        title: title,
-        delegate: delegate,
+        size: size,
         constraints: constraints,
+        title: title,
+        delegate: _LdDialogWindowDelegate(route),
       ),
       contentSized: true,
     );
   }
-  // Flutter's macOS dialog implementation drops the constraints passed to
-  // DialogWindowController.shrinkWrap, so the window is created at the
-  // configured maximum size and resized to the measured content after layout.
-  return (
-    controller: fw.DialogWindowController(
-      parent: parent,
-      size: size,
-      constraints: constraints,
-      title: title,
-      delegate: delegate,
-    ),
-    contentSized: true,
-  );
 }
 
 fw_positioner.WindowPositioner _toPositioner(LdWindowPosition position) {
@@ -1186,6 +1203,23 @@ class _LdDialogWindowDelegate with fw.DialogWindowControllerDelegate {
   }
 }
 
+class _LdSatelliteDialogDelegate with fw.SatelliteWindowControllerDelegate {
+  _LdSatelliteDialogDelegate(this.route);
+
+  final _LdDialogWindowRoute<dynamic> route;
+
+  @override
+  void onWindowCloseRequested(fw.SatelliteWindowController controller) {
+    route.popFromWindow(null);
+  }
+
+  @override
+  void onWindowDestroyed() {
+    route.handleWindowDestroyed();
+    super.onWindowDestroyed();
+  }
+}
+
 class _LdDialogWindowRoute<T> extends Route<T> {
   _LdDialogWindowRoute({
     required fw.BaseWindowController parent,
@@ -1275,7 +1309,7 @@ class _LdDialogWindowRoute<T> extends Route<T> {
             constraints: _dialogContentConstraints(_size),
             child: _builder(context),
           );
-          if (_shrinkWrapContent) {
+          if (_shrinkWrapContent && _controller is fw.DialogWindowController) {
             content = SizeReportingWidget(
               onSizeChange: _applyContentSize,
               child: content,
