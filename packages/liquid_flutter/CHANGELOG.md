@@ -1,3 +1,25 @@
+## 23.0.0-26
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **list:** distinguish empty placeholders from missing items ([117e940](commit/117e940))
+- **list:** handle placeholders with null values ([26945cd](commit/26945cd))
+- **monkey:** scope drawer toggle ownership to its drawer ([dd4b5d7](commit/dd4b5d7))
+- **monkey:** keep detail focus across shell rebuilds ([#236](issues/236)) ([a9e4ad7](commit/a9e4ad7))
+- **monkey:** show one drawer toggle in side-by-side layout ([799af11](commit/799af11))
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`class` _LdListState<T extends Identifiable<IdType>, IdType>** ([lib/src/list/list.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-25..liquid_flutter/v23.0.0-26#diff-888f80c71ddeacb424418138bd38d5900a4ffe694069cba2af68eb89e66a4a41))
+- ❇️ Method added: `_buildNullValuedItem`
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-25..liquid_flutter/v23.0.0-26#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Methods added: `_masterOwnsDrawerToggle`, `_buildDetailPanel`
+
 ## 23.0.0-25
 Released on: 12/25/2026, changelog automatically generated.
 
