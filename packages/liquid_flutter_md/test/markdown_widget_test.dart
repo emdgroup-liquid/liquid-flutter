@@ -368,34 +368,137 @@ void main() {
       );
     });
 
-    testWidgets('renders reference chips in lists, tables and footnotes', (
+    testWidgets(
+      'renders chips in lists but leaves headings, tables and footnotes '
+      'literal',
+      (tester) async {
+        final built = <LdReference>[];
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdown(
+              data:
+                  '# heading @lib/head.dart:1 [head quote](#ld-ref:msg-head)\n\n'
+                  '- item @lib/list.dart:1 [list quote](#ld-ref:msg-list)\n\n'
+                  '| file |\n| --- |\n'
+                  '| @lib/table.dart:2 [table quote](#ld-ref:msg-table) |\n\n'
+                  'Note.[^1]\n\n'
+                  '[^1]: see @lib/footnote.dart:3 '
+                  '[footnote quote](#ld-ref:msg-foot)\n',
+              parseReferences: true,
+              referenceBuilder: (context, reference) {
+                built.add(reference);
+                return Text(switch (reference) {
+                  LdFileReference() => 'chip-file-${reference.path}',
+                  LdTextReference() => 'chip-text-${reference.messageId}',
+                });
+              },
+            ),
+          ),
+        );
+
+        expect(find.text('chip-file-lib/list.dart'), findsOneWidget);
+        expect(find.text('chip-text-msg-list'), findsOneWidget);
+        expect(built, [
+          const LdFileReference(path: 'lib/list.dart', line: 1),
+          const LdTextReference(messageId: 'msg-list', excerpt: 'list quote'),
+        ]);
+
+        expect(find.text('chip-file-lib/head.dart'), findsNothing);
+        expect(find.text('chip-text-msg-head'), findsNothing);
+        expect(find.text('chip-file-lib/table.dart'), findsNothing);
+        expect(find.text('chip-text-msg-table'), findsNothing);
+        expect(find.textContaining('@lib/head.dart:1'), findsOneWidget);
+        expect(
+          find.textContaining('[head quote](#ld-ref:msg-head)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('@lib/table.dart:2'), findsOneWidget);
+        expect(
+          find.textContaining('[table quote](#ld-ref:msg-table)'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('1'));
+        await tester.pumpAndSettle();
+        expect(find.text('chip-file-lib/footnote.dart'), findsNothing);
+        expect(find.text('chip-text-msg-foot'), findsNothing);
+        expect(built, hasLength(2));
+        expect(find.textContaining('@lib/footnote.dart:3'), findsOneWidget);
+        expect(
+          find.textContaining('[footnote quote](#ld-ref:msg-foot)'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('renders text references with reserved message ids', (
       tester,
     ) async {
+      const ids = [
+        'msg 1',
+        'msg(1)',
+        'msg()',
+        'a)b',
+        'a(b',
+        '100%',
+        'path/to/message',
+        'hello 😀',
+      ];
+      final references = [
+        for (final id in ids)
+          LdTextReference(messageId: id, excerpt: 'quoted text'),
+      ];
+      final data = references.map((r) => r.toToken()).join(' ');
+      final built = <LdReference>[];
+
       await tester.pumpWidget(
         _withTheme(
           LdMarkdown(
-            data:
-                '- item @lib/list.dart:1\n\n'
-                '| file |\n| --- |\n| @lib/table.dart:2 |\n\n'
-                'Note.[^1]\n\n'
-                '[^1]: see @lib/footnote.dart:3\n',
+            data: data,
             parseReferences: true,
-            referenceBuilder: (context, reference) => Text(
-              reference is LdFileReference
-                  ? 'chip-${reference.path}'
-                  : 'chip-$reference',
-            ),
+            referenceBuilder: (context, reference) {
+              built.add(reference);
+              return Text('chip:${(reference as LdTextReference).messageId}');
+            },
           ),
         ),
       );
 
-      expect(find.text('chip-lib/list.dart'), findsOneWidget);
-      expect(find.text('chip-lib/table.dart'), findsOneWidget);
-      expect(find.text('chip-lib/footnote.dart'), findsNothing);
+      expect(built, references);
+      for (final reference in references) {
+        expect(
+          find.text('chip:${reference.messageId}'),
+          findsOneWidget,
+          reason: 'messageId "${reference.messageId}"',
+        );
+      }
+    });
 
-      await tester.tap(find.text('1'));
-      await tester.pumpAndSettle();
-      expect(find.text('chip-lib/footnote.dart'), findsOneWidget);
+    testWidgets('falls back to literal tokens for reserved message ids', (
+      tester,
+    ) async {
+      const ids = ['msg 1', 'a)b', 'a(b', '100%', 'path/to/message', 'hi 😀'];
+      final references = [
+        for (final id in ids)
+          LdTextReference(messageId: id, excerpt: 'quoted text'),
+      ];
+      final data = references.map((r) => r.toToken()).join(' ');
+
+      await tester.pumpWidget(
+        _withTheme(LdMarkdown(data: data, parseReferences: true)),
+      );
+
+      final plainTexts = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((richText) => richText.text.toPlainText())
+          .join('\n');
+      for (final reference in references) {
+        expect(
+          plainTexts,
+          contains(reference.toToken()),
+          reason: 'messageId "${reference.messageId}"',
+        );
+      }
     });
 
     testWidgets('exported buildTextSpan accepts reference options', (

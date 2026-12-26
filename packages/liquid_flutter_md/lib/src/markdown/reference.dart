@@ -99,7 +99,7 @@ final class LdTextReference extends LdReference {
   @override
   String toToken() {
     final escaped = ReferenceScanner._escapeExcerpt(excerpt);
-    return '[$escaped](#ld-ref:${Uri.encodeComponent(messageId)})';
+    return '[$escaped](#ld-ref:${ReferenceScanner._encodeMessageId(messageId)})';
   }
 
   @override
@@ -343,6 +343,13 @@ class ReferenceScanner {
       code == 0x0C;
 
   static bool _isDigit(int code) => code >= 0x30 && code <= 0x39;
+
+  /// Percent-encodes [messageId] so it survives inside a Markdown link
+  /// destination, including parentheses which `Uri.encodeComponent` leaves
+  /// unescaped.
+  static String _encodeMessageId(String messageId) => Uri.encodeComponent(
+    messageId,
+  ).replaceAll('(', '%28').replaceAll(')', '%29');
 
   static String _escapeExcerpt(String excerpt) {
     final normalized = excerpt.replaceAll(RegExp(r'\r\n|\r|\n'), ' ');

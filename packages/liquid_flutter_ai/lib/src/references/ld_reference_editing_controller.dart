@@ -68,8 +68,8 @@ class LdReferenceEditingController extends TextEditingController {
     final token = reference.toToken();
     final source = text;
     final selection = value.selection;
-    final int start;
-    final int end;
+    int start;
+    int end;
     if (selection.isValid) {
       start = selection.start.clamp(0, source.length);
       end = selection.end.clamp(0, source.length);
@@ -78,14 +78,33 @@ class LdReferenceEditingController extends TextEditingController {
       end = source.length;
     }
 
-    final needsLeading =
-        start > 0 && !_isWhitespace(source.codeUnitAt(start - 1));
-    final insertion = '${needsLeading ? ' ' : ''}$token ';
-    final tokenStart = start + (needsLeading ? 1 : 0);
-    final updated = source.replaceRange(start, end, insertion);
+    // Expand the replacement range over any existing token it intersects so
+    // inserting never leaves a broken token fragment behind.
+    var expandedStart = start;
+    var expandedEnd = end;
+    for (final match in _scanMatches(source)) {
+      final intersects = start == end
+          ? start > match.start && start < match.end
+          : start < match.end && end > match.start;
+      if (!intersects) continue;
+      if (match.start < expandedStart) expandedStart = match.start;
+      if (match.end > expandedEnd) expandedEnd = match.end;
+    }
 
+    final needsLeading =
+        expandedStart > 0 &&
+        !_isWhitespace(source.codeUnitAt(expandedStart - 1));
+    final insertion = '${needsLeading ? ' ' : ''}$token ';
+    final tokenStart = expandedStart + (needsLeading ? 1 : 0);
+    final updated = source.replaceRange(expandedStart, expandedEnd, insertion);
+
+    // Validate the complete resulting text before committing.
     final match = ReferenceScanner.matchAt(updated, tokenStart);
-    if (match == null || match.reference != reference || match.token != token) {
+    final parsed = LdReference.parseAll(updated);
+    if (match == null ||
+        match.reference != reference ||
+        match.token != token ||
+        !parsed.contains(reference)) {
       return;
     }
 

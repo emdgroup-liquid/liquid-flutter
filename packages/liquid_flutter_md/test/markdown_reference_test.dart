@@ -88,27 +88,35 @@ void main() {
 
   group('text references', () {
     test('token round-trips ids with reserved characters', () {
-      const ids = [
-        'msg 1',
-        'msg(1)',
-        'msg()',
-        'a)b',
-        'a(b',
-        '100%',
-        'path/to/message',
-        'hello 😀',
-      ];
-      for (final id in ids) {
+      const expectedTokens = {
+        'msg 1': '[quoted text](#ld-ref:msg%201)',
+        'msg(1)': '[quoted text](#ld-ref:msg%281%29)',
+        'msg()': '[quoted text](#ld-ref:msg%28%29)',
+        'a)b': '[quoted text](#ld-ref:a%29b)',
+        'a(b': '[quoted text](#ld-ref:a%28b)',
+        '100%': '[quoted text](#ld-ref:100%25)',
+        'path/to/message': '[quoted text](#ld-ref:path%2Fto%2Fmessage)',
+        'hello 😀': '[quoted text](#ld-ref:hello%20%F0%9F%98%80)',
+      };
+      expectedTokens.forEach((id, expectedToken) {
         final reference = LdTextReference(
           messageId: id,
           excerpt: 'quoted text',
         );
         final token = reference.toToken();
-        expect(token, '[quoted text](#ld-ref:${Uri.encodeComponent(id)})');
+        expect(token, expectedToken, reason: 'messageId "$id"');
+        // Parentheses must be percent-encoded so Markdown link syntax cannot
+        // terminate the destination early.
+        final destination = token.substring(
+          token.indexOf('#ld-ref:') + 8,
+          token.length - 1,
+        );
+        expect(destination, isNot(contains('(')), reason: 'messageId "$id"');
+        expect(destination, isNot(contains(')')), reason: 'messageId "$id"');
         expect(LdReference.tryParse(token), reference);
         expect(LdReference.parseAll(token), [reference]);
         expect(LdReference.parseAll('before $token after'), [reference]);
-      }
+      });
     });
 
     test('escapes markdown metacharacters in the excerpt', () {
@@ -289,40 +297,63 @@ void main() {
         expect(anchor.textContent, 'x');
       });
 
-      test('heading parses tokens', () {
+      test('heading leaves file and text tokens untouched', () {
         final heading =
-            _parseWithReferences('# @lib/a.dart:19').single as md.Element;
-        expect(_descendants(heading, 'ld-ref'), hasLength(1));
-        expect(heading.textContent, '@lib/a.dart:19');
-      });
-
-      test('table cell parses tokens', () {
-        final table =
             _parseWithReferences(
-                  '| file |\n| --- |\n| @lib/a.dart:19 |\n',
+                  '# @lib/a.dart:19 and [quote](#ld-ref:msg-1)',
                 ).single
                 as md.Element;
-        expect(_descendants(table, 'ld-ref'), hasLength(1));
-        expect(table.textContent, contains('@lib/a.dart:19'));
+        expect(_descendants(heading, 'ld-ref'), isEmpty);
+        expect(_descendants(heading, 'a'), isEmpty);
+        expect(heading.textContent, contains('@lib/a.dart:19'));
+        expect(heading.textContent, contains('[quote](#ld-ref:msg-1)'));
       });
 
-      test('footnote definition parses tokens', () {
+      test('table cell leaves file and text tokens untouched', () {
+        final table =
+            _parseWithReferences(
+                  '| file | quote |\n'
+                  '| --- | --- |\n'
+                  '| @lib/a.dart:19 | [quote](#ld-ref:msg-1) |\n',
+                ).single
+                as md.Element;
+        expect(_descendants(table, 'ld-ref'), isEmpty);
+        expect(_descendants(table, 'a'), isEmpty);
+        expect(table.textContent, contains('@lib/a.dart:19'));
+        expect(table.textContent, contains('[quote](#ld-ref:msg-1)'));
+      });
+
+      test('footnote definition leaves file and text tokens untouched', () {
         final nodes = _parseWithReferences(
-          'Note.[^1]\n\n[^1]: see @lib/a.dart:19\n',
+          'Note.[^1]\n\n'
+          '[^1]: see @lib/a.dart:19 and [quote](#ld-ref:msg-1)\n',
         );
         expect(_descendants(nodes.first, 'ld-ref'), isEmpty);
         final section = nodes.whereType<md.Element>().firstWhere(
           (e) => e.tag == 'section' && e.attributes['class'] == 'footnotes',
         );
-        expect(_descendants(section, 'ld-ref'), hasLength(1));
+        expect(_descendants(section, 'ld-ref'), isEmpty);
+        expect(
+          _descendants(
+            section,
+            'a',
+          ).where((a) => (a.attributes['href'] ?? '').startsWith('#ld-ref:')),
+          isEmpty,
+        );
         expect(section.textContent, contains('@lib/a.dart:19'));
+        expect(section.textContent, contains('[quote](#ld-ref:msg-1)'));
       });
 
       test('list item parses tokens', () {
         final list =
-            _parseWithReferences('- @lib/a.dart:19').single as md.Element;
+            _parseWithReferences(
+                  '- @lib/a.dart:19 and [quote](#ld-ref:msg-1)',
+                ).single
+                as md.Element;
         expect(_descendants(list, 'ld-ref'), hasLength(1));
-        expect(list.textContent, '@lib/a.dart:19');
+        expect(_descendants(list, 'a'), hasLength(1));
+        expect(list.textContent, contains('@lib/a.dart:19'));
+        expect(list.textContent, contains('quote'));
       });
     });
   });

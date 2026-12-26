@@ -201,6 +201,59 @@ void main() {
 
       expect(controller.text, 'keep');
     });
+
+    test('caret inside an existing token replaces the whole token', () {
+      final controller = LdReferenceEditingController(
+        text: 'a @lib/a.dart:19 b',
+      );
+      controller.value = controller.value.copyWith(
+        selection: const TextSelection.collapsed(offset: 6),
+      );
+
+      controller.insertFileReference('lib/b.dart', line: 3);
+
+      expect(controller.text, 'a @lib/b.dart:3  b');
+      expect(controller.text, isNot(contains('/a.dart:19')));
+      expect(controller.text, isNot(contains('19 b')));
+      expect(LdReference.parseAll(controller.text), [
+        const LdFileReference(path: 'lib/b.dart', line: 3),
+      ]);
+      expect(controller.selection.baseOffset, 'a @lib/b.dart:3 '.length);
+    });
+
+    test(
+      'selection partially overlapping a token replaces the whole token',
+      () {
+        final cases = <(TextSelection, String)>[
+          (
+            const TextSelection(baseOffset: 4, extentOffset: 8),
+            'a @lib/b.dart:3  b',
+          ),
+          (
+            const TextSelection(baseOffset: 0, extentOffset: 5),
+            '@lib/b.dart:3  b',
+          ),
+          (
+            const TextSelection(baseOffset: 2, extentOffset: 16),
+            'a @lib/b.dart:3  b',
+          ),
+        ];
+        for (final (selection, expected) in cases) {
+          final controller = LdReferenceEditingController(
+            text: 'a @lib/a.dart:19 b',
+          );
+          controller.value = controller.value.copyWith(selection: selection);
+
+          controller.insertFileReference('lib/b.dart', line: 3);
+
+          expect(controller.text, expected, reason: '$selection');
+          expect(controller.text, isNot(contains('/a.dart:19')));
+          expect(LdReference.parseAll(controller.text), [
+            const LdFileReference(path: 'lib/b.dart', line: 3),
+          ]);
+        }
+      },
+    );
   });
 
   group('insertTextReference', () {
@@ -232,6 +285,55 @@ void main() {
 
       expect(controller.text, isEmpty);
     });
+
+    test('caret inside an existing token replaces the whole token', () {
+      const oldToken = '[quoted](#ld-ref:msg-1)';
+      const reference = LdTextReference(
+        messageId: 'msg-2',
+        excerpt: 'new quote',
+      );
+      final controller = LdReferenceEditingController(text: 'a $oldToken b');
+      controller.value = controller.value.copyWith(
+        selection: const TextSelection.collapsed(offset: 7),
+      );
+
+      controller.insertTextReference(reference);
+
+      final token = reference.toToken();
+      expect(controller.text, 'a $token  b');
+      expect(controller.text, isNot(contains('msg-1')));
+      expect(controller.text, isNot(contains('quoted')));
+      expect(LdReference.parseAll(controller.text), [reference]);
+      expect(controller.selection.baseOffset, 'a $token '.length);
+    });
+
+    test(
+      'selection partially overlapping a token replaces the whole token',
+      () {
+        const oldToken = '[quoted](#ld-ref:msg-1)';
+        const reference = LdTextReference(
+          messageId: 'msg-2',
+          excerpt: 'new quote',
+        );
+        final token = reference.toToken();
+        final cases = <(TextSelection, String)>[
+          (const TextSelection(baseOffset: 4, extentOffset: 8), 'a $token  b'),
+          (const TextSelection(baseOffset: 0, extentOffset: 5), '$token  b'),
+        ];
+        for (final (selection, expected) in cases) {
+          final controller = LdReferenceEditingController(
+            text: 'a $oldToken b',
+          );
+          controller.value = controller.value.copyWith(selection: selection);
+
+          controller.insertTextReference(reference);
+
+          expect(controller.text, expected, reason: '$selection');
+          expect(controller.text, isNot(contains('msg-1')));
+          expect(LdReference.parseAll(controller.text), [reference]);
+        }
+      },
+    );
   });
 
   group('atomic token edits', () {
