@@ -1,3 +1,47 @@
+## 23.0.0-25
+Released on: 12/25/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **monkey:** wait for list idle before applying filter refresh ([d34a764](commit/d34a764))
+- **monkey:** apply choose filter refresh from provider context ([b0dd136](commit/b0dd136))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `refreshInProgress`
+- ❇️ Method added: `waitForRefreshIdle`
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `_refreshIdleWaiters`
+- ➖ Methods annotation removed: `notifyListeners` (@protected), `notifyListeners` (@visibleForTesting), `notifyListeners` (@pragma('vm:notify-debugger-on-exception'))
+- ➕ Method annotation added: `notifyListeners` (@override)
+- ❇️ Method added: `_completeRefreshIdleWaitersIfReady`
+
+**`class` _LdEphemeralMonkeyAdapterState<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/ld_ephemeral_monkey_adapter.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-5bc2f29115e8df6e7ff5964052ca3f6b655851599b23e6e19d443d5bf442afc7))
+- ❌ Properties removed: `_lastFilterSignature`, `_lastSortSignature`
+- ➖ Methods annotation removed: `initState` (@override), `didUpdateWidget` (@override), `dispose` (@override)
+- ➕ Methods annotation added: `initState` (@protected), `initState` (@mustCallSuper), `didUpdateWidget` (@mustCallSuper), `didUpdateWidget` (@protected), `dispose` (@protected), `dispose` (@mustCallSuper)
+- ❌ Methods removed: `_filterSignature`, `_sortSignature`, `_onControllerChanged`
+
+## 23.0.0-24
+Released on: 12/21/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **markdown:** remove inline span recognizers that crash iOS semantics ([5e65e1f](commit/5e65e1f))
+- **choose:** respect single-select mode and expose picker dismissal ([e5bd995](commit/e5bd995))
+- **monkey:** animate nested detail routes and support iOS back swipe ([e2f968c](commit/e2f968c))
+### Features
+
+- **liquid_flutter_md:** improve mobile markdown editor ergonomics ([54afbff](commit/54afbff))
+
 ## 23.0.0-23
 Released on: 12/18/2026, changelog automatically generated.
 

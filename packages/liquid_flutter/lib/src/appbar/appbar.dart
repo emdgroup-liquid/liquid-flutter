@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/appbar/appbar_decoration.dart';
+import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -504,17 +505,32 @@ class _LdAppBarWidgetState extends State<LdAppBarWidget> with WidgetsBindingObse
       scrollBehavior: widget.scrollBehavior,
       wrappedChild: Builder(
         builder: (context) {
+          final inherited = context.read<LdAppBarImpliedFeatures?>();
+          final inheritedFeatures = inherited?.features ?? const <LdAppBarImpliedFeature>{};
+          final inheritedScope = switch (inherited) {
+            LdScopedAppBarImpliedFeatures(drawerToggleScope: final scope) => scope,
+            _ => null,
+          };
+          final showsDrawerToggle = LdDrawerButton.canShow(context, LdDrawerButtonType.open) ||
+              LdDrawerButton.canShow(context, LdDrawerButtonType.close);
+          final currentScope = switch (context.read<LdDrawerState?>()) {
+            LdScopedDrawerState(scope: final scope) => scope,
+            _ => null,
+          };
+          final drawerToggleScope = showsDrawerToggle ? currentScope : inheritedScope;
+
           return Provider<LdAppBarImpliedFeatures>.value(
-            value: LdAppBarImpliedFeatures(features: {
-              ...context.read<LdAppBarImpliedFeatures?>()?.features ?? {},
-              if (LdAppBarBackButton.canShow(context)) LdAppBarImpliedFeature.back,
-              if (MacOSWindowControls.canShow(context) || WindowsWindowControls.canShow(context))
-                LdAppBarImpliedFeature.windowControls,
-              if (LdDrawerButton.canShow(context, LdDrawerButtonType.open) ||
-                  LdDrawerButton.canShow(context, LdDrawerButtonType.close))
-                LdAppBarImpliedFeature.drawerToggle,
-              if (LdAppBarCloseModalButton.canShow(context)) LdAppBarImpliedFeature.close,
-            }),
+            value: LdScopedAppBarImpliedFeatures(
+              features: {
+                ...inheritedFeatures,
+                if (LdAppBarBackButton.canShow(context)) LdAppBarImpliedFeature.back,
+                if (MacOSWindowControls.canShow(context) || WindowsWindowControls.canShow(context))
+                  LdAppBarImpliedFeature.windowControls,
+                if (showsDrawerToggle) LdAppBarImpliedFeature.drawerToggle,
+                if (LdAppBarCloseModalButton.canShow(context)) LdAppBarImpliedFeature.close,
+              },
+              drawerToggleScope: drawerToggleScope,
+            ),
             child: widget.child,
           );
         },
