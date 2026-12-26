@@ -392,6 +392,12 @@ class InlineParser {
 
   bool get isDone => pos == source.length;
 
+  /// Whether an active link or image opener is on the delimiter stack, i.e.
+  /// the parser is currently inside link or image text.
+  bool get hasOpenLink => _delimiterStack.any(
+    (d) => d.isActive && (d.char == $lbracket || d.char == $exclamation),
+  );
+
   void advanceBy(int length) {
     pos += length;
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/markdown_widget.dart';
+import 'package:liquid_flutter_md/src/markdown/markdown.dart' as md;
 
 Widget _withTheme(Widget child) {
   ldDisableAnimations = true;
@@ -21,11 +22,7 @@ Widget _withTheme(Widget child) {
 void main() {
   testWidgets('renders flat list as rich text', (tester) async {
     await tester.pumpWidget(
-      _withTheme(
-        const LdMarkdown(
-          data: '- Item **one**\n- Item two',
-        ),
-      ),
+      _withTheme(const LdMarkdown(data: '- Item **one**\n- Item two')),
     );
 
     expect(find.textContaining('Item one'), findsOneWidget);
@@ -68,11 +65,7 @@ void main() {
 
   testWidgets('renders fenced code block without a language', (tester) async {
     await tester.pumpWidget(
-      _withTheme(
-        const LdMarkdown(
-          data: '```\nplain code\n```\n',
-        ),
-      ),
+      _withTheme(const LdMarkdown(data: '```\nplain code\n```\n')),
     );
 
     // A missing language must not crash the highlighter (it previously
@@ -85,9 +78,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _withTheme(
-        const LdMarkdown(
-          data: '```definitelynotalanguage\nweird code\n```\n',
-        ),
+        const LdMarkdown(data: '```definitelynotalanguage\nweird code\n```\n'),
       ),
     );
 
@@ -98,11 +89,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _withTheme(
-        const LdMarkdown(
-          data: '```dart\nvoid main() {}\n```\n',
-        ),
-      ),
+      _withTheme(const LdMarkdown(data: '```dart\nvoid main() {}\n```\n')),
     );
 
     expect(find.byType(RichText), findsOneWidget);
@@ -195,5 +182,251 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('The note'), findsOneWidget);
     expect(tapped, isEmpty);
+  });
+
+  group('inline references', () {
+    testWidgets('referenceBuilder receives a file reference', (tester) async {
+      final built = <Object>[];
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19-24 now',
+            parseReferences: true,
+            referenceBuilder: (context, reference) {
+              built.add(reference);
+              return const Text('file-chip');
+            },
+          ),
+        ),
+      );
+
+      expect(built, [
+        const LdFileReference(path: 'lib/a.dart', line: 19, endLine: 24),
+      ]);
+      expect(find.text('file-chip'), findsOneWidget);
+    });
+
+    testWidgets('referenceBuilder receives a text reference', (tester) async {
+      final built = <Object>[];
+      final token = const LdTextReference(
+        messageId: 'msg 1',
+        excerpt: '**quoted** text',
+      ).toToken();
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'Quote: $token',
+            parseReferences: true,
+            referenceBuilder: (context, reference) {
+              built.add(reference);
+              return const Text('text-chip');
+            },
+          ),
+        ),
+      );
+
+      expect(built, [
+        const LdTextReference(messageId: 'msg 1', excerpt: '**quoted** text'),
+      ]);
+      expect(find.text('text-chip'), findsOneWidget);
+    });
+
+    testWidgets('onReferenceTap fires for both token kinds', (tester) async {
+      final tapped = <Object>[];
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19 and [quote](#ld-ref:msg-2)',
+            parseReferences: true,
+            referenceBuilder: (context, reference) =>
+                Text(reference is LdFileReference ? 'file-chip' : 'text-chip'),
+            onReferenceTap: tapped.add,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('file-chip'));
+      await tester.pump();
+      await tester.tap(find.text('text-chip'));
+      await tester.pump();
+
+      expect(tapped, [
+        const LdFileReference(path: 'lib/a.dart', line: 19),
+        const LdTextReference(messageId: 'msg-2', excerpt: 'quote'),
+      ]);
+    });
+
+    testWidgets('falls back to literal token text without a builder', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _withTheme(
+          const LdMarkdown(
+            data: 'See @lib/a.dart:19 and [quote](#ld-ref:msg-2)',
+            parseReferences: true,
+          ),
+        ),
+      );
+
+      expect(find.textContaining('See @lib/a.dart:19'), findsOneWidget);
+      expect(find.textContaining('[quote](#ld-ref:msg-2)'), findsOneWidget);
+    });
+
+    testWidgets('falls back to literal token text when builder returns null', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19',
+            parseReferences: true,
+            referenceBuilder: (context, reference) => null,
+          ),
+        ),
+      );
+
+      expect(find.textContaining('See @lib/a.dart:19'), findsOneWidget);
+    });
+
+    testWidgets('parseReferences: false leaves tokens as text', (tester) async {
+      final built = <Object>[];
+      final tapped = <Object>[];
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19 and [quote](#ld-ref:msg-2)',
+            parseReferences: false,
+            referenceBuilder: (context, reference) {
+              built.add(reference);
+              return const Text('chip');
+            },
+            onReferenceTap: tapped.add,
+          ),
+        ),
+      );
+
+      expect(built, isEmpty);
+      expect(tapped, isEmpty);
+      expect(find.text('chip'), findsNothing);
+      expect(find.textContaining('@lib/a.dart:19'), findsOneWidget);
+      expect(find.textContaining('[quote](#ld-ref:msg-2)'), findsOneWidget);
+    });
+
+    testWidgets('toggling parseReferences re-parses the same data', (
+      tester,
+    ) async {
+      var builds = 0;
+      Widget build(bool parseReferences) {
+        return _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19',
+            parseReferences: parseReferences,
+            referenceBuilder: (context, reference) {
+              builds++;
+              return const Text('chip');
+            },
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(false));
+      expect(builds, 0);
+      expect(find.textContaining('@lib/a.dart:19'), findsOneWidget);
+
+      await tester.pumpWidget(build(true));
+      expect(builds, 1);
+      expect(find.text('chip'), findsOneWidget);
+
+      await tester.pumpWidget(build(false));
+      expect(find.text('chip'), findsNothing);
+      expect(find.textContaining('@lib/a.dart:19'), findsOneWidget);
+    });
+
+    testWidgets('rendered chip contributes U+FFFC to plain text', (
+      tester,
+    ) async {
+      // WidgetSpan chips are copied as U+FFFC (object replacement character).
+      // The compose field is the canonical copy path.
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data: 'See @lib/a.dart:19',
+            parseReferences: true,
+            referenceBuilder: (context, reference) => const Text('chip'),
+          ),
+        ),
+      );
+
+      final plainTexts = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((richText) => richText.text.toPlainText())
+          .toList();
+      expect(plainTexts.any((text) => text.contains('\uFFFC')), isTrue);
+      expect(
+        plainTexts.any((text) => text.contains('@lib/a.dart:19')),
+        isFalse,
+      );
+    });
+
+    testWidgets('renders reference chips in lists, tables and footnotes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _withTheme(
+          LdMarkdown(
+            data:
+                '- item @lib/list.dart:1\n\n'
+                '| file |\n| --- |\n| @lib/table.dart:2 |\n\n'
+                'Note.[^1]\n\n'
+                '[^1]: see @lib/footnote.dart:3\n',
+            parseReferences: true,
+            referenceBuilder: (context, reference) => Text(
+              reference is LdFileReference
+                  ? 'chip-${reference.path}'
+                  : 'chip-$reference',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('chip-lib/list.dart'), findsOneWidget);
+      expect(find.text('chip-lib/table.dart'), findsOneWidget);
+      expect(find.text('chip-lib/footnote.dart'), findsNothing);
+
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      expect(find.text('chip-lib/footnote.dart'), findsOneWidget);
+    });
+
+    testWidgets('exported buildTextSpan accepts reference options', (
+      tester,
+    ) async {
+      final built = <Object>[];
+      await tester.pumpWidget(
+        _withTheme(
+          Builder(
+            builder: (context) {
+              final document = md.Document(
+                extensionSet: md.ExtensionSet.gitHubWebWithReferences,
+                encodeHtml: false,
+              );
+              final paragraph = document.parse('@lib/a.dart:19').single;
+              final span = buildTextSpan(
+                context,
+                paragraph,
+                referenceBuilder: (context, reference) {
+                  built.add(reference);
+                  return const Text('direct-chip');
+                },
+              );
+              return Text.rich(span as TextSpan);
+            },
+          ),
+        ),
+      );
+
+      expect(find.text('direct-chip'), findsOneWidget);
+      expect(built, [const LdFileReference(path: 'lib/a.dart', line: 19)]);
+    });
   });
 }

@@ -6,14 +6,26 @@ import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/github.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown/markdown.dart' as md;
+import 'package:liquid_flutter_md/src/markdown/reference.dart';
+
+export 'package:liquid_flutter_md/src/markdown/reference.dart'
+    show LdReference, LdFileReference, LdTextReference;
 
 // ---------------------------------------------------------------------------
 // Parsing helpers (private)
 // ---------------------------------------------------------------------------
 
 md.Document? _sharedDocument;
+md.Document? _sharedReferenceDocument;
 
-md.Document _getDocument() {
+md.Document _getDocument({bool parseReferences = false}) {
+  if (parseReferences) {
+    _sharedReferenceDocument ??= md.Document(
+      extensionSet: md.ExtensionSet.gitHubWebWithReferences,
+      encodeHtml: false,
+    );
+    return _sharedReferenceDocument!;
+  }
   _sharedDocument ??= md.Document(
     extensionSet: md.ExtensionSet.gitHubWeb,
     encodeHtml: false,
@@ -23,7 +35,10 @@ md.Document _getDocument() {
 
 /// Parses [data] into markdown AST nodes.
 /// Private – use [LdMarkdown] for rendering.
-List<md.Node> _parseMarkdownNodes(String data) => _getDocument().parse(data);
+List<md.Node> _parseMarkdownNodes(
+  String data, {
+  bool parseReferences = false,
+}) => _getDocument(parseReferences: parseReferences).parse(data);
 
 // ---------------------------------------------------------------------------
 // Debug helpers (kept public for tooling / tests)
@@ -123,6 +138,26 @@ class LdMarkdown extends StatefulWidget {
   /// Return `null` to fall back to a plain [Image.network].
   final Widget? Function(String src, String alt)? imageBuilder;
 
+  /// Whether inline prompt reference tokens are parsed.
+  ///
+  /// When `false` (the default) the markdown is parsed with the standard
+  /// GitHub Web extension set and reference tokens stay plain text.
+  final bool parseReferences;
+
+  /// Builds a widget for a parsed [LdReference].
+  ///
+  /// When no builder is supplied (or it returns `null`), the reference falls
+  /// back to its literal token text.
+  ///
+  /// Rendered references are `WidgetSpan`s; Flutter contributes `U+FFFC`
+  /// (object replacement character) for each chip in copied/plain text. The
+  /// compose field is the canonical copy path.
+  final Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder;
+
+  /// Called when a rendered reference chip is tapped.
+  final void Function(LdReference reference)? onReferenceTap;
+
   final bool animated;
 
   const LdMarkdown({
@@ -134,6 +169,9 @@ class LdMarkdown extends StatefulWidget {
     this.onLinkTap,
     this.onHashtagTap,
     this.imageBuilder,
+    this.parseReferences = false,
+    this.referenceBuilder,
+    this.onReferenceTap,
   });
 
   @override
@@ -142,13 +180,22 @@ class LdMarkdown extends StatefulWidget {
 
 class _LdMarkdownState extends State<LdMarkdown> {
   String? _cachedData;
+  bool? _cachedParseReferences;
   List<md.Node>? _cachedNodes;
   Map<String, List<md.Node>> _cachedFootnotes = const {};
 
   void _ensureParsed() {
-    if (_cachedData != widget.data || _cachedNodes == null) {
+    if (_cachedData != widget.data ||
+        _cachedParseReferences != widget.parseReferences ||
+        _cachedNodes == null) {
       _cachedData = widget.data;
-      final extracted = _extractFootnotes(_parseMarkdownNodes(widget.data));
+      _cachedParseReferences = widget.parseReferences;
+      final extracted = _extractFootnotes(
+        _parseMarkdownNodes(
+          widget.data,
+          parseReferences: widget.parseReferences,
+        ),
+      );
       _cachedNodes = extracted.$1;
       _cachedFootnotes = extracted.$2;
     }
@@ -166,13 +213,18 @@ class _LdMarkdownState extends State<LdMarkdown> {
       definitions: _cachedFootnotes,
       child: Builder(
         builder: (context) {
-          final widgets = markdownToWidgets(
-            context,
-            nodes,
+          final options = _MarkdownRenderOptions(
             onLinkTap: widget.onLinkTap,
             onHashtagTap: widget.onHashtagTap,
             imageBuilder: widget.imageBuilder,
+            referenceBuilder: widget.parseReferences
+                ? widget.referenceBuilder
+                : null,
+            onReferenceTap: widget.parseReferences
+                ? widget.onReferenceTap
+                : null,
           );
+          final widgets = _markdownToWidgets(context, nodes, options: options);
 
           if (widgets.isEmpty) return const SizedBox.shrink();
 
@@ -203,23 +255,53 @@ TextStyle _paragraphStyle(BuildContext context) {
   return ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.m);
 }
 
+class _MarkdownRenderOptions {
+  const _MarkdownRenderOptions({
+    this.onLinkTap,
+    this.onHashtagTap,
+    this.imageBuilder,
+    this.referenceBuilder,
+    this.onReferenceTap,
+  });
+
+  final void Function(String url, String title)? onLinkTap;
+  final void Function(String tag)? onHashtagTap;
+  final Widget? Function(String src, String alt)? imageBuilder;
+  final Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder;
+  final void Function(LdReference reference)? onReferenceTap;
+}
+
 List<Widget> markdownToWidgets(
   BuildContext context,
   List<md.Node> nodes, {
   void Function(String url, String title)? onLinkTap,
   void Function(String tag)? onHashtagTap,
   Widget? Function(String src, String alt)? imageBuilder,
+  Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder,
+  void Function(LdReference reference)? onReferenceTap,
+}) {
+  return _markdownToWidgets(
+    context,
+    nodes,
+    options: _MarkdownRenderOptions(
+      onLinkTap: onLinkTap,
+      onHashtagTap: onHashtagTap,
+      imageBuilder: imageBuilder,
+      referenceBuilder: referenceBuilder,
+      onReferenceTap: onReferenceTap,
+    ),
+  );
+}
+
+List<Widget> _markdownToWidgets(
+  BuildContext context,
+  List<md.Node> nodes, {
+  required _MarkdownRenderOptions options,
 }) {
   return nodes
-      .map(
-        (node) => _nodeToBlockWidget(
-          context,
-          node,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
-        ),
-      )
+      .map((node) => _nodeToBlockWidget(context, node, options: options))
       .whereType<Widget>()
       .toList();
 }
@@ -227,18 +309,10 @@ List<Widget> markdownToWidgets(
 Widget? _nodeToBlockWidget(
   BuildContext context,
   md.Node node, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   if (node is md.Element) {
-    return _elementToBlockWidget(
-      context,
-      node,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    );
+    return _elementToBlockWidget(context, node, options: options);
   }
   if (node is md.Text) {
     return _orphanTextWidget(context, node.textContent);
@@ -258,9 +332,7 @@ Widget _orphanTextWidget(BuildContext context, String text) {
 Widget _elementToBlockWidget(
   BuildContext context,
   md.Element node, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final theme = LdTheme.of(context, listen: true);
 
@@ -273,62 +345,28 @@ Widget _elementToBlockWidget(
     'h5' ||
     'h6' ||
     'em' ||
-    'i' => buildText(
-      context,
-      node,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    ),
+    'i' => _buildText(context, node, options: options),
 
-    'ul' => _buildList(
-      context,
-      node,
-      ordered: false,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    ),
-    'ol' => _buildList(
-      context,
-      node,
-      ordered: true,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    ),
+    'ul' => _buildList(context, node, ordered: false, options: options),
+    'ol' => _buildList(context, node, ordered: true, options: options),
 
     'img' => () {
       final src = node.attributes['src'] ?? '';
       final alt = node.attributes['alt'] ?? '';
-      return imageBuilder?.call(src, alt) ?? Image.network(src);
+      return options.imageBuilder?.call(src, alt) ?? Image.network(src);
     }(),
 
     'br' => ldSpacerL,
     'hr' => LdDivider(),
 
-    'li' => _buildStandaloneListItem(
-      context,
-      node,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    ),
+    'li' => _buildStandaloneListItem(context, node, options: options),
 
     'input' => LdCheckbox(checked: node.attributes['checked'] == 'true'),
 
     'strong' => Text.rich(
       TextSpan(
         style: _paragraphStyle(context),
-        children: [
-          buildTextSpan(
-            context,
-            node,
-            onLinkTap: onLinkTap,
-            onHashtagTap: onHashtagTap,
-            imageBuilder: imageBuilder,
-          ),
-        ],
+        children: [_buildTextSpan(context, node, options: options)],
       ),
     ),
 
@@ -338,9 +376,7 @@ Widget _elementToBlockWidget(
           child: _combineBlockWidgets(
             context,
             node.children ?? [],
-            onLinkTap: onLinkTap,
-            onHashtagTap: onHashtagTap,
-            imageBuilder: imageBuilder,
+            options: options,
           ),
         ),
       ],
@@ -354,12 +390,10 @@ Widget _elementToBlockWidget(
     'blockquote' => LdCard(
       child: LdAutoSpace(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: markdownToWidgets(
+        children: _markdownToWidgets(
           context,
           node.children ?? [],
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
+          options: options,
         ),
       ),
     ),
@@ -373,9 +407,7 @@ Widget _elementToBlockWidget(
               (child) => _elementToBlockWidget(
                 context,
                 child as md.Element,
-                onLinkTap: onLinkTap,
-                onHashtagTap: onHashtagTap,
-                imageBuilder: imageBuilder,
+                options: options,
               ),
             )
             .toList(),
@@ -388,9 +420,7 @@ Widget _elementToBlockWidget(
             (child) => _elementToBlockWidget(
               context,
               child as md.Element,
-              onLinkTap: onLinkTap,
-              onHashtagTap: onHashtagTap,
-              imageBuilder: imageBuilder,
+              options: options,
             ),
           )
           .toList(),
@@ -403,9 +433,7 @@ Widget _elementToBlockWidget(
               (child) => _elementToBlockWidget(
                 context,
                 child as md.Element,
-                onLinkTap: onLinkTap,
-                onHashtagTap: onHashtagTap,
-                imageBuilder: imageBuilder,
+                options: options,
               ),
             )
             .toList(),
@@ -414,13 +442,7 @@ Widget _elementToBlockWidget(
     'th' || 'td' => Expanded(
       child: Padding(
         padding: theme.pad(size: LdSize.s),
-        child: _tableCellContent(
-          context,
-          node,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
-        ),
+        child: _tableCellContent(context, node, options: options),
       ),
     ),
     'tr' => Row(
@@ -430,9 +452,7 @@ Widget _elementToBlockWidget(
             (child) => _elementToBlockWidget(
               context,
               child as md.Element,
-              onLinkTap: onLinkTap,
-              onHashtagTap: onHashtagTap,
-              imageBuilder: imageBuilder,
+              options: options,
             ),
           )
           .toList(),
@@ -452,12 +472,10 @@ Widget _elementToBlockWidget(
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: markdownToWidgets(
+          children: _markdownToWidgets(
             context,
             node.children ?? [],
-            onLinkTap: onLinkTap,
-            onHashtagTap: onHashtagTap,
-            imageBuilder: imageBuilder,
+            options: options,
           ),
         ),
       ),
@@ -466,9 +484,7 @@ Widget _elementToBlockWidget(
         child: _combineBlockWidgets(
           context,
           node.children ?? [],
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
+          options: options,
         ),
       ),
     },
@@ -480,9 +496,7 @@ Widget _elementToBlockWidget(
         child: _combineBlockWidgets(
           context,
           node.children ?? [],
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
+          options: options,
         ),
       ),
     },
@@ -494,17 +508,9 @@ Widget _elementToBlockWidget(
 Widget _combineBlockWidgets(
   BuildContext context,
   List<md.Node> nodes, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
-  final widgets = markdownToWidgets(
-    context,
-    nodes,
-    onLinkTap: onLinkTap,
-    onHashtagTap: onHashtagTap,
-    imageBuilder: imageBuilder,
-  );
+  final widgets = _markdownToWidgets(context, nodes, options: options);
   return switch (widgets.length) {
     0 => const SizedBox.shrink(),
     1 => widgets.first,
@@ -518,9 +524,7 @@ Widget _combineBlockWidgets(
 Widget _tableCellContent(
   BuildContext context,
   md.Element cell, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final children = cell.children ?? [];
   if (children.isEmpty) return const SizedBox.shrink();
@@ -528,26 +532,14 @@ Widget _tableCellContent(
   if (children.length == 1 && children.first is md.Element) {
     final child = children.first as md.Element;
     if (child.tag == 'p') {
-      return buildText(
-        context,
-        child,
-        onLinkTap: onLinkTap,
-        onHashtagTap: onHashtagTap,
-        imageBuilder: imageBuilder,
-      );
+      return _buildText(context, child, options: options);
     }
   }
 
   return Text.rich(
     TextSpan(
       style: _paragraphStyle(context),
-      children: _inlineNodesToSpans(
-        context,
-        children,
-        onLinkTap: onLinkTap,
-        onHashtagTap: onHashtagTap,
-        imageBuilder: imageBuilder,
-      ),
+      children: _inlineNodesToSpans(context, children, options: options),
     ),
   );
 }
@@ -580,9 +572,7 @@ Widget _buildList(
   md.Element list, {
   required bool ordered,
   int indent = 0,
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   if (_listHasNestedLists(list)) {
     return Padding(
@@ -598,9 +588,7 @@ Widget _buildList(
                 ordered: ordered,
                 index: i,
                 indent: indent,
-                onLinkTap: onLinkTap,
-                onHashtagTap: onHashtagTap,
-                imageBuilder: imageBuilder,
+                options: options,
               ),
         ],
       ),
@@ -616,9 +604,7 @@ Widget _buildList(
           context,
           list,
           ordered: ordered,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
+          options: options,
         ),
       ),
     ),
@@ -629,9 +615,7 @@ List<InlineSpan> _flatListSpans(
   BuildContext context,
   md.Element list, {
   required bool ordered,
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final style = _paragraphStyle(context);
   final spans = <InlineSpan>[];
@@ -644,14 +628,7 @@ List<InlineSpan> _flatListSpans(
       _listItemPrefixSpans(context, node, ordered: ordered, index: itemIndex),
     );
     spans.addAll(
-      _listItemInlineSpans(
-        context,
-        node,
-        style: style,
-        onLinkTap: onLinkTap,
-        onHashtagTap: onHashtagTap,
-        imageBuilder: imageBuilder,
-      ),
+      _listItemInlineSpans(context, node, style: style, options: options),
     );
     itemIndex++;
   }
@@ -662,9 +639,7 @@ List<InlineSpan> _flatListSpans(
 Widget _buildStandaloneListItem(
   BuildContext context,
   md.Element li, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   return _buildNestedListItem(
     context,
@@ -672,9 +647,7 @@ Widget _buildStandaloneListItem(
     ordered: false,
     index: 0,
     indent: 0,
-    onLinkTap: onLinkTap,
-    onHashtagTap: onHashtagTap,
-    imageBuilder: imageBuilder,
+    options: options,
   );
 }
 
@@ -684,21 +657,12 @@ Widget _buildNestedListItem(
   required bool ordered,
   required int index,
   required int indent,
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final style = _paragraphStyle(context);
   final inlineSpans = <InlineSpan>[
     ..._listItemPrefixSpans(context, li, ordered: ordered, index: index),
-    ..._listItemInlineSpans(
-      context,
-      li,
-      style: style,
-      onLinkTap: onLinkTap,
-      onHashtagTap: onHashtagTap,
-      imageBuilder: imageBuilder,
-    ),
+    ..._listItemInlineSpans(context, li, style: style, options: options),
   ];
 
   final nestedLists = <Widget>[];
@@ -710,9 +674,7 @@ Widget _buildNestedListItem(
           child,
           ordered: child.tag == 'ol',
           indent: indent + 1,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
+          options: options,
         ),
       );
     }
@@ -762,9 +724,7 @@ List<InlineSpan> _listItemInlineSpans(
   BuildContext context,
   md.Element li, {
   required TextStyle style,
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final spans = <InlineSpan>[];
   var paragraphIndex = 0;
@@ -782,33 +742,15 @@ List<InlineSpan> _listItemInlineSpans(
             _inlineNodesToSpans(
               context,
               child.children ?? [],
-              onLinkTap: onLinkTap,
-              onHashtagTap: onHashtagTap,
-              imageBuilder: imageBuilder,
+              options: options,
             ),
           );
           paragraphIndex++;
         default:
-          spans.add(
-            buildTextSpan(
-              context,
-              child,
-              onLinkTap: onLinkTap,
-              onHashtagTap: onHashtagTap,
-              imageBuilder: imageBuilder,
-            ),
-          );
+          spans.add(_buildTextSpan(context, child, options: options));
       }
     } else {
-      spans.add(
-        buildTextSpan(
-          context,
-          child,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
-        ),
-      );
+      spans.add(_buildTextSpan(context, child, options: options));
     }
   }
 
@@ -818,20 +760,10 @@ List<InlineSpan> _listItemInlineSpans(
 List<InlineSpan> _inlineNodesToSpans(
   BuildContext context,
   List<md.Node> nodes, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   return nodes
-      .map(
-        (node) => buildTextSpan(
-          context,
-          node,
-          onLinkTap: onLinkTap,
-          onHashtagTap: onHashtagTap,
-          imageBuilder: imageBuilder,
-        ),
-      )
+      .map((node) => _buildTextSpan(context, node, options: options))
       .toList();
 }
 
@@ -923,8 +855,8 @@ class _MarkdownCode extends StatelessWidget {
     final lang = language.replaceFirst('language-', '');
     final highlightLanguage =
         lang.isEmpty || lang == 'text' || lang == 'plaintext' || lang == 'txt'
-            ? 'plaintext'
-            : lang;
+        ? 'plaintext'
+        : lang;
 
     return ClipRect(
       child: SingleChildScrollView(
@@ -952,6 +884,27 @@ Widget buildText(
   void Function(String url, String title)? onLinkTap,
   void Function(String tag)? onHashtagTap,
   Widget? Function(String src, String alt)? imageBuilder,
+  Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder,
+  void Function(LdReference reference)? onReferenceTap,
+}) {
+  return _buildText(
+    context,
+    text,
+    options: _MarkdownRenderOptions(
+      onLinkTap: onLinkTap,
+      onHashtagTap: onHashtagTap,
+      imageBuilder: imageBuilder,
+      referenceBuilder: referenceBuilder,
+      onReferenceTap: onReferenceTap,
+    ),
+  );
+}
+
+Widget _buildText(
+  BuildContext context,
+  md.Element text, {
+  required _MarkdownRenderOptions options,
 }) {
   final theme = LdTheme.of(context, listen: true);
   return Text.rich(
@@ -959,9 +912,7 @@ Widget buildText(
       children: _inlineNodesToSpans(
         context,
         text.children ?? [],
-        onLinkTap: onLinkTap,
-        onHashtagTap: onHashtagTap,
-        imageBuilder: imageBuilder,
+        options: options,
       ),
       style: switch (text.tag) {
         'p' => ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.m),
@@ -984,9 +935,31 @@ InlineSpan buildTextSpan(
   void Function(String url, String title)? onLinkTap,
   void Function(String tag)? onHashtagTap,
   Widget? Function(String src, String alt)? imageBuilder,
+  Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder,
+  void Function(LdReference reference)? onReferenceTap,
+}) {
+  return _buildTextSpan(
+    context,
+    node,
+    options: _MarkdownRenderOptions(
+      onLinkTap: onLinkTap,
+      onHashtagTap: onHashtagTap,
+      imageBuilder: imageBuilder,
+      referenceBuilder: referenceBuilder,
+      onReferenceTap: onReferenceTap,
+    ),
+  );
+}
+
+InlineSpan _buildTextSpan(
+  BuildContext context,
+  md.Node node, {
+  required _MarkdownRenderOptions options,
 }) {
   if (node is md.Text) {
     final text = node.textContent;
+    final onHashtagTap = options.onHashtagTap;
     if (onHashtagTap != null && text.contains('#')) {
       final spans = _splitTextByHashtags(text, onHashtagTap, context);
       if (spans.length == 1) return spans.first;
@@ -999,17 +972,21 @@ InlineSpan buildTextSpan(
   }
   if (node is md.Element) {
     final theme = LdTheme.of(context);
+    if (node.tag == 'a') {
+      return _buildAnchorSpan(
+        context,
+        node,
+        options: options,
+        childrenBuilder: () =>
+            node.children
+                ?.map((e) => _buildTextSpan(context, e, options: options))
+                .toList() ??
+            const <InlineSpan>[],
+      );
+    }
     final children =
         node.children
-            ?.map(
-              (e) => buildTextSpan(
-                context,
-                e,
-                onLinkTap: onLinkTap,
-                onHashtagTap: onHashtagTap,
-                imageBuilder: imageBuilder,
-              ),
-            )
+            ?.map((e) => _buildTextSpan(context, e, options: options))
             .toList() ??
         [];
     return switch (node.tag) {
@@ -1021,15 +998,8 @@ InlineSpan buildTextSpan(
         children: children,
         style: const TextStyle(fontStyle: FontStyle.italic),
       ),
-      'a' => _buildAnchorSpan(context, node, children, onLinkTap: onLinkTap),
-      'sup' => _buildSuperscriptSpan(
-        context,
-        node,
-        children,
-        onLinkTap: onLinkTap,
-        onHashtagTap: onHashtagTap,
-        imageBuilder: imageBuilder,
-      ),
+      'ld-ref' => _buildLdRefSpan(context, node, options: options),
+      'sup' => _buildSuperscriptSpan(context, node, children, options: options),
       'code' => TextSpan(
         children: children,
         text: children.isEmpty ? node.textContent : null,
@@ -1048,18 +1018,89 @@ InlineSpan buildTextSpan(
   return TextSpan(text: node.textContent);
 }
 
+InlineSpan _buildLdRefSpan(
+  BuildContext context,
+  md.Element node, {
+  required _MarkdownRenderOptions options,
+}) {
+  final literalToken = node.textContent;
+  if (node.attributes['kind'] != 'file') {
+    return TextSpan(text: literalToken);
+  }
+  final path = node.attributes['path'];
+  if (path == null) return TextSpan(text: literalToken);
+  final reference = LdFileReference(
+    path: path,
+    line: int.tryParse(node.attributes['line'] ?? ''),
+    endLine: int.tryParse(node.attributes['endLine'] ?? ''),
+  );
+  return _buildReferenceSpan(
+    context,
+    reference,
+    literalToken,
+    options: options,
+  );
+}
+
+InlineSpan _buildReferenceSpan(
+  BuildContext context,
+  LdReference reference,
+  String literalToken, {
+  required _MarkdownRenderOptions options,
+}) {
+  final builder = options.referenceBuilder;
+  if (builder == null) return TextSpan(text: literalToken);
+  final child = builder(context, reference);
+  if (child == null) return TextSpan(text: literalToken);
+  final onReferenceTap = options.onReferenceTap;
+  final Widget widget = onReferenceTap == null
+      ? child
+      : MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onReferenceTap(reference),
+            child: child,
+          ),
+        );
+  return WidgetSpan(alignment: PlaceholderAlignment.middle, child: widget);
+}
+
 bool _isFootnoteHref(String href) =>
     href.startsWith('#fn-') || href.startsWith('#fnref-');
 
 InlineSpan _buildAnchorSpan(
   BuildContext context,
-  md.Element node,
-  List<InlineSpan> children, {
-  void Function(String url, String title)? onLinkTap,
+  md.Element node, {
+  required _MarkdownRenderOptions options,
+  required List<InlineSpan> Function() childrenBuilder,
 }) {
   final theme = LdTheme.of(context);
   final href = node.attributes['href'] ?? '';
   final title = node.attributes['title'] ?? '';
+
+  const referencePrefix = '#ld-ref:';
+  if (href.startsWith(referencePrefix)) {
+    final encoded = href.substring(referencePrefix.length);
+    final String messageId;
+    try {
+      messageId = Uri.decodeComponent(encoded);
+    } catch (_) {
+      return TextSpan(text: node.textContent);
+    }
+    final reference = LdTextReference(
+      messageId: messageId,
+      excerpt: node.textContent,
+    );
+    return _buildReferenceSpan(
+      context,
+      reference,
+      reference.toToken(),
+      options: options,
+    );
+  }
+
+  final children = childrenBuilder();
   final classes = (node.attributes['class'] ?? '').split(' ');
   final isBackref = classes.contains('footnote-backref');
 
@@ -1082,7 +1123,7 @@ InlineSpan _buildAnchorSpan(
     mouseCursor: SystemMouseCursors.click,
     recognizer: TapGestureRecognizer()
       ..onTap = () {
-        onLinkTap?.call(href, title);
+        options.onLinkTap?.call(href, title);
       },
     style: TextStyle(color: theme.primaryColor),
   );
@@ -1180,9 +1221,7 @@ InlineSpan _buildSuperscriptSpan(
   BuildContext context,
   md.Element node,
   List<InlineSpan> children, {
-  void Function(String url, String title)? onLinkTap,
-  void Function(String tag)? onHashtagTap,
-  Widget? Function(String src, String alt)? imageBuilder,
+  required _MarkdownRenderOptions options,
 }) {
   final theme = LdTheme.of(context);
   final style = _footnoteSupStyle(theme);
@@ -1236,13 +1275,7 @@ InlineSpan _buildSuperscriptSpan(
             padding: menuTheme.pad(size: LdSize.s),
             child: LdAutoSpace(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: markdownToWidgets(
-                menuContext,
-                body,
-                onLinkTap: onLinkTap,
-                onHashtagTap: onHashtagTap,
-                imageBuilder: imageBuilder,
-              ),
+              children: _markdownToWidgets(menuContext, body, options: options),
             ),
           ),
         );

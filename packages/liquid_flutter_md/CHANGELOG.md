@@ -1,3 +1,12 @@
+## Unreleased
+
+### Features
+
+- Add inline prompt references: `LdReference` (`LdFileReference`,
+  `LdTextReference`) grammar and token parsing, `ReferenceSyntax` in a new
+  `ExtensionSet.gitHubWebWithReferences`, and opt-in `LdMarkdown` rendering via
+  `parseReferences`, `referenceBuilder` and `onReferenceTap`.
+
 ## 0.0.1-8
 Released on: 12/26/2026, changelog automatically generated.
 
