@@ -10,6 +10,7 @@ import 'package:flutter/src/widgets/_window.dart' as fw;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/windowing_dialog_positioner.dart';
 import 'package:liquid_flutter_test_utils/ld_frame.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -731,6 +732,20 @@ void main() {
   });
 
   final bool skipNativeWindows = !LdWindowing.isCompiledIn;
+
+  test('native dialog positioner centers over the parent when display rect is empty', () {
+    const parent = Rect.fromLTRB(100, 65, 1380, 965);
+    const positioner = LdDialogWindowPositioner();
+
+    final target = positioner.placeWindow(
+      childSize: const Size(500, 500),
+      anchorRect: parent,
+      parentRect: parent,
+      displayRect: const Rect.fromLTRB(0, 1117, 0, 1117),
+    );
+
+    expect(target, const Rect.fromLTWH(490, 265, 500, 500));
+  });
 
   testWidgets('native dialogs size to content and clamp to the configured size', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;

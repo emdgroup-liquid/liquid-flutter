@@ -20,6 +20,7 @@ import 'package:flutter/src/widgets/_window_positioner.dart' as fw_positioner;
 import 'package:flutter/widgets.dart';
 import 'package:liquid_flutter/src/size_reporting_widget.dart';
 import 'package:liquid_flutter/src/surface.dart';
+import 'package:liquid_flutter/src/windowing_dialog_positioner.dart';
 import 'package:liquid_flutter/src/windowing_macos_chrome_stub.dart'
     if (dart.library.ffi) 'package:liquid_flutter/src/windowing_macos_chrome_ffi.dart' as macos_chrome;
 import 'package:provider/provider.dart';
@@ -798,16 +799,7 @@ BoxConstraints _dialogContentConstraints(Size size) {
       title: title,
       delegate: _LdSatelliteDialogDelegate(route),
       constraints: constraints,
-      initialPositioner: fw_positioner.WindowPositioner(
-        parentAnchor: fw_positioner.WindowPositionerAnchor.center,
-        childAnchor: fw_positioner.WindowPositionerAnchor.center,
-        constraintAdjustment: const fw_positioner.WindowPositionerConstraintAdjustment(
-          slideX: true,
-          slideY: true,
-          resizeX: true,
-          resizeY: true,
-        ),
-      ),
+      initialPositioner: const LdDialogWindowPositioner(),
     );
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       // Satellite windows are NSPanels with a utility title bar and traffic
