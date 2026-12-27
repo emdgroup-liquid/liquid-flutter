@@ -488,7 +488,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
               leading: const Icon(LucideIcons.square),
               title: const Text('Stop'),
               onPressed: () {
-                Navigator.of(menuContext).pop();
+                maybePopContextMenu(menuContext);
                 widget.onStop?.call();
               },
             ),
@@ -499,7 +499,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
               leading: const Icon(LucideIcons.arrowUp),
               title: const Text('Send now'),
               onPressed: () {
-                Navigator.of(menuContext).pop();
+                maybePopContextMenu(menuContext);
                 _handleSendNow();
               },
             ),

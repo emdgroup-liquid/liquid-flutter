@@ -55,11 +55,10 @@ class LdTimePicker extends StatelessWidget {
             focusNode: focusNode,
             key: const Key("time_picker_button"),
             onPressed: () async {
-              final navigator = useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context);
-              final newTime = await navigator.push(LdModalRoute(
+              final newTime = await LdModalRoute<TimeOfDay>(
                 context: context,
                 pageBuilder: (context) => LdTimePickerModal(initialTime: value, minutePrecision: minutePrecision),
-              )) as TimeOfDay?;
+              ).show(context, useRootNavigator: useRootNavigator);
 
               if (newTime != null) {
                 onChanged(newTime);

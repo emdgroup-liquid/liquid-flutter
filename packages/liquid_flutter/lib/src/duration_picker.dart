@@ -205,16 +205,13 @@ class LdDurationPicker extends StatelessWidget {
             focusNode: focusNode,
             key: const Key('duration_picker_button'),
             onPressed: () async {
-              final navigator = useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context);
-              final next = await navigator.push(
-                LdModalRoute(
-                  context: context,
-                  pageBuilder: (context) => LdDurationPickerModal(
-                    initialValue: value,
-                    config: config,
-                  ),
+              final next = await LdModalRoute<LdDuration>(
+                context: context,
+                pageBuilder: (context) => LdDurationPickerModal(
+                  initialValue: value,
+                  config: config,
                 ),
-              ) as LdDuration?;
+              ).show(context, useRootNavigator: useRootNavigator);
               if (next != null) {
                 onChanged(next);
               }

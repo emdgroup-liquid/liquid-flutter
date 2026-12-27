@@ -36,7 +36,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.pen),
           onPressed: () {
-            LdContextMenuDissmissNotification().dispatch(context);
+            maybePopContextMenu(context);
           },
           title: const Text("Edit"),
         ),
@@ -44,7 +44,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.copy),
           onPressed: () {
-            Navigator.of(context).pop();
+            maybePopContextMenu(context);
           },
           title: const Text("Copy"),
         ),
@@ -52,7 +52,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.share2),
           onPressed: () {
-            Navigator.of(context).pop();
+            maybePopContextMenu(context);
           },
           title: const Text("Share"),
         ),
@@ -60,7 +60,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.star),
           onPressed: () {
-            Navigator.of(context).pop();
+            maybePopContextMenu(context);
           },
           title: const Text("Favorite"),
         ),
@@ -68,7 +68,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.archive),
           onPressed: () {
-            Navigator.of(context).pop();
+            maybePopContextMenu(context);
           },
           title: const Text("Archive"),
         ),
@@ -77,7 +77,7 @@ class _ContextMenuDemoState extends State<ContextMenuDemo> {
           width: double.infinity,
           leading: const Icon(LucideIcons.trash2, color: Colors.red),
           onPressed: () {
-            Navigator.of(context).pop();
+            maybePopContextMenu(context);
           },
           title: const Text("Delete", style: TextStyle(color: Colors.red)),
         ),

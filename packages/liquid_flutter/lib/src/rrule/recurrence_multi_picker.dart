@@ -84,18 +84,15 @@ class LdRecurrenceMultiPicker extends StatelessWidget {
           key: const Key('recurrence_multi_picker_button'),
           disabled: disabled,
           onPressed: () async {
-            final navigator = useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context);
-            final result = await navigator.push<List<RecurrenceRule>?>(
-              LdModalRoute(
-                context: context,
-                pageBuilder: (context) => _LdRecurrenceMultiPickerModal(
-                  initialValue: value,
-                  start: start,
-                  title: label ?? l10n.selectRecurrences,
-                  config: config,
-                ),
+            final result = await LdModalRoute<List<RecurrenceRule>>(
+              context: context,
+              pageBuilder: (context) => _LdRecurrenceMultiPickerModal(
+                initialValue: value,
+                start: start,
+                title: label ?? l10n.selectRecurrences,
+                config: config,
               ),
-            );
+            ).show(context, useRootNavigator: useRootNavigator);
             if (result != null) {
               onChanged(result);
             }
@@ -161,16 +158,14 @@ class _LdRecurrenceMultiPickerModalState extends State<_LdRecurrenceMultiPickerM
   DateTime get _start => widget.start ?? DateTime.now();
 
   Future<void> _addRule() async {
-    final result = await Navigator.of(context).push<RecurrenceRule?>(
-      LdModalRoute(
-        context: context,
-        pageBuilder: (context) => LdRecurrencePickerModal(
-          start: widget.start,
-          title: LiquidLocalizations.of(context).recurrenceAddRule,
-          config: widget.config,
-        ),
+    final result = await LdModalRoute<RecurrenceRule>(
+      context: context,
+      pageBuilder: (context) => LdRecurrencePickerModal(
+        start: widget.start,
+        title: LiquidLocalizations.of(context).recurrenceAddRule,
+        config: widget.config,
       ),
-    );
+    ).show(context);
     if (result == null || !mounted) {
       return;
     }
@@ -180,17 +175,15 @@ class _LdRecurrenceMultiPickerModalState extends State<_LdRecurrenceMultiPickerM
   }
 
   Future<void> _editRule(int index) async {
-    final result = await Navigator.of(context).push<RecurrenceRule?>(
-      LdModalRoute(
-        context: context,
-        pageBuilder: (context) => LdRecurrencePickerModal(
-          initialValue: _rules[index],
-          start: widget.start,
-          title: LiquidLocalizations.of(context).selectRecurrence,
-          config: widget.config,
-        ),
+    final result = await LdModalRoute<RecurrenceRule>(
+      context: context,
+      pageBuilder: (context) => LdRecurrencePickerModal(
+        initialValue: _rules[index],
+        start: widget.start,
+        title: LiquidLocalizations.of(context).selectRecurrence,
+        config: widget.config,
       ),
-    );
+    ).show(context);
     if (result == null || !mounted) {
       return;
     }

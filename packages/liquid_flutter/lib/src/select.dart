@@ -145,7 +145,7 @@ class _LdSelectState<T> extends State<LdSelect<T>> {
         active: isActive,
         autoFocus: autoFocus,
         onPressed: () async {
-          Navigator.of(context).pop();
+          await maybePopContextMenu(context);
           LdHaptics.vibrate(HapticsType.selection);
           _focusNode?.requestFocus();
           _logSelection(item);

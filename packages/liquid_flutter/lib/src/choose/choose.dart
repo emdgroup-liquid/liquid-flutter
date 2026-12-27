@@ -533,14 +533,15 @@ class _LdChooseState<T extends Identifiable<IdType>, IdType> extends State<LdCho
               builder: (context) => pickerPage,
             ),
           )
-        : nav.push<Set<IdType>>(
-            LdModalRoute<Set<IdType>>(
-              context: context,
-              barrierDismissible: canDismiss,
-              pageBuilder: (context) => pickerPage,
-            ),
-          ));
+        : LdModalRoute<Set<IdType>>(
+            context: context,
+            barrierDismissible: canDismiss,
+            pageBuilder: (context) => pickerPage,
+          ).show(context, useRootNavigator: widget.useRootNavigator));
 
+    if (!mounted) {
+      return;
+    }
     if (result != null) {
       _commitSelection(result);
     }

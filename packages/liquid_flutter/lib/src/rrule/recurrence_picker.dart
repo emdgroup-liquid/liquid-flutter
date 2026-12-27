@@ -56,18 +56,15 @@ class LdRecurrencePicker extends StatelessWidget {
             key: const Key('recurrence_picker_button'),
             disabled: disabled,
             onPressed: () async {
-              final navigator = useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context);
-              final result = await navigator.push<RecurrenceRule?>(
-                LdModalRoute(
-                  context: context,
-                  pageBuilder: (context) => LdRecurrencePickerModal(
-                    initialValue: value,
-                    start: start,
-                    title: label ?? l10n.selectRecurrence,
-                    config: config,
-                  ),
+              final result = await LdModalRoute<RecurrenceRule>(
+                context: context,
+                pageBuilder: (context) => LdRecurrencePickerModal(
+                  initialValue: value,
+                  start: start,
+                  title: label ?? l10n.selectRecurrence,
+                  config: config,
                 ),
-              );
+              ).show(context, useRootNavigator: useRootNavigator);
               if (result != null) {
                 onChanged(result);
               }
