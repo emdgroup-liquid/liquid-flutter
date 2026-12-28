@@ -1,3 +1,43 @@
+## 23.0.0-29
+Released on: 12/28/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** use page scroll for markdown editor demo ([d387f9e](commit/d387f9e))
+- **example:** bound markdown editor height so mobile toolbar is visible ([fb578e3](commit/fb578e3))
+- **liquid_flutter_md:** label heading menu items and left-align them ([b457d71](commit/b457d71))
+- **liquid_flutter_md:** polish heading menu chrome and preview styles ([5aed48d](commit/5aed48d))
+- **liquid_flutter_md:** keep heading menu clear of keyboard insets ([256750b](commit/256750b))
+- **liquid_flutter_md:** polish toolbar fade, list numbering, and table caret ([8d11a14](commit/8d11a14))
+- **liquid_flutter_md:** pin mobile toolbar to viewport above keyboard ([2f8d54f](commit/2f8d54f))
+- **liquid_flutter_md:** ignore code spans in footnote label checks ([6c87235](commit/6c87235))
+- **liquid_flutter_md:** clarify footnote inserts and reject duplicate labels ([c9b81bf](commit/c9b81bf))
+- **liquid_flutter_md:** fix controller callback leaks and fence overlap ([97f947a](commit/97f947a))
+- **liquid_flutter_md:** fix fenced inline toggles and controller swap listeners ([9b7f6f1](commit/9b7f6f1))
+- **liquid_flutter_md:** fix command undo boundaries and fence parsing ([9ca54b1](commit/9ca54b1))
+- **liquid_flutter_md:** parse inline spans across line breaks ([13e708b](commit/13e708b))
+### Features
+
+- **liquid_flutter_md:** integrate opt-in adaptive toolbar into LdMarkdownEditor ([d8305c5](commit/d8305c5))
+- **liquid_flutter_md:** expand markdown editor keyboard shortcuts through commands ([cc2dbd2](commit/cc2dbd2))
+- **liquid_flutter_md:** add parameterized insert dialogs ([0b76e32](commit/0b76e32))
+- **liquid_flutter_md:** add markdown formatting toolbar and toolbar button ([6efcbf4](commit/6efcbf4))
+- **liquid_flutter_md:** add block and insert commands with block format state ([5c50d50](commit/5c50d50))
+- **liquid_flutter_md:** add shared inline formatting commands and format state ([1361639](commit/1361639))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdContextMenu** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-28..liquid_flutter/v23.0.0-29#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `preserveTextFieldFocus` (named, optional, default: false)
+- ❇️ Property added: `preserveTextFieldFocus`
+
+**`class` LdContextMenuRoute** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-28..liquid_flutter/v23.0.0-29#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `preserveTextFieldFocus` (named, optional, default: false)
+- ❇️ Property added: `preserveTextFieldFocus`
+
 ## 23.0.0-28
 Released on: 12/28/2026, changelog automatically generated.
 
