@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_format_state.dart';
@@ -7,6 +5,7 @@ import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
 import 'package:liquid_flutter_md/src/markdown_platform.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Builds custom toolbar content from the controller and the generated
 /// default toolbar content.
@@ -373,7 +372,7 @@ class LdMarkdownToolbar extends StatelessWidget {
   }
 }
 
-class _HeadingControl extends StatefulWidget {
+class _HeadingControl extends StatelessWidget {
   const _HeadingControl({
     required this.controller,
     required this.disabled,
@@ -386,198 +385,80 @@ class _HeadingControl extends StatefulWidget {
   final LdSize size;
   final bool active;
 
-  @override
-  State<_HeadingControl> createState() => _HeadingControlState();
-}
-
-class _HeadingControlState extends State<_HeadingControl> {
-  final OverlayPortalController _portal = OverlayPortalController(
-    debugLabel: 'LdMarkdownToolbar heading menu',
-  );
-
-  void _toggleMenu() {
-    if (widget.disabled) return;
-    if (_portal.isShowing) {
-      _portal.hide();
-    } else {
-      _portal.show();
-    }
-  }
-
-  void _close() {
-    if (_portal.isShowing) _portal.hide();
-  }
-
-  @override
-  void didUpdateWidget(covariant _HeadingControl oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.disabled && _portal.isShowing) {
-      _portal.hide();
-    }
-  }
-
-  void _selectHeading(int? level) {
-    _close();
-    widget.controller.setHeading(level);
+  void _selectHeading(BuildContext menuContext, int? level) {
+    maybePopContextMenu(menuContext);
+    controller.setHeading(level);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = LdTheme.of(context, listen: true);
-    final button = LdMarkdownToolbarButton(
-      icon: LucideIcons.heading,
-      label: 'Heading',
-      active: widget.active,
-      disabled: widget.disabled,
-      size: widget.size,
-      onPressed: _toggleMenu,
-    );
-
-    return OverlayPortal.overlayChildLayoutBuilder(
-      controller: _portal,
-      overlayChildBuilder: (overlayContext, info) =>
-          _buildOverlay(overlayContext, info, theme),
-      child: button,
-    );
-  }
-
-  Widget _buildOverlay(
-    BuildContext overlayContext,
-    OverlayChildLayoutInfo info,
-    LdTheme theme,
-  ) {
-    final platform = theme.platform;
-    final current = widget.controller.formatState.heading;
-    final anchorPosition = MatrixUtils.transformPoint(
-      info.childPaintTransform,
-      Offset.zero,
-    );
-    final anchorRect = anchorPosition & info.childSize;
-    final mediaQuery = MediaQuery.of(overlayContext);
-    final insets = mediaQuery.padding + mediaQuery.viewInsets;
-
-    final items = <Widget>[
-      _HeadingMenuItem(
-        label: 'Paragraph',
-        isCurrent: current == LdMarkdownHeadingState.none,
-        shortcut: null,
-        onSelected: () => _selectHeading(null),
-      ),
-      for (var level = 1; level <= 6; level++)
-        _HeadingMenuItem(
-          label: 'H$level',
-          isCurrent: current.level == level,
-          shortcut: _shortcutHint(platform, key: '$level', alt: true),
-          onSelected: () => _selectHeading(level),
-        ),
-    ];
-
-    final menu = Container(
-      key: const ValueKey<String>('ld-markdown-heading-menu'),
-      width: 200,
-      padding: EdgeInsets.symmetric(
-        vertical: theme.paddingSize(size: LdSize.xs),
-      ),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: theme.radius(LdSize.s),
-        border: Border.all(
-          color: theme.floatingBorder,
-          width: theme.borderWidth,
-        ),
-        boxShadow: [ldShadowDefault],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: items),
-    );
-
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: TextFieldTapRegion(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _close,
-              child: const SizedBox.expand(),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: CustomSingleChildLayout(
-            delegate: _HeadingMenuLayoutDelegate(
-              anchorRect: anchorRect,
-              insets: insets,
-            ),
-            child: TextFieldTapRegion(
-              child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: menu,
-              ),
-            ),
-          ),
-        ),
+    return LdContextMenu(
+      disabled: disabled,
+      positionMode: LdContextPositionMode.relativeTrigger,
+      zoomMode: LdContextZoomMode.never,
+      scaleFromTrigger: false,
+      placeAboveTrigger: true,
+      preserveTextFieldFocus: true,
+      menuProviders: (context) => [
+        Provider<LdSurfaceInfo>.value(value: LdSurfaceInfo(isSurface: true)),
       ],
-    );
-  }
-}
-
-class _HeadingMenuLayoutDelegate extends SingleChildLayoutDelegate {
-  const _HeadingMenuLayoutDelegate({
-    required this.anchorRect,
-    required this.insets,
-  });
-
-  final Rect anchorRect;
-
-  /// System occlusions (safe areas and keyboard insets) that the menu must
-  /// stay clear of.
-  final EdgeInsets insets;
-
-  static const double _gap = 4;
-  static const double _margin = 8;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    return BoxConstraints.loose(
-      Size(
-        (constraints.maxWidth - insets.horizontal - _margin * 2).clamp(
-          0,
-          double.infinity,
-        ),
-        (constraints.maxHeight - insets.vertical - _margin * 2).clamp(
-          0,
-          double.infinity,
-        ),
+      builder: (context, isShuttle, open, isOpen, child) {
+        return LdMarkdownToolbarButton(
+          icon: LucideIcons.heading,
+          label: 'Heading',
+          active: active,
+          disabled: disabled,
+          size: size,
+          onPressed: open,
+        );
+      },
+      menuBuilder: (menuContext) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final theme = LdTheme.of(context, listen: true);
+          final current = controller.formatState.heading;
+          return Container(
+            key: const ValueKey<String>('ld-markdown-heading-menu'),
+            width: 200,
+            padding: EdgeInsets.symmetric(
+              vertical: theme.paddingSize(size: LdSize.xs),
+            ),
+            decoration: BoxDecoration(
+              color: theme.surface,
+              borderRadius: theme.radius(LdSize.s),
+              border: Border.all(
+                color: theme.floatingBorder,
+                width: theme.borderWidth,
+              ),
+              boxShadow: [ldShadowDefault],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _HeadingMenuItem(
+                  label: 'Paragraph',
+                  isCurrent: current == LdMarkdownHeadingState.none,
+                  shortcut: null,
+                  onSelected: () => _selectHeading(context, null),
+                ),
+                for (var level = 1; level <= 6; level++)
+                  _HeadingMenuItem(
+                    label: 'H$level',
+                    isCurrent: current.level == level,
+                    shortcut: _shortcutHint(
+                      theme.platform,
+                      key: '$level',
+                      alt: true,
+                    ),
+                    onSelected: () => _selectHeading(context, level),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final leftEdge = insets.left + _margin;
-    final topEdge = insets.top + _margin;
-    final rightEdge = size.width - insets.right - _margin;
-    final bottomEdge = size.height - insets.bottom - _margin;
-
-    final maxLeft = max(leftEdge, rightEdge - childSize.width);
-    final left = anchorRect.left.clamp(leftEdge, maxLeft);
-
-    var top = anchorRect.bottom + _gap;
-    if (top + childSize.height > bottomEdge) {
-      final above = anchorRect.top - _gap - childSize.height;
-      if (above >= topEdge) {
-        top = above;
-      } else {
-        top = max(topEdge, bottomEdge - childSize.height);
-      }
-    }
-    top = top.clamp(topEdge, max(topEdge, bottomEdge - childSize.height));
-    return Offset(left, top);
-  }
-
-  @override
-  bool shouldRelayout(_HeadingMenuLayoutDelegate oldDelegate) =>
-      oldDelegate.anchorRect != anchorRect || oldDelegate.insets != insets;
 }
 
 class _HeadingMenuItem extends StatelessWidget {

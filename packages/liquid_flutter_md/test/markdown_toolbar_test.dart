@@ -460,7 +460,7 @@ void main() {
       );
       await tester.pump();
       focusNode.requestFocus();
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(focusNode.hasFocus, isTrue);
       return (controller: controller, focusNode: focusNode);
     }
@@ -469,7 +469,7 @@ void main() {
       testWidgets(
         'opens anchored Paragraph and H1-H6 menu with current check on ${platform.name}',
         (tester) async {
-          await pumpToolbarWithInput(
+          final fixture = await pumpToolbarWithInput(
             tester,
             text: '# Title',
             caret: 2,
@@ -480,6 +480,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text('Paragraph'), findsOneWidget);
+          expect(fixture.focusNode.hasFocus, isTrue);
           for (var level = 1; level <= 6; level++) {
             expect(find.text('H$level'), findsOneWidget);
           }
