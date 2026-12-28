@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,18 @@ class _RecordingBackend implements LdFeedbackBackend {
     haptics.add(type);
     hapticConfigs.add(config);
     hapticPhases.add(SchedulerBinding.instance.schedulerPhase);
+  }
+}
+
+class _ThrowingBackend implements LdFeedbackBackend {
+  @override
+  Future<void> play(LdFeedbackEvent event, LdFeedbackConfig config) async {
+    throw StateError('boom');
+  }
+
+  @override
+  Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {
+    throw StateError('boom');
   }
 }
 
@@ -78,7 +91,7 @@ void main() {
   });
 
   testWidgets(
-      'notification dispatches chosen HapticsType primitive in documented root order without events or sound mapping',
+      'notification dispatches chosen HapticsType primitive synchronously in documented root order without events or sound mapping',
       (tester) async {
     final backend = _RecordingBackend();
     late LdNotificationsController controller;
@@ -95,20 +108,21 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pumpAndSettle();
 
+    // Dispatch happens synchronously inside addNotification (no frame deferral).
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.success]);
     expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
     expect(backend.hapticPhases.single, isNot(SchedulerPhase.persistentCallbacks));
     expect(hapticCalls, isEmpty);
+
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.success]);
   });
 
-  testWidgets('notification haptics dispatch after the frame instead of synchronously in add or build', (
-    tester,
-  ) async {
+  testWidgets('mounted active backend dispatches immediately outside the build phase', (tester) async {
     final backend = _RecordingBackend();
-    final controller = LdNotificationsController(debugLabel: 'deferred');
+    final controller = LdNotificationsController(debugLabel: 'immediate');
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
@@ -120,11 +134,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    controller.success('Deferred', duration: null);
-    expect(backend.haptics, isEmpty);
-
-    await tester.pump();
-    await tester.pumpAndSettle();
+    controller.success('Immediate', duration: null);
 
     expect(backend.haptics, [HapticsType.success]);
     expect(backend.hapticPhases.single, isNot(SchedulerPhase.persistentCallbacks));
@@ -153,7 +163,6 @@ void main() {
         duration: null,
       ),
     );
-    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.rigid]);
@@ -177,15 +186,17 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.error('Failed', duration: null);
-    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.error]);
     expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
     expect(hapticCalls, isEmpty);
+
+    await tester.pumpAndSettle();
+    expect(hapticCalls, isEmpty);
   });
 
-  testWidgets('notification default backend is silenced by global haptics opt-out', (tester) async {
+  testWidgets('notification default backend is silenced by global opt-out and backgrounded adds', (tester) async {
     final theme = LdTheme()..platform = LdPlatform.ios;
     late LdNotificationsController controller;
 
@@ -221,6 +232,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(hapticCalls, ['success']);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+    controller.warning('Background warning', duration: null);
+    await tester.pumpAndSettle();
+
+    expect(hapticCalls, ['success']);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(hapticCalls, ['success']);
+
+    controller.success('Resumed', duration: null);
+    await tester.pumpAndSettle();
+    expect(hapticCalls, ['success', 'success']);
   });
 
   testWidgets('externally supplied notifications controller uses active feedback backend', (tester) async {
@@ -237,18 +265,19 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.success]);
   });
 
   testWidgets(
-      'notifications added before portal mount dispatch once at mount and do not replay on rebuild or remount',
+      'notifications added before portal mount fall back to the default primitive and do not replay when the portal mounts',
       (tester) async {
     final backend = _RecordingBackend();
     final controller = LdNotificationsController(debugLabel: 'pre-mount');
     addTearDown(controller.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
     controller.addNotification(
       LdNotification(
@@ -258,6 +287,8 @@ void main() {
         duration: null,
       ),
     );
+    await tester.pump();
+    expect(hapticCalls, ['rigid']);
 
     await tester.pumpWidget(
       _app(
@@ -268,10 +299,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Mounted portal must not replay the notification dispatched before mount.
     expect(backend.events, isEmpty);
-    expect(backend.haptics, [HapticsType.rigid]);
-    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
-    expect(hapticCalls, isEmpty);
+    expect(backend.haptics, isEmpty);
+    expect(hapticCalls, ['rigid']);
 
     // Rebuilding the portal must not replay the pre-mount notification haptic.
     await tester.pumpWidget(
@@ -282,7 +313,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(backend.haptics, [HapticsType.rigid]);
+    expect(backend.haptics, isEmpty);
+    expect(hapticCalls, ['rigid']);
 
     // Unmounting and remounting the portal must not replay it either.
     await tester.pumpWidget(const SizedBox());
@@ -295,13 +327,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(backend.haptics, [HapticsType.rigid]);
+    expect(backend.haptics, isEmpty);
+    expect(hapticCalls, ['rigid']);
 
     controller.warning('Added after mount', duration: null);
-    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
-    expect(backend.haptics, [HapticsType.rigid, HapticsType.warning]);
+    expect(backend.haptics, [HapticsType.warning]);
+    expect(hapticCalls, ['rigid']);
   });
 
   testWidgets('portal rebuilds and remounts do not replay notification haptics', (tester) async {
@@ -319,6 +352,7 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
+    expect(backend.haptics, [HapticsType.success]);
     await tester.pumpAndSettle();
     expect(backend.haptics, [HapticsType.success]);
 
@@ -347,7 +381,96 @@ void main() {
     expect(backend.haptics, [HapticsType.success]);
   });
 
-  testWidgets('notifications added while backgrounded are handled once without replay on resume',
+  testWidgets('portal dispose detaches its dispatcher and standalone fallback resumes', (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'detach');
+    addTearDown(controller.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Mounted', duration: null);
+    expect(backend.haptics, [HapticsType.success]);
+    expect(hapticCalls, isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    controller.warning('After dispose', duration: null);
+    await tester.pump();
+
+    // The disposed portal's backend is detached; the fallback primitive is used.
+    expect(backend.haptics, [HapticsType.success]);
+    expect(hapticCalls, ['warning']);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // No replay of the notification added while no portal was mounted.
+    expect(backend.haptics, [HapticsType.success]);
+    expect(hapticCalls, ['warning']);
+
+    controller.success('Remounted', duration: null);
+    expect(backend.haptics, [HapticsType.success, HapticsType.success]);
+    expect(hapticCalls, ['warning']);
+  });
+
+  testWidgets('changing the watched controller detaches the old and attaches the new', (tester) async {
+    final backend = _RecordingBackend();
+    final first = LdNotificationsController(debugLabel: 'first');
+    final second = LdNotificationsController(debugLabel: 'second');
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: first,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    first.success('First', duration: null);
+    expect(backend.haptics, [HapticsType.success]);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: second,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    first.warning('Old controller', duration: null);
+    await tester.pump();
+    expect(backend.haptics, [HapticsType.success]);
+    expect(hapticCalls, ['warning']);
+
+    second.error('New controller', duration: null);
+    expect(backend.haptics, [HapticsType.success, HapticsType.error]);
+    expect(hapticCalls, ['warning']);
+  });
+
+  testWidgets(
+      'notifications added while backgrounded are dispatched once with disabled config without replay on resume',
       (tester) async {
     final backend = _RecordingBackend();
     final controller = LdNotificationsController(debugLabel: 'background');
@@ -366,14 +489,16 @@ void main() {
     addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
 
     controller.warning('Background warning', duration: null);
-    await tester.pumpAndSettle();
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.warning]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.warning]);
     expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
+    expect(hapticCalls, isEmpty);
 
     // Further portal rebuilds after resume must not replay the backgrounded notification.
     await tester.pumpWidget(
@@ -388,13 +513,104 @@ void main() {
     expect(backend.haptics, [HapticsType.warning]);
   });
 
-  test('standalone notifications controller stores notifications without service references', () {
-    final controller = LdNotificationsController(debugLabel: 'standalone');
+  testWidgets('dismiss and clear remove notifications without replaying haptics', (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'dismiss');
     addTearDown(controller.dispose);
 
-    final notification = controller.warning('Careful', duration: null);
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
+    final dismissed = controller.success('Dismiss me', duration: null);
+    expect(backend.haptics, [HapticsType.success]);
+
+    final dismissFuture = controller.onDismissNotification(dismissed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await dismissFuture;
+
+    expect(controller.notifications, isEmpty);
+    expect(backend.haptics, [HapticsType.success]);
+
+    controller.warning('Clear me', duration: null);
+    controller.clearNotifications();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(controller.notifications, isEmpty);
+    expect(backend.haptics, [HapticsType.success, HapticsType.warning]);
+
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.success, HapticsType.warning]);
+  });
+
+  testWidgets('standalone notifications controller dispatches immediately through the default primitive',
+      (tester) async {
+    final controller = LdNotificationsController(debugLabel: 'standalone');
+    addTearDown(controller.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final notification = controller.addNotification(
+      LdNotification(
+        message: 'Careful',
+        type: LdNotificationType.warning,
+        haptics: HapticsType.rigid,
+        duration: null,
+      ),
+    );
     expect(controller.notifications, [notification]);
+
+    await tester.pump();
+    expect(hapticCalls, ['rigid']);
+
+    // No retained notification haptic state: dismissing and clearing are clean.
     expect(() => controller.clearNotifications(), returnsNormally);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(controller.notifications, isEmpty);
+    expect(hapticCalls, ['rigid']);
+  });
+
+  testWidgets('standalone fallback swallows haptic failures', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      hapticChannel,
+      (call) async {
+        throw PlatformException(code: 'failed');
+      },
+    );
+    final controller = LdNotificationsController(debugLabel: 'throwing-channel');
+    addTearDown(controller.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    expect(() => controller.error('Still stored', duration: null), returnsNormally);
+    await tester.pump();
+    expect(controller.notifications, hasLength(1));
+  });
+
+  testWidgets('portal dispatcher swallows backend haptic failures', (tester) async {
+    final controller = LdNotificationsController(debugLabel: 'throwing-backend');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        backend: _ThrowingBackend(),
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(() => controller.error('Still stored', duration: null), returnsNormally);
+    expect(controller.notifications, hasLength(1));
+    await tester.pumpAndSettle();
+    expect(controller.notifications, hasLength(1));
   });
 }

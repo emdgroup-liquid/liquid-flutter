@@ -39,3 +39,25 @@ Future<void> ldDispatchDirectHaptic(
     }
   }
 }
+
+/// Dispatches a direct [HapticsType] primitive without a [BuildContext] using
+/// the default [HapticFeedbackBackend].
+///
+/// Used by [LdNotificationsController] when no portal has registered a
+/// context-aware dispatcher. It preserves the chosen intensity, bypasses
+/// event-to-cue/sound mapping, and swallows failures (logging in debug builds).
+Future<void> ldDispatchDirectHapticFallback(
+  HapticsType type, {
+  bool hapticsEnabled = true,
+}) async {
+  try {
+    await const HapticFeedbackBackend().playHaptic(
+      type,
+      LdFeedbackConfig(hapticsEnabled: hapticsEnabled),
+    );
+  } catch (error, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('LdFeedback: failed to play direct haptic $type: $error\n$stackTrace');
+    }
+  }
+}

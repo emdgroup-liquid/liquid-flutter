@@ -52,12 +52,20 @@ No other service may take these exceptions.
    call time.
 
 All other state and services follow the standard rules. In particular,
-notification haptic dispatch is tracked in `LdNotificationsController` state
-(pending entries with add-time foreground capture and one-time dispatch
-tracking); the controller never accepts a `BuildContext`. `LdNotificationPortal`
-schedules dispatch outside build (post-frame) and evaluates each pending
-notification against its own live `BuildContext`, with no top-level mutable
-state and no State-stored controller reference.
+notification haptic dispatch is owned by `LdNotificationsController`:
+`addNotification` dispatches `notification.haptics` synchronously through a
+context-free direct-haptic callback when a mounted portal has registered one,
+or through the default core direct primitive when none is registered. The
+controller never accepts a `BuildContext`, stores no service instance, and
+retains no pending/one-time dispatch tracking state; app foreground state is
+captured at add time and backgrounded notifications are dispatched with
+haptics disabled rather than replayed. `LdNotificationPortal` is stateful and
+registers its context-free dispatcher from `didChangeDependencies`—never
+during build—resolving the active backend, theme configuration, and any
+`liquid_feedback` provider from its live `BuildContext` at invocation time; it
+detaches the dispatcher on dispose or controller change. No top-level mutable
+state is involved, and the portal State retains only the controller reference
+needed to detach its dispatcher.
 
 ## Consequences
 
