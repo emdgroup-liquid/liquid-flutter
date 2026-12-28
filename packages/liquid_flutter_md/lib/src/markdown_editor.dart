@@ -1,7 +1,23 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
+import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
+import 'package:liquid_flutter_md/src/markdown_platform.dart';
+import 'package:liquid_flutter_md/src/markdown_toolbar.dart';
+import 'package:provider/provider.dart';
+
+int? _headingLevelForKey(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 1,
+  LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 2,
+  LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 3,
+  LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 4,
+  LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 5,
+  LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 6,
+  _ => null,
+};
 
 /// A live WYSIWYG markdown editor in the style of Typora / Obsidian.
 ///
@@ -90,6 +106,30 @@ class LdMarkdownEditor extends StatefulWidget {
   /// (swipe left) the current line or selection. Defaults to `true`.
   final bool enableSwipeToIndent;
 
+  /// Optional undo history controller forwarded to the underlying text field.
+  ///
+  /// Hosts can use it to wire undo/redo UI and to observe the editor's undo
+  /// stack. When null the text field manages its own undo history.
+  final UndoHistoryController? undoController;
+
+  /// Whether to show the formatting toolbar for the editor field.
+  ///
+  /// When enabled, the field is paired with [LdMarkdownToolbar] content: on
+  /// desktop it is a top-pinned wrapping [LdRawAppBar] inside the editor; on
+  /// mobile it is a bottom bar in a viewport overlay that scrolls horizontally
+  /// and stays above the soft keyboard, even inside a scrolling page.
+  /// Defaults to `false`, leaving the editor unchanged.
+  final bool toolbar;
+
+  /// Custom widgets rendered before the built-in toolbar groups.
+  final List<Widget> toolbarLeading;
+
+  /// Custom widgets rendered after the built-in toolbar groups.
+  final List<Widget> toolbarTrailing;
+
+  /// Optional builder that can wrap or replace the generated toolbar content.
+  final LdMarkdownToolbarBuilder? toolbarBuilder;
+
   const LdMarkdownEditor({
     super.key,
     this.controller,
@@ -111,17 +151,61 @@ class LdMarkdownEditor extends StatefulWidget {
     this.enableSuggestions = true,
     this.expands = false,
     this.enableSwipeToIndent = true,
+    this.undoController,
+    this.toolbar = false,
+    this.toolbarLeading = const <Widget>[],
+    this.toolbarTrailing = const <Widget>[],
+    this.toolbarBuilder,
   });
 
   @override
   State<LdMarkdownEditor> createState() => _LdMarkdownEditorState();
 }
 
+class _MarkdownControllerCallbacks {
+  const _MarkdownControllerCallbacks({
+    required this.onLinkTap,
+    required this.onHashtagTap,
+    required this.imageBuilder,
+    required this.onCheckboxChanged,
+    required this.onChanged,
+  });
+
+  final void Function(String url, String title)? onLinkTap;
+  final void Function(String tag)? onHashtagTap;
+  final Widget? Function(String src, String alt)? imageBuilder;
+  final ValueChanged<String>? onCheckboxChanged;
+  final ValueChanged<String>? onChanged;
+}
+
 class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   late LdMarkdownEditingController _controller;
   bool _ownsController = false;
+  _MarkdownControllerCallbacks? _controllerCallbackSnapshot;
   late FocusNode _focusNode;
   bool _ownsFocusNode = false;
+  TextSelection? _lastValidSelection;
+
+  // Command-owned undo history. Flutter's EditableText UndoHistory throttles
+  // pushes by 500ms and coalesces changes, which cannot represent one distinct
+  // undo entry per formatting command. The editor therefore tracks its own
+  // snapshot history and mirrors its state through the host's
+  // UndoHistoryController.
+  final List<TextEditingValue> _undoEntries = <TextEditingValue>[];
+  int _undoCursor = -1;
+  int _seenProgrammaticMutationRevision = 0;
+  DateTime? _lastTypingUndoTime;
+  bool _lastEditWasTyping = false;
+  bool _applyingHistory = false;
+  bool _historyRequestActive = false;
+  int? _historyRequestDirection;
+  String? _historyRequestStartText;
+  bool _syncingHostUndoValue = false;
+  UndoHistoryController? _boundUndoController;
+  bool _hostApplyListenersAttached = false;
+
+  static const int _undoDirection = 1;
+  static const int _redoDirection = 2;
 
   @override
   void initState() {
@@ -134,7 +218,8 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     } else {
       _controller = widget.controller!;
     }
-    _syncControllerCallbacks();
+    _attachController();
+    _bindUndoController(widget.undoController);
 
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
@@ -150,15 +235,91 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   @override
   void didUpdateWidget(LdMarkdownEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != null &&
-        widget.controller != oldWidget.controller) {
+    if (widget.controller != oldWidget.controller) {
+      _detachController();
       if (_ownsController) {
         _controller.dispose();
         _ownsController = false;
       }
-      _controller = widget.controller!;
+      if (widget.controller == null) {
+        _controller = LdMarkdownEditingController(
+          text: widget.initialValue ?? '',
+        );
+        _ownsController = true;
+      } else {
+        _controller = widget.controller!;
+      }
+      _attachController();
+    }
+    if (widget.undoController != oldWidget.undoController) {
+      _bindUndoController(widget.undoController);
     }
     _syncControllerCallbacks();
+  }
+
+  void _attachController() {
+    _controllerCallbackSnapshot = _MarkdownControllerCallbacks(
+      onLinkTap: _controller.onLinkTap,
+      onHashtagTap: _controller.onHashtagTap,
+      imageBuilder: _controller.imageBuilder,
+      onCheckboxChanged: _controller.onCheckboxChanged,
+      onChanged: _controller.onChanged,
+    );
+    _lastValidSelection = null;
+    _syncControllerCallbacks();
+    _recordValidSelection();
+    _controller.addListener(_recordValidSelection);
+    _resetUndoHistoryForController();
+    _controller.addListener(_handleControllerHistoryChanged);
+  }
+
+  void _detachController() {
+    _controller.removeListener(_recordValidSelection);
+    _controller.removeListener(_handleControllerHistoryChanged);
+    final snapshot = _controllerCallbackSnapshot;
+    _controllerCallbackSnapshot = null;
+    _controller.onLinkTap = snapshot?.onLinkTap;
+    _controller.onHashtagTap = snapshot?.onHashtagTap;
+    _controller.imageBuilder = snapshot?.imageBuilder;
+    _controller.onCheckboxChanged = snapshot?.onCheckboxChanged;
+    _controller.onChanged = snapshot?.onChanged;
+  }
+
+  static bool _isSelectionWithinText(TextSelection selection, int length) {
+    return selection.isValid &&
+        selection.baseOffset >= 0 &&
+        selection.extentOffset >= 0 &&
+        selection.baseOffset <= length &&
+        selection.extentOffset <= length;
+  }
+
+  void _recordValidSelection() {
+    final value = _controller.value;
+    if (_isSelectionWithinText(value.selection, value.text.length)) {
+      _lastValidSelection = value.selection;
+    }
+  }
+
+  TextSelection _effectiveToolbarSelection() {
+    final value = _controller.value;
+    if (_isSelectionWithinText(value.selection, value.text.length)) {
+      return value.selection;
+    }
+    final last = _lastValidSelection;
+    if (last != null && _isSelectionWithinText(last, value.text.length)) {
+      return last;
+    }
+    return TextSelection.collapsed(offset: value.text.length);
+  }
+
+  void _prepareEditorForToolbarAction() {
+    if (widget.disabled) return;
+    if (_focusNode.hasFocus) return;
+    final selection = _effectiveToolbarSelection();
+    if (_controller.selection != selection) {
+      _controller.selection = selection;
+    }
+    _focusNode.requestFocus();
   }
 
   /// Keeps the controller's interaction callbacks in sync with the widget.
@@ -167,11 +328,209 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.onHashtagTap = widget.onHashtagTap;
     _controller.imageBuilder = widget.imageBuilder;
     _controller.onCheckboxChanged = widget.onChanged;
+    _controller.onChanged = widget.onChanged;
+  }
+
+  void _resetUndoHistoryForController() {
+    _undoEntries
+      ..clear()
+      ..add(_controller.value);
+    _undoCursor = 0;
+    _seenProgrammaticMutationRevision =
+        _controller.programmaticMutationRevision;
+    _lastTypingUndoTime = null;
+    _lastEditWasTyping = false;
+    _syncHostUndoValue();
+  }
+
+  void _bindUndoController(UndoHistoryController? controller) {
+    if (_boundUndoController == controller) return;
+    _unbindUndoController();
+    _boundUndoController = controller;
+    if (controller == null) return;
+    // The request listener is registered before the subtree's UndoHistory
+    // listener, so it can mark the host undo/redo transaction first.
+    controller.onUndo.addListener(_handleHostUndoRequest);
+    controller.onRedo.addListener(_handleHostRedoRequest);
+    controller.addListener(_handleHostUndoValueChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _boundUndoController != controller) return;
+      // Registered after EditableText's UndoHistory listener so our snapshot
+      // is applied last and wins over Flutter's throttled history.
+      controller.onUndo.addListener(_handleHostUndoApply);
+      controller.onRedo.addListener(_handleHostRedoApply);
+      _hostApplyListenersAttached = true;
+      _syncHostUndoValue();
+      if (_historyRequestActive) {
+        final direction = _historyRequestDirection;
+        final startText = _historyRequestStartText;
+        _historyRequestActive = false;
+        _historyRequestDirection = null;
+        _historyRequestStartText = null;
+        if (direction == _undoDirection) {
+          _performUndo(originalText: startText);
+        } else if (direction == _redoDirection) {
+          _performRedo(originalText: startText);
+        }
+      }
+    });
+  }
+
+  void _unbindUndoController() {
+    final controller = _boundUndoController;
+    if (controller == null) return;
+    controller.onUndo.removeListener(_handleHostUndoRequest);
+    controller.onRedo.removeListener(_handleHostRedoRequest);
+    controller.removeListener(_handleHostUndoValueChanged);
+    if (_hostApplyListenersAttached) {
+      controller.onUndo.removeListener(_handleHostUndoApply);
+      controller.onRedo.removeListener(_handleHostRedoApply);
+      _hostApplyListenersAttached = false;
+    }
+    _boundUndoController = null;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+  }
+
+  bool get _canUndoHistory => _undoCursor > 0;
+  bool get _canRedoHistory =>
+      _undoCursor >= 0 && _undoCursor < _undoEntries.length - 1;
+
+  void _syncHostUndoValue() {
+    final controller = _boundUndoController;
+    if (controller == null || _syncingHostUndoValue) return;
+    final expected = UndoHistoryValue(
+      canUndo: _canUndoHistory,
+      canRedo: _canRedoHistory,
+    );
+    if (controller.value == expected) return;
+    _syncingHostUndoValue = true;
+    try {
+      controller.value = expected;
+    } finally {
+      _syncingHostUndoValue = false;
+    }
+  }
+
+  void _handleHostUndoValueChanged() {
+    _syncHostUndoValue();
+  }
+
+  void _handleHostUndoRequest() {
+    _historyRequestActive = true;
+    _historyRequestDirection = _undoDirection;
+    _historyRequestStartText = _controller.text;
+  }
+
+  void _handleHostRedoRequest() {
+    _historyRequestActive = true;
+    _historyRequestDirection = _redoDirection;
+    _historyRequestStartText = _controller.text;
+  }
+
+  void _handleHostUndoApply() {
+    if (!_historyRequestActive || _historyRequestDirection != _undoDirection) {
+      return;
+    }
+    final originalText = _historyRequestStartText;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+    _performUndo(originalText: originalText);
+  }
+
+  void _handleHostRedoApply() {
+    if (!_historyRequestActive || _historyRequestDirection != _redoDirection) {
+      return;
+    }
+    final originalText = _historyRequestStartText;
+    _historyRequestActive = false;
+    _historyRequestDirection = null;
+    _historyRequestStartText = null;
+    _performRedo(originalText: originalText);
+  }
+
+  void _handleControllerHistoryChanged() {
+    if (_applyingHistory || _historyRequestActive) return;
+    final current = _controller.value;
+    final revision = _controller.programmaticMutationRevision;
+    final isCommand = revision != _seenProgrammaticMutationRevision;
+    _seenProgrammaticMutationRevision = revision;
+    if (_undoEntries.isEmpty) {
+      _undoEntries.add(current);
+      _undoCursor = 0;
+      _syncHostUndoValue();
+      return;
+    }
+    final currentEntry = _undoEntries[_undoCursor];
+    if (current.text == currentEntry.text) {
+      _undoEntries[_undoCursor] = current;
+      return;
+    }
+
+    final now = DateTime.now();
+    final canCoalesceTyping =
+        !isCommand &&
+        _lastEditWasTyping &&
+        _undoCursor == _undoEntries.length - 1 &&
+        _lastTypingUndoTime != null &&
+        now.difference(_lastTypingUndoTime!) <
+            const Duration(milliseconds: 500);
+    if (canCoalesceTyping) {
+      _undoEntries[_undoCursor] = current;
+    } else {
+      if (_undoCursor < _undoEntries.length - 1) {
+        _undoEntries.removeRange(_undoCursor + 1, _undoEntries.length);
+      }
+      _undoEntries.add(current);
+      _undoCursor = _undoEntries.length - 1;
+    }
+    _lastEditWasTyping = !isCommand;
+    _lastTypingUndoTime = isCommand ? null : now;
+    _syncHostUndoValue();
+  }
+
+  void _performUndo({String? originalText}) =>
+      _applyHistoryMove(direction: _undoDirection, originalText: originalText);
+
+  void _performRedo({String? originalText}) =>
+      _applyHistoryMove(direction: _redoDirection, originalText: originalText);
+
+  void _applyHistoryMove({required int direction, String? originalText}) {
+    final targetCursor = direction == _undoDirection
+        ? _undoCursor - 1
+        : _undoCursor + 1;
+    if (targetCursor < 0 || targetCursor >= _undoEntries.length) return;
+    final beforeText = originalText ?? _controller.text;
+    final target = _undoEntries[targetCursor];
+    _applyingHistory = true;
+    try {
+      _controller.applyHistoryValue(target);
+      _undoCursor = targetCursor;
+    } finally {
+      _applyingHistory = false;
+    }
+    _lastEditWasTyping = false;
+    _lastTypingUndoTime = null;
+    _syncHostUndoValue();
+    if (_controller.text != beforeText) {
+      _controller.onChanged?.call(_controller.text);
+    }
+  }
+
+  void _handleTextFieldChanged(String value) {
+    // Flutter's built-in UndoHistory responds to the same host controller; its
+    // intermediate value during host undo/redo must not leak to onChanged.
+    if (_historyRequestActive) return;
+    widget.onChanged?.call(value);
   }
 
   @override
   void dispose() {
+    _unbindUndoController();
     _focusNode.removeListener(_onFocusChange);
+    _detachController();
     if (_ownsController) _controller.dispose();
     if (_ownsFocusNode) _focusNode.dispose();
     super.dispose();
@@ -190,123 +549,105 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (widget.disabled) return KeyEventResult.ignored;
 
-    final ctrl =
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
-    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final keyboard = HardwareKeyboard.instance;
+    final isApple = isAppleMarkdownPlatform(LdTheme.of(context).platform);
+    final primary = isApple
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    final shift = keyboard.isShiftPressed;
+    final alt = keyboard.isAltPressed;
+    final key = event.logicalKey;
 
-    switch (event.logicalKey) {
-      case LogicalKeyboardKey.tab:
-        if (shift) {
-          _unindent();
-        } else {
-          _indent();
-        }
+    if (key == LogicalKeyboardKey.tab) {
+      if (shift) {
+        _controller.unindent();
+      } else {
+        _controller.indent();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (!primary) return KeyEventResult.ignored;
+
+    if (key == LogicalKeyboardKey.keyZ) {
+      if (shift) {
+        _performRedo();
+      } else {
+        _performUndo();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (!isApple && key == LogicalKeyboardKey.keyY) {
+      _performRedo();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyB) {
+      _controller.toggleBold();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyI) {
+      _controller.toggleItalic();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyE) {
+      _controller.toggleInlineCode();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyK) {
+      unawaited(openLinkInsertDialog(context, _controller));
+      return KeyEventResult.handled;
+    }
+
+    if (shift) {
+      if (key == LogicalKeyboardKey.keyX) {
+        _controller.toggleStrikethrough();
         return KeyEventResult.handled;
+      }
 
-      case LogicalKeyboardKey.keyB:
-        if (ctrl) {
-          _wrapSelection('**', '**');
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
+      if (key == LogicalKeyboardKey.digit7 ||
+          key == LogicalKeyboardKey.numpad7 ||
+          key == LogicalKeyboardKey.ampersand) {
+        _controller.toggleOrderedList();
+        return KeyEventResult.handled;
+      }
 
-      case LogicalKeyboardKey.keyI:
-        if (ctrl) {
-          _wrapSelection('*', '*');
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
+      if (key == LogicalKeyboardKey.digit8 ||
+          key == LogicalKeyboardKey.numpad8 ||
+          key == LogicalKeyboardKey.asterisk) {
+        _controller.toggleBulletList();
+        return KeyEventResult.handled;
+      }
 
-      case LogicalKeyboardKey.keyE:
-        if (ctrl) {
-          _wrapSelection('`', '`');
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
+      if (key == LogicalKeyboardKey.digit9 ||
+          key == LogicalKeyboardKey.numpad9 ||
+          key == LogicalKeyboardKey.parenthesisLeft) {
+        _controller.toggleTaskList();
+        return KeyEventResult.handled;
+      }
 
-      default:
-        return KeyEventResult.ignored;
-    }
-  }
-
-  void _indent() => _applyLineIndent(indent: true);
-
-  void _unindent() => _applyLineIndent(indent: false);
-
-  /// Indents or unindents every line touched by the current selection.
-  void _applyLineIndent({required bool indent}) {
-    final sel = _controller.selection;
-    if (!sel.isValid) return;
-
-    final text = _controller.text;
-    final start = sel.start;
-    final end = sel.end;
-
-    int lineStartAt(int offset) {
-      if (offset <= 0) return 0;
-      return text.lastIndexOf('\n', offset - 1) + 1;
-    }
-
-    final startLineStart = lineStartAt(start);
-    final probe = sel.isCollapsed ? start : end - 1;
-    final lastLineStart = lineStartAt(probe);
-
-    final lineStarts = <int>[];
-    var lineStart = startLineStart;
-    while (true) {
-      lineStarts.add(lineStart);
-      if (lineStart >= lastLineStart) break;
-      final nextBreak = text.indexOf('\n', lineStart);
-      if (nextBreak == -1 || nextBreak + 1 > lastLineStart) break;
-      lineStart = nextBreak + 1;
-    }
-
-    final edits = <({int start, int remove, String insert})>[];
-    for (final ls in lineStarts) {
-      if (indent) {
-        edits.add((start: ls, remove: 0, insert: '  '));
-      } else if (text.startsWith('  ', ls)) {
-        edits.add((start: ls, remove: 2, insert: ''));
-      } else if (text.startsWith('\t', ls)) {
-        edits.add((start: ls, remove: 1, insert: ''));
+      if (key == LogicalKeyboardKey.period ||
+          key == LogicalKeyboardKey.greater) {
+        _controller.toggleBlockquote();
+        return KeyEventResult.handled;
       }
     }
-    if (edits.isEmpty) return;
 
-    var newText = text;
-    for (final edit in edits.reversed) {
-      newText = newText.replaceRange(
-        edit.start,
-        edit.start + edit.remove,
-        edit.insert,
-      );
-    }
-
-    int mapOffset(int offset) {
-      var delta = 0;
-      for (final edit in edits) {
-        if (edit.remove == 0) {
-          if (offset >= edit.start) delta += edit.insert.length;
-        } else if (offset > edit.start) {
-          final consumed = (offset - edit.start).clamp(0, edit.remove).toInt();
-          delta += edit.insert.length - consumed;
-        }
+    if (alt) {
+      final level = _headingLevelForKey(key);
+      if (level != null) {
+        _controller.setHeading(level);
+        return KeyEventResult.handled;
       }
-      return offset + delta;
     }
 
-    _controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection(
-        baseOffset: mapOffset(sel.baseOffset),
-        extentOffset: mapOffset(sel.extentOffset),
-        affinity: sel.affinity,
-        isDirectional: sel.isDirectional,
-      ),
-    );
-    widget.onChanged?.call(_controller.text);
+    return KeyEventResult.ignored;
   }
 
   // -------------------------------------------------------------------------
@@ -357,31 +698,10 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     if (delta.dx.abs() <= delta.dy.abs() * 1.5) return;
 
     if (delta.dx > 0) {
-      _indent();
+      _controller.indent();
     } else {
-      _unindent();
+      _controller.unindent();
     }
-  }
-
-  void _wrapSelection(String open, String close) {
-    final sel = _controller.selection;
-    if (!sel.isValid) return;
-    final text = _controller.text;
-    final selected = text.substring(sel.start, sel.end);
-    final newText =
-        text.substring(0, sel.start) +
-        open +
-        selected +
-        close +
-        text.substring(sel.end);
-    _controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection(
-        baseOffset: sel.start + open.length,
-        extentOffset: sel.start + open.length + selected.length,
-      ),
-    );
-    widget.onChanged?.call(_controller.text);
   }
 
   @override
@@ -396,6 +716,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     final textField = TextField(
       controller: _controller,
       focusNode: _focusNode,
+      undoController: widget.undoController,
       decoration: InputDecoration(
         border: InputBorder.none,
         focusedBorder: InputBorder.none,
@@ -418,7 +739,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       style: textStyle,
       strutStyle: StrutStyle(forceStrutHeight: false),
       readOnly: !_focusNode.hasFocus,
-      onChanged: widget.onChanged,
+      onChanged: _handleTextFieldChanged,
       onSubmitted: widget.onSubmitted,
       cursorColor: theme.primaryColor,
       contextMenuBuilder: !widget.disabled
@@ -460,21 +781,154 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
           : null,
     );
 
-    if (!widget.enableSwipeToIndent ||
-        widget.disabled ||
-        !theme.platform.isMobile) {
-      return textField;
+    final field = LdWrapConditional(
+      condition:
+          widget.enableSwipeToIndent &&
+          !widget.disabled &&
+          theme.platform.isMobile,
+      child: textField,
+      builder: (context, child) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _handlePointerDown,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerCancel,
+        child: child,
+      ),
+    );
+
+    if (!widget.toolbar) return field;
+
+    if (theme.platform.isMobile) {
+      return _ToolbarOverlayHost(
+        overlayBuilder: _buildMobileOverlay,
+        child: field,
+      );
     }
 
-    // Use a raw Listener instead of a GestureDetector: the TextField's
-    // selection recognizer claims horizontal drags in the gesture arena.
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _handlePointerDown,
-      onPointerMove: _handlePointerMove,
-      onPointerUp: _handlePointerUp,
-      onPointerCancel: _handlePointerCancel,
-      child: textField,
+    return _buildDesktopToolbar(context, field, theme);
+  }
+
+  Widget _buildToolbarContent(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Provider<LdSurfaceInfo>.value(
+      value: LdSurfaceInfo(isSurface: true),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _prepareEditorForToolbarAction(),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: theme.paddingSize(size: LdSize.s),
+            vertical: theme.paddingSize(size: LdSize.xs),
+          ),
+          child: LdMarkdownToolbar(
+            controller: _controller,
+            leading: widget.toolbarLeading,
+            trailing: widget.toolbarTrailing,
+            builder: widget.toolbarBuilder,
+            disabled: widget.disabled,
+          ),
+        ),
+      ),
+    );
+  }
+
+  BoxDecoration _toolbarDecoration(LdTheme theme, {required bool top}) {
+    final border = BorderSide(color: theme.border, width: theme.borderWidth);
+    return BoxDecoration(
+      color: theme.surface,
+      border: Border(
+        top: top ? BorderSide.none : border,
+        bottom: top ? border : BorderSide.none,
+      ),
+    );
+  }
+
+  /// Top-pinned wrapping toolbar for desktop, laid out inside the editor.
+  ///
+  /// Nested [LdRawAppBar]s inherit safe-area padding and metrics from an
+  /// ancestor [LdAppBar]. That is wrong for a toolbar embedded inside page
+  /// content (the editor already sits below the page app bar), so isolate the
+  /// bar from an ancestor app bar when present.
+  Widget _buildDesktopToolbar(
+    BuildContext context,
+    Widget field,
+    LdTheme theme,
+  ) {
+    final hasAncestorAppBar = ldAppBarParentMetrics(context) != null;
+    final bar = LdRawAppBar(
+      positionMode: LdAppBarPositionMode.adaptive,
+      avoidViewInsets: true,
+      attached: true,
+      outsideDecoration: _toolbarDecoration(theme, top: true),
+      content: _buildToolbarContent(context),
+      child: Builder(
+        builder: (context) {
+          final metrics = ldAppBarParentMetrics(context);
+          final topInset = metrics?.maximumSize.top ?? 0;
+          return Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: field,
+          );
+        },
+      ),
+    );
+    if (!hasAncestorAppBar) return bar;
+    final mediaQuery = MediaQuery.of(context);
+    return MediaQuery(
+      data: mediaQuery.copyWith(
+        padding: mediaQuery.padding.copyWith(top: 0, bottom: 0),
+      ),
+      child: Provider<LdAppBarMetrics?>.value(value: null, child: bar),
+    );
+  }
+
+  /// Bottom-pinned toolbar for mobile, rendered in the overlay so it stays
+  /// attached to the viewport and above the soft keyboard even when the editor
+  /// sits inside a scrolling page.
+  Widget _buildMobileOverlay(BuildContext overlayContext) {
+    final theme = LdTheme.of(overlayContext, listen: true);
+    return Positioned.fill(
+      child: LdRawAppBar(
+        positionMode: LdAppBarPositionMode.bottom,
+        avoidViewInsets: true,
+        attached: true,
+        outsideDecoration: _toolbarDecoration(theme, top: false),
+        content: _buildToolbarContent(overlayContext),
+        child: const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+class _ToolbarOverlayHost extends StatefulWidget {
+  const _ToolbarOverlayHost({
+    required this.child,
+    required this.overlayBuilder,
+  });
+
+  final Widget child;
+  final WidgetBuilder overlayBuilder;
+
+  @override
+  State<_ToolbarOverlayHost> createState() => _ToolbarOverlayHostState();
+}
+
+class _ToolbarOverlayHostState extends State<_ToolbarOverlayHost> {
+  final OverlayPortalController _controller = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.show();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OverlayPortal(
+      controller: _controller,
+      overlayChildBuilder: (context) => widget.overlayBuilder(context),
+      child: widget.child,
     );
   }
 }

@@ -15,6 +15,8 @@ dependencies:
   characters: ^1.4.1
   collection: ^1.19.1
   liquid_flutter: ^23.0.0-27
+  lucide_icons_flutter: ^3.1.9
+  provider: ^6.0.2
   flutter_highlight: ^0.7.0
 
 dev_dependencies:
