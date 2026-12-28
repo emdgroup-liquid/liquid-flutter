@@ -126,7 +126,6 @@ class _MarkdownEditorDemoState extends State<MarkdownEditorDemo> {
           LdMarkdownEditor(
             controller: _controller,
             minLines: 10,
-            maxLines: 14,
             hintText: "Start writing markdown…",
             toolbar: true,
             onLinkTap: (url, title) {
