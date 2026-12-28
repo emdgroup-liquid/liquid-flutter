@@ -160,7 +160,7 @@ class LdDrawerLayoutState extends State<LdDrawerLayout> {
     });
     _ensureHistoryEntry();
     _onStateChange();
-    LdHaptics.vibrate(HapticsType.light);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
   }
 
   void _hideDrawer() {
@@ -177,7 +177,7 @@ class LdDrawerLayoutState extends State<LdDrawerLayout> {
     _historyEntry?.remove();
     _historyEntry = null;
     _onStateChange();
-    LdHaptics.vibrate(HapticsType.light);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
   }
 
   bool get _isDrawerOpen => _panelVisible;

@@ -415,7 +415,7 @@ class _LdSlidableListItemState extends State<LdSlidableListItem> {
     if (commitIndex != null &&
         commitIndex != previousCommitIndex &&
         (previousCommitIndex == null || commitIndex > previousCommitIndex)) {
-      LdHaptics.vibrate(HapticsType.heavy);
+      LdFeedback.emit(context, LdFeedbackEvent.selection);
     }
   }
 

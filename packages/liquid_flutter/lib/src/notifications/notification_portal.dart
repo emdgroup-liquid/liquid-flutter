@@ -21,13 +21,70 @@ class LdNotificationProvider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (notifier != null) {
-      return ChangeNotifierProvider.value(value: notifier, child: child);
+      return ChangeNotifierProvider.value(
+        value: notifier,
+        child: _LdNotificationFeedbackBinder(
+          controller: notifier!,
+          child: child,
+        ),
+      );
     }
     return ChangeNotifierProvider<LdNotificationsController>(
       create: (_) => LdNotificationsController(debugLabel: debugLabel),
-      child: child,
+      child: Builder(
+        builder: (context) => _LdNotificationFeedbackBinder(
+          controller: context.read<LdNotificationsController>(),
+          child: child,
+        ),
+      ),
     );
   }
+}
+
+class _LdNotificationFeedbackBinder extends StatefulWidget {
+  final LdNotificationsController controller;
+  final Widget child;
+
+  const _LdNotificationFeedbackBinder({
+    required this.controller,
+    required this.child,
+  });
+
+  @override
+  State<_LdNotificationFeedbackBinder> createState() => _LdNotificationFeedbackBinderState();
+}
+
+class _LdNotificationFeedbackBinderState extends State<_LdNotificationFeedbackBinder> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LdNotificationFeedbackBinder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.controller, oldWidget.controller)) {
+      _bind();
+    }
+  }
+
+  void _bind() {
+    final theme = LdTheme.maybeOf(context);
+    LdFeedbackBackend? backend;
+    try {
+      backend = Provider.of<LdFeedbackBackend>(context);
+    } on ProviderNotFoundException {
+      backend = null;
+    }
+    widget.controller.attachFeedbackSources(
+      theme: theme,
+      feedbackBackend: backend,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class LdNotificationPortal extends StatelessWidget {

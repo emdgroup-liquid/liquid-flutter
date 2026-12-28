@@ -40,7 +40,9 @@ class LdNotification {
     this.didConfirm = false,
     this.duration = const Duration(seconds: 5),
   }) {
-    if (haptics == null) {
+    if (haptics != null) {
+      this.haptics = haptics;
+    } else {
       switch (type) {
         case LdNotificationType.loading:
           this.haptics = HapticsType.light;

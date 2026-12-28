@@ -115,7 +115,7 @@ class _LdCheckboxState extends State<_LdCheckboxWidget> {
           );
           widget.onChanged!(next);
         }
-        LdHaptics.vibrate(HapticsType.selection);
+        LdFeedback.emit(context, LdFeedbackEvent.selection);
       },
       builder: (context, status, _) => Builder(builder: (context) {
         final colors = switch (widget.checked) {

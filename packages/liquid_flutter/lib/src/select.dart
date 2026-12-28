@@ -145,7 +145,7 @@ class _LdSelectState<T> extends State<LdSelect<T>> {
         autoFocus: autoFocus,
         onPressed: () async {
           Navigator.of(context).pop();
-          LdHaptics.vibrate(HapticsType.selection);
+          LdFeedback.emit(context, LdFeedbackEvent.selection);
           _focusNode?.requestFocus();
           _logSelection(item);
           widget.onChanged?.call(item.value);

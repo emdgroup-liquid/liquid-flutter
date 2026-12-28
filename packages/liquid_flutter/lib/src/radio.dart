@@ -66,7 +66,7 @@ class _LdRadioWidget extends StatelessWidget {
         logEvents: logEvents,
         captureValue: captureValue,
       );
-      LdHaptics.vibrate(HapticsType.selection);
+      LdFeedback.emit(context, LdFeedbackEvent.selection);
       onChanged!(next);
     }
   }

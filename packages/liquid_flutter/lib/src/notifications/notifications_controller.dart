@@ -1,16 +1,56 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_flutter/src/haptics.dart';
+import 'package:liquid_flutter/src/feedback/index.dart';
 import 'package:liquid_flutter/src/notifications/notification.dart';
 import 'package:liquid_flutter/src/notifications/notification_type.dart';
+import 'package:liquid_flutter/src/theme/theme.dart';
 import 'package:provider/provider.dart';
 
 class LdNotificationsController extends ChangeNotifier {
   final String? debugLabel;
   final List<LdNotification> _notifications = [];
 
-  LdNotificationsController({this.debugLabel});
+  LdFeedbackBackend? _feedbackBackend;
+  final LdFeedbackConfig _fallbackFeedbackConfig;
+  LdTheme? _feedbackTheme;
+
+  LdNotificationsController({
+    this.debugLabel,
+    LdFeedbackBackend? feedbackBackend,
+    LdFeedbackConfig feedbackConfig = const LdFeedbackConfig(),
+    LdTheme? theme,
+  })  : _feedbackBackend = feedbackBackend,
+        _fallbackFeedbackConfig = feedbackConfig,
+        _feedbackTheme = theme;
+
+  /// Binds this controller to the active feedback backend and theme.
+  ///
+  /// Notifications are dispatched from this controller rather than a widget,
+  /// so the provider attaches the subtree's backend and theme so notification
+  /// haptics honor active feedback configuration without a [BuildContext].
+  void attachFeedbackSources({
+    LdTheme? theme,
+    LdFeedbackBackend? feedbackBackend,
+  }) {
+    _feedbackTheme = theme;
+    if (feedbackBackend != null) {
+      _feedbackBackend = feedbackBackend;
+    }
+  }
+
+  Future<void> _playNotificationHaptic(HapticsType type) async {
+    final backend = _feedbackBackend ?? const HapticFeedbackBackend();
+    final config = _feedbackTheme?.feedbackConfig ?? _fallbackFeedbackConfig;
+    try {
+      await backend.playHaptic(type, config);
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('LdNotificationsController: failed to play haptic $type: $error\n$stackTrace');
+      }
+    }
+  }
 
   @override
   String toString() {
@@ -82,7 +122,7 @@ class LdNotificationsController extends ChangeNotifier {
     _notifications.add(notification);
     _safeNotifyListeners();
     if (notification.haptics != null) {
-      LdHaptics.vibrate(notification.haptics!);
+      unawaited(_playNotificationHaptic(notification.haptics!));
     }
 
     if (notification.duration != null) {

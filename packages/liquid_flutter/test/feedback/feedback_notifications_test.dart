@@ -1,0 +1,222 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _RecordingBackend implements LdFeedbackBackend {
+  final List<LdFeedbackEvent> events = [];
+  final List<HapticsType> haptics = [];
+  final List<LdFeedbackConfig> hapticConfigs = [];
+
+  @override
+  Future<void> play(LdFeedbackEvent event, LdFeedbackConfig config) async {
+    events.add(event);
+  }
+
+  @override
+  Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {
+    haptics.add(type);
+    hapticConfigs.add(config);
+  }
+}
+
+Widget _app({
+  required Widget Function(BuildContext context) builder,
+  LdFeedbackBackend? backend,
+  LdFeedbackConfig config = const LdFeedbackConfig(),
+  LdTheme? theme,
+  LdNotificationsController? notifier,
+}) {
+  return LdThemeProvider(
+    theme: theme,
+    feedbackBackend: backend,
+    feedbackConfig: config,
+    child: MaterialApp(
+      localizationsDelegates: const [
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+        LiquidLocalizations.delegate,
+      ],
+      home: LdNotificationProvider(
+        notifier: notifier,
+        child: Scaffold(
+          body: Builder(builder: builder),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const hapticChannel = MethodChannel('haptic_feedback');
+  late List<String> hapticCalls;
+
+  setUp(() {
+    hapticCalls = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      hapticChannel,
+      (call) async {
+        hapticCalls.add(call.method);
+        return true;
+      },
+    );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      hapticChannel,
+      null,
+    );
+  });
+
+  testWidgets('notification dispatches chosen HapticsType primitive without events or sound mapping', (tester) async {
+    final backend = _RecordingBackend();
+    late LdNotificationsController controller;
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        builder: (context) {
+          controller = LdNotificationsController.of(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Saved', duration: null);
+    await tester.pump();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.success]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+    expect(hapticCalls, isEmpty);
+  });
+
+  testWidgets('notification preserves explicit haptics override intensity', (tester) async {
+    final backend = _RecordingBackend();
+    late LdNotificationsController controller;
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        builder: (context) {
+          controller = LdNotificationsController.of(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.addNotification(
+      LdNotification(
+        message: 'Custom',
+        type: LdNotificationType.info,
+        haptics: HapticsType.rigid,
+        duration: null,
+      ),
+    );
+    await tester.pump();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.rigid]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+  });
+
+  testWidgets('notification respects global haptics opt-out', (tester) async {
+    final backend = _RecordingBackend();
+    late LdNotificationsController controller;
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        config: const LdFeedbackConfig(hapticsEnabled: false),
+        builder: (context) {
+          controller = LdNotificationsController.of(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.error('Failed', duration: null);
+    await tester.pump();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.error]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
+    expect(hapticCalls, isEmpty);
+  });
+
+  testWidgets('notification default backend is silenced by global haptics opt-out', (tester) async {
+    final theme = LdTheme()..platform = LdPlatform.ios;
+    late LdNotificationsController controller;
+
+    await tester.pumpWidget(
+      _app(
+        theme: theme,
+        config: const LdFeedbackConfig(hapticsEnabled: false),
+        builder: (context) {
+          controller = LdNotificationsController.of(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Saved', duration: null);
+    await tester.pump();
+
+    expect(hapticCalls, isEmpty);
+
+    await tester.pumpWidget(
+      _app(
+        theme: theme,
+        builder: (context) {
+          controller = LdNotificationsController.of(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Saved', duration: null);
+    await tester.pump();
+
+    expect(hapticCalls, ['success']);
+  });
+
+  testWidgets('externally supplied notifications controller uses active feedback backend', (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'external');
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Saved', duration: null);
+    await tester.pump();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.success]);
+  });
+
+  test('standalone notifications controller uses configured direct primitive plumbing', () async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(feedbackBackend: backend);
+
+    controller.warning('Careful', duration: null);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.warning]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+  });
+}

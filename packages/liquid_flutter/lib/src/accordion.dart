@@ -376,7 +376,7 @@ class _LdAccordionState extends State<LdAccordion> {
   }
 
   void _onTap(int n) {
-    LdHaptics.vibrate(HapticsType.selection);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
     if (openIndex.contains(n)) {
       _applyOpenIndex(Set<int>.from(openIndex)..remove(n));
       return;

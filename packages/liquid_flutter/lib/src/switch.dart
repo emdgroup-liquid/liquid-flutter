@@ -101,7 +101,7 @@ class LdSwitch<T> extends StatelessWidget {
         child: LdTouchableSurface(
           active: isSelected,
           onPressed: () {
-            LdHaptics.vibrate(HapticsType.selection);
+            LdFeedback.emit(context, LdFeedbackEvent.selection);
             _onTap(context, key);
           },
           child: child,

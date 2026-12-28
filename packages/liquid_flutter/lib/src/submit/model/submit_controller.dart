@@ -140,10 +140,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
 
     final generation = ++_generation;
 
-    if (config.hapticsEnabled) {
-      LdHaptics.vibrate(HapticsType.light);
-    }
-
     _retryController.notifyOperationStarted();
 
     _setState(
@@ -171,10 +167,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
       _setState(
         LdSubmitState<T>(type: LdSubmitStateType.result, result: res),
       );
-
-      if (config.hapticsEnabled) {
-        LdHaptics.vibrate(HapticsType.success);
-      }
     } catch (e, s) {
       if (!_isCurrentGeneration(generation)) {
         _logDebug(
@@ -195,10 +187,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
           stackTrace: s,
           attempt: _retryController.state.attempt,
         );
-      }
-
-      if (config.hapticsEnabled) {
-        LdHaptics.vibrate(HapticsType.error);
       }
 
       if (ldPrintDebugMessages) {

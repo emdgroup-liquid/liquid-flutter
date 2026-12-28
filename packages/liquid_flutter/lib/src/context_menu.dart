@@ -194,7 +194,7 @@ class LdContextMenuState extends State<LdContextMenu> {
           return;
         }
         if (_mobile) {
-          LdHaptics.vibrate(HapticsType.heavy);
+          LdFeedback.emit(context, LdFeedbackEvent.buttonTap);
         }
         open(globalPosition: details.globalPosition);
       },

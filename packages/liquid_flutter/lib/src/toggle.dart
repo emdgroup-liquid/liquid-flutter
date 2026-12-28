@@ -70,7 +70,7 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
           captureValue: widget.captureValue,
         );
       }
-      LdHaptics.vibrate(HapticsType.selection);
+      LdFeedback.emit(context, LdFeedbackEvent.selection);
       widget.onChanged!(next);
     }
   }
