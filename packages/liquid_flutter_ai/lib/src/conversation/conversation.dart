@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/bubbles/agent_activity_group.dart';
@@ -9,6 +11,7 @@ import 'package:liquid_flutter_ai/src/bubbles/tool_call.dart';
 import 'package:liquid_flutter_ai/src/bubbles/turn_error.dart';
 import 'package:liquid_flutter_ai/src/bubbles/user_bubble.dart';
 import 'package:liquid_flutter_ai/src/conversation/approval_actions.dart';
+import 'package:liquid_flutter_ai/src/conversation/conversation_controller.dart';
 import 'package:liquid_flutter_ai/src/conversation/appear.dart';
 import 'package:liquid_flutter_ai/src/conversation/group_items.dart';
 import 'package:liquid_flutter_ai/src/conversation/new_messages_indicator.dart';
@@ -59,7 +62,9 @@ typedef LdToolCallPressedCallback =
 /// upward jump, such as pinning to the newest message when the keyboard
 /// opens, does not dismiss.
 class LdConversation extends StatefulWidget {
-  final List<LdConversationItem> items;
+  /// Host-owned transcript controller. The widget listens for state changes
+  /// and bridges controller events to generic feedback cues.
+  final LdConversationController controller;
   final bool group;
   final List<LdConversationVisualGroup> Function(List<LdConversationItem>)?
   grouper;
@@ -140,7 +145,7 @@ class LdConversation extends StatefulWidget {
 
   const LdConversation({
     super.key,
-    required this.items,
+    required this.controller,
     this.group = true,
     this.grouper,
     this.itemBuilder,
@@ -304,9 +309,9 @@ class _LdConversationState extends State<LdConversation> {
   /// this set so they render immediately.
   final Set<String> _newItemIds = <String>{};
 
-  /// Whether the transcript has shown content at least once. Everything in the
-  /// first non-empty `items` list is treated as existing history.
-  var _itemsSeeded = false;
+  StreamSubscription<LdConversationEvent>? _controllerEventsSub;
+
+  List<LdConversationItem> get _items => widget.controller.items;
 
   ScrollController get _scrollController =>
       widget.scrollController ??
@@ -315,7 +320,6 @@ class _LdConversationState extends State<LdConversation> {
   @override
   void initState() {
     super.initState();
-    _itemsSeeded = widget.items.isNotEmpty;
     _newMessages =
         LdConversationNewMessagesController(
             attachedScrollPosition: _attachedScrollPosition,
@@ -325,11 +329,13 @@ class _LdConversationState extends State<LdConversation> {
             enabled: widget.showNewMessagesIndicator,
             builder: widget.newMessagesBuilder,
           )
-          ..updateItems(widget.items, pinnedToBottom: true);
+          ..updateItems(_items, pinnedToBottom: true);
+    _attachController();
   }
 
   @override
   void dispose() {
+    _detachController();
     _focusScopeNode.dispose();
     _newMessages.dispose();
     _ownedController?.dispose();
@@ -342,48 +348,62 @@ class _LdConversationState extends State<LdConversation> {
     if (oldWidget.hideBeforeIndex != widget.hideBeforeIndex) {
       _historyRevealed = false;
     }
+    if (oldWidget.controller != widget.controller) {
+      _detachController(oldWidget.controller);
+      _attachController();
+      _newMessages.updateItems(_items, pinnedToBottom: _pinnedToBottom);
+    }
     _newMessages.updateConfig(
       enabled: widget.showNewMessagesIndicator,
       builder: widget.newMessagesBuilder,
     );
-    _newMessages.updateItems(widget.items, pinnedToBottom: _pinnedToBottom);
-    _trackNewItems(oldWidget);
+    _newMessages.updateItems(_items, pinnedToBottom: _pinnedToBottom);
   }
 
-  /// Marks pieces appended at the end of the transcript as new for one frame.
-  ///
-  /// Only append-only growth animates. A first non-empty list (async load),
-  /// history prepended above the transcript, reorders, and whole-transcript
-  /// swaps all render immediately.
-  void _trackNewItems(LdConversation oldWidget) {
-    if (!_itemsSeeded) {
-      if (widget.items.isNotEmpty) {
-        _itemsSeeded = true;
-      }
+  void _attachController() {
+    widget.controller.addListener(_handleControllerChanged);
+    _controllerEventsSub = widget.controller.events.listen(
+      _handleControllerEvent,
+    );
+  }
+
+  void _detachController([LdConversationController? controller]) {
+    final target = controller ?? widget.controller;
+    target.removeListener(_handleControllerChanged);
+    unawaited(_controllerEventsSub?.cancel());
+    _controllerEventsSub = null;
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted) {
       return;
     }
-    final oldItems = oldWidget.items;
-    final newItems = widget.items;
-    if (oldItems.isEmpty || newItems.length <= oldItems.length) {
+    _newMessages.updateItems(_items, pinnedToBottom: _pinnedToBottom);
+    setState(() {});
+  }
+
+  void _handleControllerEvent(LdConversationEvent event) {
+    if (!mounted) {
       return;
     }
-    for (var i = 0; i < oldItems.length; i++) {
-      if (oldItems[i].id != newItems[i].id) {
-        return;
-      }
+    switch (event) {
+      case LdPieceAppended(:final item):
+        _markNewItem(item.id);
+        if (item is LdApprovalItem && item.status == LdApprovalStatus.pending) {
+          unawaited(LdFeedback.emit(context, LdFeedbackEvent.thump));
+        }
+      case LdTurnFinished():
+        unawaited(LdFeedback.emit(context, LdFeedbackEvent.thump));
     }
-    final added = <String>{
-      for (var i = oldItems.length; i < newItems.length; i++) newItems[i].id,
-    };
-    if (added.isEmpty) {
-      return;
-    }
-    _newItemIds.addAll(added);
+  }
+
+  void _markNewItem(String id) {
+    _newItemIds.add(id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      _newItemIds.removeAll(added);
+      _newItemIds.remove(id);
     });
   }
 
@@ -392,15 +412,15 @@ class _LdConversationState extends State<LdConversation> {
     if (hide == null || hide <= 0 || _historyRevealed) {
       return 0;
     }
-    return hide.clamp(0, widget.items.length);
+    return hide.clamp(0, _items.length);
   }
 
   List<LdConversationItem> get _visibleItems {
     final hide = _effectiveHideBefore;
     if (hide <= 0) {
-      return widget.items;
+      return _items;
     }
-    return widget.items.sublist(hide);
+    return _items.sublist(hide);
   }
 
   int get _hiddenCount => _effectiveHideBefore;
@@ -502,8 +522,11 @@ class _LdConversationState extends State<LdConversation> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.items.isEmpty) {
-      return widget.empty ?? const SizedBox.shrink();
+    if (_items.isEmpty) {
+      return ChangeNotifierProvider<LdConversationController>.value(
+        value: widget.controller,
+        child: widget.empty ?? const SizedBox.shrink(),
+      );
     }
 
     final approval = widget.approval;
@@ -681,9 +704,12 @@ class _LdConversationState extends State<LdConversation> {
       ),
     );
 
-    return ScrollVelocityNotifier(
-      onNotification: _onFlingNotification,
-      child: FocusScope(node: _focusScopeNode, child: body),
+    return ChangeNotifierProvider<LdConversationController>.value(
+      value: widget.controller,
+      child: ScrollVelocityNotifier(
+        onNotification: _onFlingNotification,
+        child: FocusScope(node: _focusScopeNode, child: body),
+      ),
     );
   }
 

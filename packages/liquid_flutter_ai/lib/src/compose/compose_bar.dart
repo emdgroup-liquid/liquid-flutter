@@ -8,12 +8,14 @@ import 'package:liquid_flutter_ai/src/attachments/attachment_picker.dart';
 import 'package:liquid_flutter_ai/src/attachments/attachment_result.dart';
 import 'package:liquid_flutter_ai/src/attachments/platform/attachment_services.dart';
 import 'package:liquid_flutter_ai/src/attachments/widgets/attachment_chip.dart';
+import 'package:liquid_flutter_ai/src/compose/compose_bar_controller.dart';
 import 'package:liquid_flutter_ai/src/compose/waveform_recorder.dart';
 import 'package:liquid_flutter_ai/src/models/compose_attachment.dart';
 import 'package:liquid_flutter_ai/src/models/outgoing.dart';
 import 'package:liquid_flutter_ai/src/send/outgoing_scope.dart';
 import 'package:liquid_flutter_ai/src/send/send_fly_scope.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:waveform_recorder/waveform_recorder.dart';
 
 /// Result of a completed voice recording from [LdComposeBar].
@@ -27,22 +29,10 @@ class LdVoiceRecording {
 /// Floating bottom compose bar (wraps [child] via LdAppBar.bottom).
 class LdComposeBar extends StatefulWidget {
   final Widget child;
-  final TextEditingController? controller;
-  final FocusNode? focusNode;
-  final List<LdComposeAttachment> attachments;
 
-  /// Sends the current draft. While [isBusy], this steers the running agent:
-  /// the message is queued for the next turn instead of interrupting it.
-  final ValueChanged<String>? onSend;
-
-  /// Stops the running turn. Enables the busy-state stop button and the
-  /// hold-to-stop option on the send button.
-  final VoidCallback? onStop;
-
-  /// Whether the agent is currently running. While busy, entering text swaps
-  /// the stop button for the send button; holding the send button offers
-  /// "Stop" and "Send now".
-  final bool isBusy;
+  /// Host-owned compose state (text controller, focus node, attachments,
+  /// busy state, callbacks, and send/stop events).
+  final LdComposeBarController controller;
 
   final ValueChanged<LdVoiceRecording>? onVoiceRecorded;
   final VoidCallback? onPickImage;
@@ -86,12 +76,7 @@ class LdComposeBar extends StatefulWidget {
   const LdComposeBar({
     super.key,
     required this.child,
-    this.controller,
-    this.focusNode,
-    this.attachments = const [],
-    this.onSend,
-    this.onStop,
-    this.isBusy = false,
+    required this.controller,
     this.onVoiceRecorded,
     this.onPickImage,
     this.onPickCamera,
@@ -115,14 +100,13 @@ class LdComposeBar extends StatefulWidget {
 class _LdComposeBarState extends State<LdComposeBar> {
   static const _controlSize = LdSize.l;
 
-  TextEditingController? _ownedController;
-  FocusNode? _ownedFocusNode;
   late final WaveformRecorderController _waveController;
   var _startingRecording = false;
+  StreamSubscription<LdComposeBarEvent>? _controllerEventsSub;
 
-  TextEditingController get _controller =>
-      widget.controller ?? _ownedController!;
-  FocusNode get _focusNode => widget.focusNode ?? _ownedFocusNode!;
+  LdComposeBarController get _controller => widget.controller;
+  TextEditingController get _textController => _controller.textController;
+  FocusNode get _focusNode => _controller.focusNode;
 
   bool get _isRecording => _waveController.isRecording;
   bool get _voiceEnabled => widget.onVoiceRecorded != null;
@@ -136,40 +120,67 @@ class _LdComposeBarState extends State<LdComposeBar> {
       config: const RecordConfig(encoder: AudioEncoder.wav),
     );
     _waveController.addListener(_handleWaveChanged);
-    if (widget.controller == null) {
-      _ownedController = TextEditingController();
-    }
-    if (widget.focusNode == null) {
-      _ownedFocusNode = FocusNode();
-    }
-    _controller.addListener(_handleTextChanged);
+    _attachController();
   }
 
   @override
   void didUpdateWidget(LdComposeBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      (oldWidget.controller ?? _ownedController)?.removeListener(
-        _handleTextChanged,
-      );
-      if (widget.controller == null) {
-        _ownedController ??= TextEditingController();
-      }
-      _controller.addListener(_handleTextChanged);
-    }
-    if (oldWidget.focusNode != widget.focusNode && widget.focusNode == null) {
-      _ownedFocusNode ??= FocusNode();
+      _detachController(oldWidget.controller);
+      _attachController();
     }
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_handleTextChanged);
+    _detachController();
     _waveController.removeListener(_handleWaveChanged);
     unawaited(_disposeWaveController());
-    _ownedController?.dispose();
-    _ownedFocusNode?.dispose();
     super.dispose();
+  }
+
+  void _attachController() {
+    _controller.addListener(_handleControllerChanged);
+    _controllerEventsSub = _controller.events.listen(_handleControllerEvent);
+  }
+
+  void _detachController([LdComposeBarController? controller]) {
+    final target = controller ?? widget.controller;
+    target.removeListener(_handleControllerChanged);
+    unawaited(_controllerEventsSub?.cancel());
+    _controllerEventsSub = null;
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+  }
+
+  void _handleControllerEvent(LdComposeBarEvent event) {
+    if (!mounted) {
+      return;
+    }
+    switch (event) {
+      case SendRequested():
+        final scope = LdOutgoingScope.maybeOf(context, listen: false);
+        if (scope == null || !scope.canSend(event.attachments)) {
+          return;
+        }
+        unawaited(
+          scope.submit(
+            text: event.text,
+            attachments: List.of(event.attachments),
+            intent: event.intent,
+            queue: _controller.isBusy && event.intent == LdSendIntent.steer,
+          ),
+        );
+        _controller.clearText();
+      case StopRequested():
+        unawaited(LdFeedback.emit(context, LdFeedbackEvent.cancel));
+    }
   }
 
   Future<void> _disposeWaveController() async {
@@ -183,12 +194,9 @@ class _LdComposeBarState extends State<LdComposeBar> {
     _waveController.dispose();
   }
 
-  void _handleTextChanged() => setState(() {});
-
   void _handleWaveChanged() => setState(() {});
 
-  bool get _hasContent =>
-      _controller.text.trim().isNotEmpty || widget.attachments.isNotEmpty;
+  bool get _hasContent => _controller.hasContent;
 
   bool get _canSend {
     if (!_hasContent) {
@@ -196,44 +204,16 @@ class _LdComposeBarState extends State<LdComposeBar> {
     }
     final scope = LdOutgoingScope.maybeOf(context, listen: false);
     if (scope == null) {
-      return widget.onSend != null;
+      return true;
     }
-    return scope.canSend(widget.attachments);
+    return scope.canSend(_controller.attachments);
   }
 
   void _handleSend({LdSendIntent intent = LdSendIntent.steer}) {
-    if (!_hasContent) {
-      return;
-    }
-    final scope = LdOutgoingScope.maybeOf(context, listen: false);
-    if (scope != null) {
-      if (!scope.canSend(widget.attachments)) {
-        return;
-      }
-      unawaited(
-        scope.submit(
-          text: _controller.text,
-          attachments: List.of(widget.attachments),
-          intent: intent,
-          queue: widget.isBusy && intent == LdSendIntent.steer,
-        ),
-      );
-      _controller.clear();
-      return;
-    }
-    if (widget.onSend == null) {
-      return;
-    }
-    widget.onSend!(_controller.text);
-  }
-
-  /// Interrupts the running turn and sends the current draft immediately.
-  void _handleSendNow() {
     if (!_hasContent || !_canSend) {
       return;
     }
-    widget.onStop?.call();
-    _handleSend(intent: LdSendIntent.sendNow);
+    _controller.send(intent);
   }
 
   Future<void> _handleStartRecording() async {
@@ -290,32 +270,35 @@ class _LdComposeBarState extends State<LdComposeBar> {
 
   @override
   Widget build(BuildContext context) {
-    final hasAttachments = widget.attachments.isNotEmpty && !_isRecording;
-    return LdRawAppBar(
-      positionMode: LdAppBarPositionMode.bottom,
-      addContainer: true,
+    final hasAttachments = _controller.attachments.isNotEmpty && !_isRecording;
+    return ChangeNotifierProvider<LdComposeBarController>.value(
+      value: widget.controller,
+      child: LdRawAppBar(
+        positionMode: LdAppBarPositionMode.bottom,
+        addContainer: true,
 
-      attached: false,
-      scrollBehavior: LdAppBarScrollBehavior.static,
+        attached: false,
+        scrollBehavior: LdAppBarScrollBehavior.static,
 
-      content: Builder(
-        builder: (context) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (hasAttachments) _buildAttachmentStrip(context),
-              _buildInputRow(context),
-            ],
-          ).spaceM();
-        },
+        content: Builder(
+          builder: (context) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasAttachments) _buildAttachmentStrip(context),
+                _buildInputRow(context),
+              ],
+            ).spaceM();
+          },
+        ),
+        child: widget.child,
       ),
-      child: widget.child,
     );
   }
 
   Widget _buildAttachmentStrip(BuildContext context) {
-    final chips = widget.attachments
+    final chips = _controller.attachments
         .map((attachment) => _buildAttachmentChip(context, attachment))
         .toList(growable: false);
 
@@ -333,12 +316,11 @@ class _LdComposeBarState extends State<LdComposeBar> {
     return LdComposeAttachmentTile(
       key: ValueKey(attachment.id),
       attachment: attachment,
-      onDismiss: widget.onRemoveAttachment == null
-          ? null
-          : () {
-              scope?.cancelDraft(attachment.id);
-              widget.onRemoveAttachment!(attachment);
-            },
+      onDismiss: () {
+        scope?.cancelDraft(attachment.id);
+        _controller.removeAttachment(attachment.id);
+        widget.onRemoveAttachment?.call(attachment);
+      },
       onRetry: !attachment.hasPersistError
           ? null
           : () => unawaited(scope?.retryDraft(attachment.id) ?? Future.value()),
@@ -351,7 +333,8 @@ class _LdComposeBarState extends State<LdComposeBar> {
         widget.onPickImage != null ||
         widget.onPickCamera != null ||
         widget.onPickFile != null;
-    final showMic = _voiceEnabled && _controller.text.isEmpty && !_isRecording;
+    final showMic =
+        _voiceEnabled && _textController.text.isEmpty && !_isRecording;
 
     final theme = LdTheme.of(context);
     final controlHeight = theme.controlHeight(_controlSize);
@@ -374,7 +357,8 @@ class _LdComposeBarState extends State<LdComposeBar> {
           ),
         ),
         LdReveal.quick(
-          revealed: !_isRecording && !_focusNode.hasFocus && !widget.isBusy,
+          revealed:
+              !_isRecording && !_focusNode.hasFocus && !_controller.isBusy,
           child: Row(
             children: [if (widget.leading != null) widget.leading!, ldSpacerXS],
           ),
@@ -437,11 +421,12 @@ class _LdComposeBarState extends State<LdComposeBar> {
             ),
             false => switch (_hasContent) {
               true => _buildSendControl(),
-              false => switch (widget.isBusy && widget.onStop != null) {
+              false => switch (_controller.isBusy &&
+                  _controller.onStop != null) {
                 true => LdButton(
                   key: const ValueKey('ld-compose-stop'),
                   size: _controlSize,
-                  onPressed: widget.onStop!,
+                  onPressed: _controller.requestStop,
                   child: const Icon(LucideIcons.square),
                 ),
                 false => switch (showMic) {
@@ -469,7 +454,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
       child: const Icon(LucideIcons.arrowUp),
     );
 
-    if (!widget.isBusy || widget.onStop == null) {
+    if (!_controller.isBusy || _controller.onStop == null) {
       return sendButton;
     }
 
@@ -489,7 +474,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
               title: const Text('Stop'),
               onPressed: () {
                 Navigator.of(menuContext).pop();
-                widget.onStop?.call();
+                _controller.requestStop();
               },
             ),
             LdListItem(
@@ -500,7 +485,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
               title: const Text('Send now'),
               onPressed: () {
                 Navigator.of(menuContext).pop();
-                _handleSendNow();
+                _handleSend(intent: LdSendIntent.sendNow);
               },
             ),
           ],
@@ -630,7 +615,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
   Widget _buildInput(BuildContext context) {
     return LdInput(
       hint: widget.hintText ?? 'Message',
-      controller: _controller,
+      controller: _textController,
       focusNode: _focusNode,
       size: _controlSize,
       minLines: 1,

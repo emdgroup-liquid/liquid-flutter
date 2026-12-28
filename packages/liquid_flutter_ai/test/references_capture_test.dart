@@ -308,12 +308,14 @@ void main() {
             width: 600,
             height: 500,
             child: LdConversation(
-              items: const [
-                LdAgentMarkdownItem(
-                  id: 'agent-42',
-                  markdown: 'Alpha beta gamma',
-                ),
-              ],
+              controller: LdConversationController(
+                items: const [
+                  LdAgentMarkdownItem(
+                    id: 'agent-42',
+                    markdown: 'Alpha beta gamma',
+                  ),
+                ],
+              ),
               onAddReference: captured.add,
             ),
           ),

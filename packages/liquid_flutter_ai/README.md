@@ -39,9 +39,17 @@ Requires [liquid_flutter](https://pub.dev/packages/liquid_flutter) and
 ```dart
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 
+// Host-owned conversation state
+final conversation = LdConversationController(items: items);
+final compose = LdComposeBarController(
+  isBusy: agent.isRunning,
+  onStop: agent.stop,
+  onSend: (text) { /* steer / queue the message */ },
+);
+
 // Conversation list (newest near the compose bar)
 LdConversation(
-  items: items,
+  controller: conversation,
   approval: LdConversationApprovalActions(
     onApprove: (item) { /* ... */ },
     onDeny: (item) { /* ... */ },
@@ -50,18 +58,23 @@ LdConversation(
 
 // Compose bar wrapping page content
 LdComposeBar(
-  isBusy: agent.isRunning,
-  onStop: agent.stop,
-  onSend: (text) { /* steer / queue the message */ },
+  controller: compose,
   child: yourScaffoldBody,
 );
 ```
+
+Each widget auto-provides its controller to its subtree. Conversation and task
+panel state lives in `LdConversationController` / `LdAgentTaskPanelController`
+(`setItems`, `setTasks`), and widgets bridge domain transitions to generic
+`LdFeedback` cues while mounted.
 
 While `isBusy`, typing swaps the stop button for the send button. A normal send
 steers the running turn (queue for the next turn); holding the send button
 offers **Stop** and **Send now**. Hosts using `LdOutgoingScope` receive the
 choice as `LdOutgoingMessage.intent` (`LdSendIntent.steer` or
-`LdSendIntent.sendNow`).
+`LdSendIntent.sendNow`); alternative hosts can observe
+`LdComposeBarController.events` (`SendRequested` with text, attachments, and
+intent) or use its `onSend` / `onStop` callbacks.
 
 Steered messages arrive as `LdMessageDelivery.queued`. `LdConversation` pins
 queued messages below the streaming turn and `LdUserBubble` shows a muted

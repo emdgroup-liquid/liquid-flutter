@@ -12,6 +12,18 @@ Widget _wrap(Widget child) {
   );
 }
 
+LdComposeBarController _compose(
+  TextEditingController textController, {
+  ValueChanged<String>? onSend,
+}) {
+  final controller = LdComposeBarController(
+    textController: textController,
+    onSend: onSend,
+  );
+  addTearDown(controller.dispose);
+  return controller;
+}
+
 /// Character count of the emitted span tree, counting each [WidgetSpan] as the
 /// single placeholder character it contributes to plain text.
 int _spanLength(InlineSpan span) {
@@ -622,8 +634,7 @@ void main() {
       _wrap(
         LdScaffold(
           body: LdComposeBar(
-            controller: controller,
-            onSend: (_) {},
+            controller: _compose(controller, onSend: (_) {}),
             child: const SizedBox.expand(),
           ),
         ),
@@ -660,8 +671,7 @@ void main() {
       _wrap(
         LdScaffold(
           body: LdComposeBar(
-            controller: controller,
-            onSend: (_) {},
+            controller: _compose(controller, onSend: (_) {}),
             child: const SizedBox.expand(),
           ),
         ),
@@ -698,8 +708,7 @@ void main() {
       _wrap(
         LdScaffold(
           body: LdComposeBar(
-            controller: controller,
-            onSend: (value) => sent = value,
+            controller: _compose(controller, onSend: (value) => sent = value),
             child: const SizedBox.expand(),
           ),
         ),
