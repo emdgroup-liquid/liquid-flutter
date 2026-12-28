@@ -1,0 +1,26 @@
+name: liquid_feedback
+description: "Opt-in synthesized sound cues and haptic delivery for Liquid Flutter."
+version: 0.0.1-1
+repository: https://github.com/emdgroup-liquid/liquid-flutter
+
+environment:
+  sdk: ^3.10.7
+  flutter: ">=3.47.0"
+
+resolution: workspace
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_soloud: ^5.6.1
+  liquid_flutter: ^23.0.0-27
+  provider: ^6.1.5+1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sounds/

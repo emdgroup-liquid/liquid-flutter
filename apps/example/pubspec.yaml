@@ -49,7 +49,7 @@ dependencies:
     path: ../../packages/liquid_flutter_md
   liquid_flutter_ai:
     path: ../../packages/liquid_flutter_ai
-  hooks: ^1.0.0
+  hooks: ^2.2.0
   responsive_builder: ^0.7.1
   reactive_forms: ^18.2.2
 

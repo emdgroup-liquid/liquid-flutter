@@ -1,0 +1,429 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_feedback/liquid_feedback.dart';
+import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:provider/provider.dart';
+
+import 'support/fake_sound_backend.dart';
+import 'support/lifecycle.dart';
+import 'support/recording_feedback_backend.dart';
+
+class _Harness {
+  _Harness({
+    this.mapper,
+    this.hapticBackend,
+    LdFeedbackBackend? coreBackend,
+    this.config,
+    this.soundsEnabled = true,
+    this.hapticsEnabled = true,
+    this.burstSpacing = const Duration(milliseconds: 45),
+  }) : coreBackend = coreBackend ?? RecordingFeedbackBackend();
+
+  final LdFeedbackMapper? mapper;
+  final LdFeedbackBackend? hapticBackend;
+  final LdFeedbackBackend coreBackend;
+  final LdFeedbackConfig? config;
+  final bool soundsEnabled;
+  final bool hapticsEnabled;
+  final Duration burstSpacing;
+
+  final FakeSoundBackend sound = FakeSoundBackend();
+  final FakeAssetLoader assets = FakeAssetLoader();
+  late final LdFeedbackController controller = LdFeedbackController(
+    soundBackend: sound,
+    assetLoader: assets.call,
+    soundsEnabled: soundsEnabled,
+    hapticsEnabled: hapticsEnabled,
+    burstSpacing: burstSpacing,
+  );
+  late BuildContext context;
+  late LdFeedbackBackend providedBackend;
+
+  RecordingFeedbackBackend get core => coreBackend as RecordingFeedbackBackend;
+
+  Future<void> pump(WidgetTester tester, {bool withTheme = true}) async {
+    Widget child = LdFeedbackProvider(
+      controller: controller,
+      mapper: mapper,
+      hapticBackend: hapticBackend,
+      child: Builder(
+        builder: (ctx) {
+          context = ctx;
+          providedBackend = Provider.of<LdFeedbackBackend>(ctx, listen: false);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+    if (withTheme) {
+      child = LdThemeProvider(
+        feedbackBackend: coreBackend,
+        feedbackConfig: config,
+        child: child,
+      );
+    }
+    await tester.pumpWidget(child);
+    await tester.pump();
+    await tester.pump();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    setAppLifecycleState(AppLifecycleState.resumed);
+  });
+
+  tearDown(() {
+    setAppLifecycleState(AppLifecycleState.resumed);
+  });
+
+  group('LdFeedbackProvider default mapper', () {
+    testWidgets(
+      'generic cue plays sound + paired haptic only, no duplicate UI event',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+
+        expect(h.sound.playedKeys, hasLength(1));
+        expect(h.sound.playedKeys.single, startsWith('tap_'));
+        expect(h.core.haptics, [HapticsType.light]);
+        expect(h.core.events, isEmpty);
+      },
+    );
+
+    testWidgets('UI haptic events delegate to the core backend', (
+      tester,
+    ) async {
+      final h = _Harness();
+      addTearDown(h.controller.dispose);
+      await h.pump(tester);
+
+      await LdFeedback.emit(h.context, LdFeedbackEvent.buttonTap);
+      await LdFeedback.emit(h.context, LdFeedbackEvent.selection);
+      await LdFeedback.emit(h.context, LdFeedbackEvent.sliderComplete);
+      await tester.pump();
+
+      expect(h.sound.playedKeys, isEmpty);
+      expect(h.core.haptics, isEmpty);
+      expect(h.core.events, [
+        LdFeedbackEvent.buttonTap,
+        LdFeedbackEvent.selection,
+        LdFeedbackEvent.sliderComplete,
+      ]);
+    });
+
+    testWidgets(
+      'buttonError plays error sound and delegates the double-heavy event',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.buttonError);
+        await tester.pump();
+
+        expect(h.sound.playedKeys, hasLength(1));
+        expect(h.sound.playedKeys.single, startsWith('error_'));
+        expect(h.core.events, [LdFeedbackEvent.buttonError]);
+        expect(h.core.haptics, isEmpty);
+      },
+    );
+  });
+
+  group('LdFeedbackProvider custom mapper', () {
+    testWidgets(
+      'receives handles and can play direct cues and delegate UI events',
+      (tester) async {
+        final calls = <LdFeedbackEvent>[];
+        final h = _Harness(
+          mapper: (event, handles) {
+            calls.add(event);
+            handles.playSound(LdSoundCue.success);
+            handles.playHaptic(LdHapticCue.rigid);
+            handles.playUiEvent(LdFeedbackEvent.selection);
+          },
+        );
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+
+        expect(calls, [LdFeedbackEvent.tap]);
+        expect(h.sound.playedKeys, hasLength(1));
+        expect(h.sound.playedKeys.single, startsWith('success_'));
+        expect(h.core.haptics, [HapticsType.rigid]);
+        expect(h.core.events, [LdFeedbackEvent.selection]);
+      },
+    );
+
+    testWidgets('maps every LdHapticCue 1:1 to HapticsType', (tester) async {
+      final expected = <LdHapticCue, HapticsType>{
+        LdHapticCue.light: HapticsType.light,
+        LdHapticCue.medium: HapticsType.medium,
+        LdHapticCue.heavy: HapticsType.heavy,
+        LdHapticCue.soft: HapticsType.soft,
+        LdHapticCue.rigid: HapticsType.rigid,
+        LdHapticCue.selection: HapticsType.selection,
+        LdHapticCue.success: HapticsType.success,
+        LdHapticCue.warning: HapticsType.warning,
+        LdHapticCue.error: HapticsType.error,
+      };
+      final h = _Harness(
+        burstSpacing: Duration.zero,
+        mapper: (event, handles) => handles.playHaptic(
+          LdHapticCue.values[event.index % LdHapticCue.values.length],
+        ),
+      );
+      addTearDown(h.controller.dispose);
+      await h.pump(tester);
+
+      for (final cue in LdHapticCue.values) {
+        await LdFeedback.emit(
+          h.context,
+          LdFeedbackEvent.values[LdHapticCue.values.indexOf(cue)],
+        );
+      }
+      await tester.pump();
+
+      expect(h.core.haptics, [
+        for (final cue in LdHapticCue.values) expected[cue],
+      ]);
+    });
+
+    testWidgets(
+      'is skipped when both sound and haptics are effectively disabled',
+      (tester) async {
+        var calls = 0;
+        final h = _Harness(
+          soundsEnabled: false,
+          hapticsEnabled: false,
+          mapper: (event, handles) {
+            calls++;
+            handles.playSound(LdSoundCue.tap);
+            handles.playHaptic(LdHapticCue.light);
+          },
+        );
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        expect(calls, 0);
+
+        h.controller.hapticsEnabled = true;
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        expect(calls, 1);
+        expect(h.sound.playedKeys, isEmpty);
+        expect(h.core.haptics, [HapticsType.light]);
+
+        setAppLifecycleState(AppLifecycleState.paused);
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        expect(calls, 1);
+        expect(h.core.haptics, hasLength(1));
+      },
+    );
+
+    testWidgets('is skipped when sounds and global haptics are both disabled', (
+      tester,
+    ) async {
+      var calls = 0;
+      final h = _Harness(
+        soundsEnabled: false,
+        config: const LdFeedbackConfig(hapticsEnabled: false),
+        mapper: (event, handles) {
+          calls++;
+          handles.playSound(LdSoundCue.tap);
+          handles.playHaptic(LdHapticCue.light);
+        },
+      );
+      addTearDown(h.controller.dispose);
+      await h.pump(tester);
+
+      await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+      await tester.pump();
+      expect(calls, 0);
+      expect(h.core.haptics, isEmpty);
+      expect(h.sound.playedKeys, isEmpty);
+    });
+  });
+
+  group('LdFeedbackProvider haptic backend resolution', () {
+    testWidgets('explicit hapticBackend overrides the ancestor core backend', (
+      tester,
+    ) async {
+      final ancestor = RecordingFeedbackBackend();
+      final override = RecordingFeedbackBackend();
+      final h = _Harness(coreBackend: ancestor, hapticBackend: override);
+      addTearDown(h.controller.dispose);
+      await h.pump(tester);
+
+      await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+      await LdFeedback.emit(h.context, LdFeedbackEvent.selection);
+      await tester.pump();
+
+      expect(h.sound.playedKeys, hasLength(1));
+      expect(override.haptics, [HapticsType.light]);
+      expect(override.events, [LdFeedbackEvent.selection]);
+      expect(ancestor.haptics, isEmpty);
+      expect(ancestor.events, isEmpty);
+    });
+
+    testWidgets(
+      'composite backend delegates direct playHaptic primitives without double haptics',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        expect(h.providedBackend, isNot(same(h.core)));
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        expect(h.core.events, isEmpty);
+        expect(h.core.haptics, [HapticsType.light]);
+
+        await h.providedBackend.playHaptic(
+          HapticsType.warning,
+          const LdFeedbackConfig(),
+        );
+        await tester.pump();
+        expect(h.core.haptics, [HapticsType.light, HapticsType.warning]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'notification direct haptic primitive reaches core backend once',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        final notifications = LdNotificationsController(
+          feedbackBackend: h.providedBackend,
+        );
+        addTearDown(notifications.dispose);
+        notifications.addNotification(
+          LdNotification(
+            message: 'warning',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pump();
+
+        expect(h.core.haptics, [HapticsType.warning]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'falls back to default HapticFeedbackBackend when no ancestor exists',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await h.pump(tester, withTheme: false);
+
+        expect(h.providedBackend, isNot(same(h.core)));
+        await expectLater(
+          LdFeedback.emit(h.context, LdFeedbackEvent.tap),
+          completes,
+        );
+        await tester.pump();
+        expect(h.sound.playedKeys, hasLength(1));
+      },
+    );
+  });
+
+  group('LdFeedbackProvider config and per-emit gates', () {
+    testWidgets('global feedbackConfig off silences haptics but keeps sounds', (
+      tester,
+    ) async {
+      final h = _Harness(config: const LdFeedbackConfig(hapticsEnabled: false));
+      addTearDown(h.controller.dispose);
+      await h.pump(tester);
+
+      await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+      await LdFeedback.emit(h.context, LdFeedbackEvent.buttonTap);
+      await tester.pump();
+
+      expect(h.sound.playedKeys, hasLength(1));
+      expect(h.core.haptics, isEmpty);
+      expect(h.core.events, isEmpty);
+
+      await h.providedBackend.playHaptic(
+        HapticsType.warning,
+        const LdFeedbackConfig(hapticsEnabled: false),
+      );
+      await tester.pump();
+      expect(h.core.haptics, isEmpty);
+
+      h.controller.hapticsEnabled = false;
+      await LdFeedback.emit(h.context, LdFeedbackEvent.buttonError);
+      await tester.pump();
+      expect(h.sound.playedKeys, hasLength(2));
+      expect(h.core.events, isEmpty);
+    });
+
+    testWidgets(
+      'per-emit haptics flag false suppresses haptic but keeps sound',
+      (tester) async {
+        final h = _Harness(burstSpacing: Duration.zero);
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(
+          h.context,
+          LdFeedbackEvent.tap,
+          hapticsEnabled: false,
+        );
+        await LdFeedback.emit(
+          h.context,
+          LdFeedbackEvent.buttonTap,
+          hapticsEnabled: false,
+        );
+        await tester.pump();
+
+        expect(h.sound.playedKeys, hasLength(1));
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        expect(h.sound.playedKeys, hasLength(2));
+        expect(h.core.haptics, [HapticsType.light]);
+      },
+    );
+
+    testWidgets(
+      'controller hapticsEnabled false suppresses haptics and direct primitives',
+      (tester) async {
+        final h = _Harness(hapticsEnabled: false);
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await LdFeedback.emit(h.context, LdFeedbackEvent.selection);
+        await h.providedBackend.playHaptic(
+          HapticsType.warning,
+          const LdFeedbackConfig(),
+        );
+        await tester.pump();
+
+        expect(h.sound.playedKeys, hasLength(1));
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+      },
+    );
+  });
+}

@@ -14,6 +14,7 @@ workspace:
   - packages/liquid_flutter_md
   - packages/liquid_flutter_ai
   - packages/liquid_flutter_ai_shared
+  - packages/liquid_feedback
   - packages/liquid_flutter_reactive_forms
   - apps/example
 dev_dependencies:
@@ -30,6 +31,7 @@ melos:
       - packages/liquid_flutter_md
       - packages/liquid_flutter_ai
       - packages/liquid_flutter_ai_shared
+      - packages/liquid_feedback
   scripts:
     analyze:
       exec: dart analyze --fatal-infos
@@ -49,7 +51,8 @@ melos:
         mtrust_api_guard generate --root packages/liquid_flutter_md --out apps/example/.api_guard/liquid_flutter_md.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_reactive_forms --out apps/example/.api_guard/liquid_flutter_reactive_forms.json &&
         mtrust_api_guard generate --root packages/liquid_flutter_ai_shared --out apps/example/.api_guard/liquid_flutter_ai_shared.json &&
-        mtrust_api_guard generate --root packages/liquid_flutter_ai --out apps/example/.api_guard/liquid_flutter_ai.json
+        mtrust_api_guard generate --root packages/liquid_flutter_ai --out apps/example/.api_guard/liquid_flutter_ai.json &&
+        mtrust_api_guard generate --root packages/liquid_feedback --out apps/example/.api_guard/liquid_feedback.json
       description: "Generate per-package api.json snapshots for the example app doc generator. Output is gitignored and built on demand."
 
     generate_docs:
