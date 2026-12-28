@@ -56,15 +56,15 @@ so colors, type, and spacing follow the active theme.
 The formatting toolbar is **opt-in** through `LdMarkdownEditor.toolbar` and
 defaults to `false`, so existing editor usages are unchanged.
 
-When enabled, the editor wraps its field in an adaptive `LdRawAppBar` with an
-adaptive `LdHorizontalScroll` toolbar:
+When enabled, the editor pairs its field with an `LdMarkdownToolbar` built on
+an `LdRawAppBar` and an adaptive `LdHorizontalScroll`:
 
-- On desktop the toolbar is pinned to the top and wraps into rows when space
-  is limited.
-- On mobile the toolbar is pinned to the bottom, scrolls horizontally, and
-  stays above the soft keyboard while focused. Because it attaches to the
-  bottom edge of the editor, give the editor a bounded height (for example
-  `maxLines`) when it sits in a scrolling page so the toolbar stays reachable.
+- On desktop the toolbar is pinned to the top of the editor and wraps into rows
+  when space is limited.
+- On mobile the toolbar is rendered in a viewport overlay pinned to the bottom
+  of the screen, scrolls horizontally, and stays above the soft keyboard while
+  focused. It remains reachable even when the editor sits inside a scrolling
+  page, without reserving space from the editor's height.
 - The toolbar is visible whenever the editor is enabled; a disabled editor
   renders disabled controls.
 - Tapping a toolbar action while the editor is unfocused focuses the editor

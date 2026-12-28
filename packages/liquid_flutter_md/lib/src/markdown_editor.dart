@@ -7,6 +7,7 @@ import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
 import 'package:liquid_flutter_md/src/markdown_platform.dart';
 import 'package:liquid_flutter_md/src/markdown_toolbar.dart';
+import 'package:provider/provider.dart';
 
 int? _headingLevelForKey(LogicalKeyboardKey key) => switch (key) {
   LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 1,
@@ -111,11 +112,12 @@ class LdMarkdownEditor extends StatefulWidget {
   /// stack. When null the text field manages its own undo history.
   final UndoHistoryController? undoController;
 
-  /// Whether to show the formatting toolbar around the editor field.
+  /// Whether to show the formatting toolbar for the editor field.
   ///
-  /// When enabled, the field is wrapped in an adaptive [LdRawAppBar] with a
-  /// [LdMarkdownToolbar] content: top-pinned and wrapping on desktop, and a
-  /// bottom bar that scrolls horizontally above the soft keyboard on mobile.
+  /// When enabled, the field is paired with [LdMarkdownToolbar] content: on
+  /// desktop it is a top-pinned wrapping [LdRawAppBar] inside the editor; on
+  /// mobile it is a bottom bar in a viewport overlay that scrolls horizontally
+  /// and stays above the soft keyboard, even inside a scrolling page.
   /// Defaults to `false`, leaving the editor unchanged.
   final bool toolbar;
 
@@ -795,41 +797,135 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       ),
     );
 
-    return LdWrapConditional(
-      condition: widget.toolbar,
-      child: field,
-      builder: (context, child) {
-        final toolbarContent = Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => _prepareEditorForToolbarAction(),
-          child: LdMarkdownToolbar(
-            controller: _controller,
-            leading: widget.toolbarLeading,
-            trailing: widget.toolbarTrailing,
-            builder: widget.toolbarBuilder,
-            disabled: widget.disabled,
-          ),
-        );
+    if (!widget.toolbar) return field;
 
-        return LdRawAppBar(
-          positionMode: LdAppBarPositionMode.adaptive,
-          avoidViewInsets: true,
-          attached: true,
-          content: toolbarContent,
-          child: Builder(
-            builder: (context) {
-              final padding = MediaQuery.paddingOf(context);
-              return Padding(
-                padding: EdgeInsets.only(
-                  top: padding.top,
-                  bottom: padding.bottom,
-                ),
-                child: child,
-              );
-            },
-          ),
-        );
-      },
+    if (theme.platform.isMobile) {
+      return _ToolbarOverlayHost(
+        overlayBuilder: _buildMobileOverlay,
+        child: field,
+      );
+    }
+
+    return _buildDesktopToolbar(context, field, theme);
+  }
+
+  Widget _buildToolbarContent(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _prepareEditorForToolbarAction(),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: theme.paddingSize(size: LdSize.s),
+          vertical: theme.paddingSize(size: LdSize.xs),
+        ),
+        child: LdMarkdownToolbar(
+          controller: _controller,
+          leading: widget.toolbarLeading,
+          trailing: widget.toolbarTrailing,
+          builder: widget.toolbarBuilder,
+          disabled: widget.disabled,
+        ),
+      ),
+    );
+  }
+
+  BoxDecoration _toolbarDecoration(LdTheme theme, {required bool top}) {
+    final border = BorderSide(color: theme.border, width: theme.borderWidth);
+    return BoxDecoration(
+      color: theme.surface,
+      border: Border(
+        top: top ? BorderSide.none : border,
+        bottom: top ? border : BorderSide.none,
+      ),
+    );
+  }
+
+  /// Top-pinned wrapping toolbar for desktop, laid out inside the editor.
+  ///
+  /// Nested [LdRawAppBar]s inherit safe-area padding and metrics from an
+  /// ancestor [LdAppBar]. That is wrong for a toolbar embedded inside page
+  /// content (the editor already sits below the page app bar), so isolate the
+  /// bar from an ancestor app bar when present.
+  Widget _buildDesktopToolbar(
+    BuildContext context,
+    Widget field,
+    LdTheme theme,
+  ) {
+    final hasAncestorAppBar = ldAppBarParentMetrics(context) != null;
+    final bar = LdRawAppBar(
+      positionMode: LdAppBarPositionMode.adaptive,
+      avoidViewInsets: true,
+      attached: true,
+      outsideDecoration: _toolbarDecoration(theme, top: true),
+      content: _buildToolbarContent(context),
+      child: Builder(
+        builder: (context) {
+          final metrics = ldAppBarParentMetrics(context);
+          final topInset = metrics?.maximumSize.top ?? 0;
+          return Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: field,
+          );
+        },
+      ),
+    );
+    if (!hasAncestorAppBar) return bar;
+    final mediaQuery = MediaQuery.of(context);
+    return MediaQuery(
+      data: mediaQuery.copyWith(
+        padding: mediaQuery.padding.copyWith(top: 0, bottom: 0),
+      ),
+      child: Provider<LdAppBarMetrics?>.value(value: null, child: bar),
+    );
+  }
+
+  /// Bottom-pinned toolbar for mobile, rendered in the overlay so it stays
+  /// attached to the viewport and above the soft keyboard even when the editor
+  /// sits inside a scrolling page.
+  Widget _buildMobileOverlay(BuildContext overlayContext) {
+    final theme = LdTheme.of(overlayContext, listen: true);
+    return Positioned.fill(
+      child: LdRawAppBar(
+        positionMode: LdAppBarPositionMode.bottom,
+        avoidViewInsets: true,
+        attached: true,
+        outsideDecoration: _toolbarDecoration(theme, top: false),
+        content: _buildToolbarContent(overlayContext),
+        child: const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+class _ToolbarOverlayHost extends StatefulWidget {
+  const _ToolbarOverlayHost({
+    required this.child,
+    required this.overlayBuilder,
+  });
+
+  final Widget child;
+  final WidgetBuilder overlayBuilder;
+
+  @override
+  State<_ToolbarOverlayHost> createState() => _ToolbarOverlayHostState();
+}
+
+class _ToolbarOverlayHostState extends State<_ToolbarOverlayHost> {
+  final OverlayPortalController _controller = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.show();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OverlayPortal(
+      controller: _controller,
+      overlayChildBuilder: (context) => widget.overlayBuilder(context),
+      child: widget.child,
     );
   }
 }

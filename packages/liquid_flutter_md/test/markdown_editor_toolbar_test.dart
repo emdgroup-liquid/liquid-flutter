@@ -22,9 +22,10 @@ Widget _withTheme(
         DefaultWidgetsLocalizations.delegate,
         LiquidLocalizations.delegate,
       ],
-      home: mediaQuery == null
-          ? scaffold
-          : MediaQuery(data: mediaQuery, child: scaffold),
+      builder: (context, child) => mediaQuery == null
+          ? child!
+          : MediaQuery(data: mediaQuery, child: child!),
+      home: scaffold,
     ),
   );
 }
@@ -262,6 +263,128 @@ void main() {
           reason: 'Bottom toolbar must sit above the soft keyboard inset',
         );
         expect(fixture.focusNode.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'mobile toolbar stays pinned to the viewport above the keyboard in a scrolling page',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final theme = LdTheme()..platform = LdPlatform.ios;
+        final controller = LdMarkdownEditingController(text: 'hello');
+        addTearDown(controller.dispose);
+        var taps = 0;
+
+        Widget build(MediaQueryData mediaQuery) => LdThemeProvider(
+          theme: theme,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              DefaultMaterialLocalizations.delegate,
+              DefaultWidgetsLocalizations.delegate,
+              LiquidLocalizations.delegate,
+            ],
+            builder: (context, child) =>
+                MediaQuery(data: mediaQuery, child: child!),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LdButton(
+                      onPressed: () => taps++,
+                      child: const Text('Behind'),
+                    ),
+                    const SizedBox(height: 80),
+                    LdMarkdownEditor(controller: controller, toolbar: true),
+                    const SizedBox(height: 1000),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        const base = MediaQueryData(size: Size(360, 640));
+        await tester.pumpWidget(build(base));
+        await tester.pump();
+
+        final editorRect = tester.getRect(find.byType(LdMarkdownEditor));
+        final barFinder = find.byKey(const Key('appbar_frame_inside_bottom'));
+        final barRect = tester.getRect(barFinder);
+        expect(
+          barRect.top,
+          greaterThan(editorRect.bottom),
+          reason:
+              'Toolbar must be pinned to the viewport, not the editor bounds',
+        );
+        expect(barRect.bottom, lessThanOrEqualTo(640));
+
+        await tester.tap(find.text('Behind'));
+        await tester.pump();
+        expect(taps, 1, reason: 'Toolbar overlay must not block page content');
+
+        await tester.pumpWidget(
+          build(base.copyWith(viewInsets: const EdgeInsets.only(bottom: 260))),
+        );
+        await tester.pump();
+        final raisedRect = tester.getRect(barFinder);
+        expect(
+          raisedRect.bottom,
+          closeTo(640 - 260, 1),
+          reason: 'Toolbar must sit above the soft keyboard inset',
+        );
+      },
+    );
+
+    testWidgets(
+      'desktop toolbar ignores ancestor app bar padding and offsets',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1000, 700));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final theme = LdTheme()..platform = LdPlatform.macos;
+        final controller = LdMarkdownEditingController(text: 'hello');
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          LdThemeProvider(
+            theme: theme,
+            child: MaterialApp(
+              localizationsDelegates: const [
+                DefaultMaterialLocalizations.delegate,
+                DefaultWidgetsLocalizations.delegate,
+                LiquidLocalizations.delegate,
+              ],
+              home: LdScaffold(
+                body: LdAppBar(
+                  title: const Text('Page'),
+                  child: LdScaffoldBody(
+                    children: [
+                      LdMarkdownEditor(
+                        controller: controller,
+                        toolbar: true,
+                        minLines: 6,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final editorRect = tester.getRect(find.byType(LdMarkdownEditor));
+        final barRect = tester.getRect(
+          find.byKey(const Key('appbar_frame_inside_top')),
+        );
+        final fieldRect = tester.getRect(find.byType(TextField));
+        expect(barRect.top, closeTo(editorRect.top, 0.5));
+        expect(fieldRect.top, greaterThanOrEqualTo(barRect.bottom));
+        expect(fieldRect.top - editorRect.top, lessThan(70));
       },
     );
   });
@@ -884,6 +1007,15 @@ void main() {
   });
 
   group('LdMarkdownEditor toolbar dialogs', () {
+    testWidgets('mobile toolbar overlay opens insert dialogs', (tester) async {
+      await pumpEditor(tester, platform: LdPlatform.ios, toolbar: true);
+
+      await tester.tap(_toolbarButton('Link'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Insert link'), findsOneWidget);
+    });
+
     final confirmCases =
         <
           ({
