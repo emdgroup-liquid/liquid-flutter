@@ -183,6 +183,30 @@ void main() {
     return notifications;
   }
 
+  Future<void> pumpNoPortalTree(
+    WidgetTester tester,
+    _Harness h, {
+    required LdNotificationsController notifications,
+    bool withProvider = true,
+  }) async {
+    Widget child = const SizedBox.shrink();
+    if (withProvider) {
+      child = LdFeedbackProvider(controller: h.controller, child: child);
+    }
+    await tester.pumpWidget(
+      LdNotificationProvider(
+        notifier: notifications,
+        child: LdThemeProvider(
+          feedbackBackend: h.coreBackend,
+          feedbackConfig: h.config,
+          child: child,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
   group('LdFeedbackProvider default mapper', () {
     testWidgets(
       'generic cue plays sound + paired haptic only, no duplicate UI event',
@@ -504,6 +528,213 @@ void main() {
     );
 
     testWidgets(
+      'notification direct haptic without portal routes through composite once and honors controller toggle',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final notifications = LdNotificationsController(
+          debugLabel: 'provider-no-portal',
+        );
+        addTearDown(notifications.dispose);
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+
+        h.controller.hapticsEnabled = false;
+        notifications.addNotification(
+          LdNotification(
+            message: 'muted',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.controller.hapticsEnabled = true;
+        notifications.addNotification(
+          LdNotification(
+            message: 'rigid',
+            type: LdNotificationType.info,
+            duration: null,
+            haptics: HapticsType.rigid,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+        expect(h.core.hapticConfigs.single.hapticsEnabled, isTrue);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'notification direct haptic without portal is silenced by global feedbackConfig opt-out',
+      (tester) async {
+        final h = _Harness(
+          config: const LdFeedbackConfig(hapticsEnabled: false),
+        );
+        addTearDown(h.controller.dispose);
+        final notifications = LdNotificationsController(
+          debugLabel: 'provider-no-portal-opt-out',
+        );
+        addTearDown(notifications.dispose);
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+
+        notifications.addNotification(
+          LdNotification(
+            message: 'warning',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'notification direct haptic without portal is suppressed while backgrounded',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final notifications = LdNotificationsController(
+          debugLabel: 'provider-no-portal-background',
+        );
+        addTearDown(notifications.dispose);
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+
+        setAppLifecycleState(AppLifecycleState.paused);
+        notifications.addNotification(
+          LdNotification(
+            message: 'background',
+            type: LdNotificationType.info,
+            duration: null,
+            haptics: HapticsType.rigid,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        setAppLifecycleState(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+
+        notifications.addNotification(
+          LdNotification(
+            message: 'resumed',
+            type: LdNotificationType.success,
+            duration: null,
+            haptics: HapticsType.success,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.success]);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'unmounting LdFeedbackProvider reverts notifications to the theme dispatcher',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final notifications = LdNotificationsController(
+          debugLabel: 'provider-unmount',
+        );
+        addTearDown(notifications.dispose);
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+
+        notifications.addNotification(
+          LdNotification(
+            message: 'mounted',
+            type: LdNotificationType.info,
+            duration: null,
+            haptics: HapticsType.rigid,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.controller.hapticsEnabled = false;
+        notifications.addNotification(
+          LdNotification(
+            message: 'controller muted',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+
+        await pumpNoPortalTree(
+          tester,
+          h,
+          notifications: notifications,
+          withProvider: false,
+        );
+        notifications.addNotification(
+          LdNotification(
+            message: 'theme fallback',
+            type: LdNotificationType.success,
+            duration: null,
+            haptics: HapticsType.success,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid, HapticsType.success]);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'pre-mount notification flushes through the provider composite once without replay',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final notifications = LdNotificationsController(
+          debugLabel: 'provider-pre-mount',
+        );
+        addTearDown(notifications.dispose);
+
+        notifications.addNotification(
+          LdNotification(
+            message: 'pre-mount',
+            type: LdNotificationType.info,
+            duration: null,
+            haptics: HapticsType.rigid,
+          ),
+        );
+        expect(h.core.haptics, isEmpty);
+
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+        expect(h.core.hapticConfigs.single.hapticsEnabled, isTrue);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await pumpNoPortalTree(tester, h, notifications: notifications);
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.rigid]);
+      },
+    );
+
+    testWidgets(
       'falls back to default HapticFeedbackBackend when no ancestor exists',
       (tester) async {
         final h = _Harness();
@@ -553,53 +784,51 @@ void main() {
       },
     );
 
-    testWidgets(
-      'inner haptics ignore outer controller gating and disposal',
-      (tester) async {
-        final h = _NestedHarness();
-        addTearDown(h.dispose);
-        await h.pump(tester);
+    testWidgets('inner haptics ignore outer controller gating and disposal', (
+      tester,
+    ) async {
+      final h = _NestedHarness();
+      addTearDown(h.dispose);
+      await h.pump(tester);
 
-        h.outerController.hapticsEnabled = false;
-        h.outerController.soundsEnabled = false;
-        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
-        await tester.pump();
+      h.outerController.hapticsEnabled = false;
+      h.outerController.soundsEnabled = false;
+      await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
+      await tester.pump();
 
-        expect(h.innerSound.playedKeys, hasLength(1));
-        expect(h.innerSound.playedKeys.single, startsWith('tap_'));
-        expect(h.outerSound.playedKeys, isEmpty);
-        expect(h.core.haptics, [HapticsType.light]);
-        expect(h.core.events, isEmpty);
+      expect(h.innerSound.playedKeys, hasLength(1));
+      expect(h.innerSound.playedKeys.single, startsWith('tap_'));
+      expect(h.outerSound.playedKeys, isEmpty);
+      expect(h.core.haptics, [HapticsType.light]);
+      expect(h.core.events, isEmpty);
 
-        h.core.clear();
-        h.outerController.dispose();
-        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
-        await tester.pump();
+      h.core.clear();
+      h.outerController.dispose();
+      await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
+      await tester.pump();
 
-        expect(h.core.events, [LdFeedbackEvent.selection]);
-        expect(h.core.haptics, isEmpty);
-      },
-    );
+      expect(h.core.events, [LdFeedbackEvent.selection]);
+      expect(h.core.haptics, isEmpty);
+    });
 
-    testWidgets(
-      'outer explicit hapticBackend propagates to nested providers',
-      (tester) async {
-        final override = RecordingFeedbackBackend();
-        final h = _NestedHarness(outerHapticBackend: override);
-        addTearDown(h.dispose);
-        await h.pump(tester);
+    testWidgets('outer explicit hapticBackend propagates to nested providers', (
+      tester,
+    ) async {
+      final override = RecordingFeedbackBackend();
+      final h = _NestedHarness(outerHapticBackend: override);
+      addTearDown(h.dispose);
+      await h.pump(tester);
 
-        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
-        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
-        await tester.pump();
+      await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
+      await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
+      await tester.pump();
 
-        expect(override.haptics, [HapticsType.light]);
-        expect(override.events, [LdFeedbackEvent.selection]);
-        expect(h.core.haptics, isEmpty);
-        expect(h.core.events, isEmpty);
-        expect(h.innerSound.playedKeys, hasLength(1));
-      },
-    );
+      expect(override.haptics, [HapticsType.light]);
+      expect(override.events, [LdFeedbackEvent.selection]);
+      expect(h.core.haptics, isEmpty);
+      expect(h.core.events, isEmpty);
+      expect(h.innerSound.playedKeys, hasLength(1));
+    });
 
     testWidgets('inner explicit hapticBackend overrides the outer override', (
       tester,
@@ -842,12 +1071,7 @@ void main() {
               initialPeek: false,
               endActionPane: LdSlideActionPane(
                 threshold: 1.0,
-                actions: [
-                  LdSlideAction(
-                    label: 'Archive',
-                    onTriggered: (_) {},
-                  ),
-                ],
+                actions: [LdSlideAction(label: 'Archive', onTriggered: (_) {})],
               ),
               child: const LdListItem(title: Text('Item')),
             ),
@@ -886,10 +1110,7 @@ void main() {
       (tester) async {
         final h = _Harness();
         addTearDown(h.controller.dispose);
-        final items = [
-          _ReorderItem(1, 'Alpha'),
-          _ReorderItem(2, 'Beta'),
-        ];
+        final items = [_ReorderItem(1, 'Alpha'), _ReorderItem(2, 'Beta')];
         final paginator = LdPaginator<_ReorderItem, int>.fromList(items);
         addTearDown(paginator.dispose);
         await pumpChild(
@@ -900,9 +1121,8 @@ void main() {
             child: LdListConfigProvider<_ReorderItem, int>(
               config: LdListConfig<_ReorderItem, int>(
                 paginator: paginator,
-                itemBuilder: (context, item, index) => LdListItem(
-                  title: Text(item.value.label),
-                ),
+                itemBuilder: (context, item, index) =>
+                    LdListItem(title: Text(item.value.label)),
               ),
               child: LdListReorderScope<_ReorderItem, int>(
                 onReorder: (_, _, _) async {},
@@ -961,12 +1181,7 @@ void main() {
             initialPeek: false,
             endActionPane: LdSlideActionPane(
               threshold: 1.0,
-              actions: [
-                LdSlideAction(
-                  label: 'Archive',
-                  onTriggered: (_) {},
-                ),
-              ],
+              actions: [LdSlideAction(label: 'Archive', onTriggered: (_) {})],
             ),
             child: const LdListItem(title: Text('Item')),
           ),

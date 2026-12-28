@@ -7,6 +7,25 @@ import '../theme/theme.dart';
 import 'feedback_backend.dart';
 import 'feedback_config.dart';
 
+/// Dispatches a direct [HapticsType] primitive through [backend] with [config].
+///
+/// Internal helper shared by context-aware feedback scopes and the notification
+/// controller. It preserves the chosen intensity, bypasses event-to-cue/sound
+/// mapping, and swallows backend failures (logging in debug builds).
+Future<void> ldDispatchDirectHapticWithBackend(
+  LdFeedbackBackend backend,
+  HapticsType type,
+  LdFeedbackConfig config,
+) async {
+  try {
+    await backend.playHaptic(type, config);
+  } catch (error, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('LdFeedback: failed to play direct haptic $type: $error\n$stackTrace');
+    }
+  }
+}
+
 /// Dispatches a direct [HapticsType] primitive through the active feedback
 /// backend, resolving backend and configuration from [context].
 ///
@@ -31,33 +50,23 @@ Future<void> ldDispatchDirectHaptic(
     hapticsEnabled: themeConfig.hapticsEnabled && hapticsEnabled,
   );
 
-  try {
-    await backend.playHaptic(type, effectiveConfig);
-  } catch (error, stackTrace) {
-    if (kDebugMode) {
-      debugPrint('LdFeedback: failed to play direct haptic $type: $error\n$stackTrace');
-    }
-  }
+  await ldDispatchDirectHapticWithBackend(backend, type, effectiveConfig);
 }
 
-/// Dispatches a direct [HapticsType] primitive without a [BuildContext] using
-/// the default [HapticFeedbackBackend].
+/// Dispatches a direct [HapticsType] primitive without active feedback scopes
+/// using the default [HapticFeedbackBackend].
 ///
-/// Used by [LdNotificationsController] when no portal has registered a
-/// context-aware dispatcher. It preserves the chosen intensity, bypasses
-/// event-to-cue/sound mapping, and swallows failures (logging in debug builds).
+/// Used by [LdNotificationsController] only when no feedback scope registered a
+/// dispatcher by the time a pre-mount notification is flushed. It preserves the
+/// chosen intensity, bypasses event-to-cue/sound mapping, and swallows failures
+/// (logging in debug builds).
 Future<void> ldDispatchDirectHapticFallback(
   HapticsType type, {
   bool hapticsEnabled = true,
 }) async {
-  try {
-    await const HapticFeedbackBackend().playHaptic(
-      type,
-      LdFeedbackConfig(hapticsEnabled: hapticsEnabled),
-    );
-  } catch (error, stackTrace) {
-    if (kDebugMode) {
-      debugPrint('LdFeedback: failed to play direct haptic $type: $error\n$stackTrace');
-    }
-  }
+  await ldDispatchDirectHapticWithBackend(
+    const HapticFeedbackBackend(),
+    type,
+    LdFeedbackConfig(hapticsEnabled: hapticsEnabled),
+  );
 }

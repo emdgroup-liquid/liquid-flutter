@@ -58,8 +58,90 @@ class LdFeedbackProvider extends StatelessWidget {
       mapper: mapper ?? defaultLdFeedbackMapper,
       hapticBackend: _resolveHapticBackend(context),
     );
-    return Provider<LdFeedbackBackend>.value(value: backend, child: child);
+    return Provider<LdFeedbackBackend>.value(
+      value: backend,
+      child: _LdFeedbackNotificationBinding(backend: backend, child: child),
+    );
   }
+}
+
+/// Registers a context-free notification haptic dispatcher for [LdFeedbackProvider]
+/// while mounted, so notifications without a portal still route through the
+/// provider's composite backend and controller toggles.
+class _LdFeedbackNotificationBinding extends StatefulWidget {
+  const _LdFeedbackNotificationBinding({
+    required this.backend,
+    required this.child,
+  });
+
+  final LdFeedbackBackend backend;
+  final Widget child;
+
+  @override
+  State<_LdFeedbackNotificationBinding> createState() =>
+      _LdFeedbackNotificationBindingState();
+}
+
+class _LdFeedbackNotificationBindingState
+    extends State<_LdFeedbackNotificationBinding> {
+  LdNotificationsController? _notificationController;
+  late final LdNotificationHapticDispatcher _dispatcher = _dispatchHaptic;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncNotificationDispatcher();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LdFeedbackNotificationBinding oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncNotificationDispatcher();
+  }
+
+  void _syncNotificationDispatcher() {
+    final controller = LdNotificationsController.maybeOf(context);
+    if (identical(controller, _notificationController)) {
+      return;
+    }
+    _notificationController?.detachNotificationHapticDispatcher(_dispatcher);
+    _notificationController = controller;
+    controller?.attachNotificationHapticDispatcher(_dispatcher);
+  }
+
+  void _dispatchHaptic(HapticsType type, bool foreground) {
+    if (!mounted) {
+      return;
+    }
+    unawaited(_playHaptic(type, foreground));
+  }
+
+  Future<void> _playHaptic(HapticsType type, bool foreground) async {
+    final themeConfig =
+        LdTheme.maybeOf(context)?.feedbackConfig ?? const LdFeedbackConfig();
+    final effectiveConfig = themeConfig.copyWith(
+      hapticsEnabled: themeConfig.hapticsEnabled && foreground,
+    );
+    try {
+      await widget.backend.playHaptic(type, effectiveConfig);
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+          'LdFeedback: failed to play notification haptic $type: $error\n$stackTrace',
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _notificationController?.detachNotificationHapticDispatcher(_dispatcher);
+    _notificationController = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _CompositeFeedbackBackend implements LdFeedbackBackend {

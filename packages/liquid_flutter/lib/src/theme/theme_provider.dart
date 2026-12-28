@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 import 'package:provider/provider.dart';
 
 enum LdThemeBrightnessMode {
@@ -87,6 +88,9 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   LdTheme get _theme => widget.theme ?? _createdTheme!;
 
   late LdFeedbackBackend _feedbackBackend;
+
+  LdNotificationsController? _notificationController;
+  late final LdNotificationHapticDispatcher _notificationDispatcher = _dispatchNotificationHaptic;
 
   /// Underlying theme feedback config preserved while [widget.feedbackConfig]
   /// overrides it.
@@ -268,8 +272,42 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncNotificationDispatcher();
+  }
+
+  void _syncNotificationDispatcher() {
+    final controller = LdNotificationsController.maybeOf(context);
+    if (identical(controller, _notificationController)) {
+      return;
+    }
+    _notificationController?.detachNotificationHapticDispatcher(_notificationDispatcher);
+    _notificationController = controller;
+    controller?.attachNotificationHapticDispatcher(_notificationDispatcher);
+  }
+
+  void _dispatchNotificationHaptic(HapticsType type, bool foreground) {
+    if (!mounted) {
+      return;
+    }
+    final themeConfig = _theme.feedbackConfig;
+    final effectiveConfig = themeConfig.copyWith(
+      hapticsEnabled: themeConfig.hapticsEnabled && foreground,
+    );
+    unawaited(
+      ldDispatchDirectHapticWithBackend(
+        _feedbackBackend,
+        type,
+        effectiveConfig,
+      ),
+    );
+  }
+
+  @override
   void didUpdateWidget(covariant LdThemeProvider oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncNotificationDispatcher();
 
     if (oldWidget.theme != widget.theme) {
       oldWidget.theme?.removeListener(themeChanged);
@@ -312,6 +350,8 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
 
   @override
   void dispose() {
+    _notificationController?.detachNotificationHapticDispatcher(_notificationDispatcher);
+    _notificationController = null;
     _theme.removeListener(themeChanged);
     WidgetsBinding.instance.removeObserver(this);
     _windowMaximizedSubscription?.cancel();

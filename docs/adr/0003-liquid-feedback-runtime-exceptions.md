@@ -52,20 +52,27 @@ No other service may take these exceptions.
    call time.
 
 All other state and services follow the standard rules. In particular,
-notification haptic dispatch is owned by `LdNotificationsController`:
-`addNotification` dispatches `notification.haptics` synchronously through a
-context-free direct-haptic callback when a mounted portal has registered one,
-or through the default core direct primitive when none is registered. The
-controller never accepts a `BuildContext`, stores no service instance, and
-retains no pending/one-time dispatch tracking state; app foreground state is
-captured at add time and backgrounded notifications are dispatched with
-haptics disabled rather than replayed. `LdNotificationPortal` is stateful and
-registers its context-free dispatcher from `didChangeDependencies`—never
-during build—resolving the active backend, theme configuration, and any
-`liquid_feedback` provider from its live `BuildContext` at invocation time; it
-detaches the dispatcher on dispose or controller change. No top-level mutable
-state is involved, and the portal State retains only the controller reference
-needed to detach its dispatcher.
+notification haptic dispatch is owned by `LdNotificationsController` through
+context-free callbacks registered by active feedback scopes:
+`LdThemeProvider`, `LdFeedbackProvider`, and `LdNotificationPortal` each
+register a dispatcher from widget lifecycle callbacks—never during build—and
+detach it on dispose or controller change, with the most recently registered
+scope winning. Theme and feedback-provider dispatchers use their live backend
+and the current `LdTheme.feedbackConfig` composed with the add-time foreground
+flag (preserving the direct `HapticsType` primitive and bypassing sound
+mappers); the portal dispatcher resolves the active backend, theme
+configuration, and any `liquid_feedback` composite from its live
+`BuildContext` at invocation time. `addNotification` invokes the most recently
+registered dispatcher synchronously when one exists. When no dispatcher is
+registered at add time, the haptic and add-time foreground flag are queued
+until a single post-frame flush: the flush dispatches through a dispatcher
+attached in that frame, or falls back to the default core direct primitive only
+when no active feedback plumbing exists. The pre-mount queue is cleared on
+flush and dispose, and no dispatched-history tracking or other notification
+dispatch state is retained; backgrounded notifications carry disabled config
+and are never replayed on resume. The controller never accepts a
+`BuildContext` and stores no service instance. No top-level mutable state is
+involved.
 
 ## Consequences
 

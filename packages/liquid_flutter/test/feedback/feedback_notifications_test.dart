@@ -66,6 +66,34 @@ Widget _app({
   );
 }
 
+Widget _appWithoutPortal({
+  required Widget Function(BuildContext context) builder,
+  LdFeedbackBackend? backend,
+  LdFeedbackConfig config = const LdFeedbackConfig(),
+  LdTheme? theme,
+  LdNotificationsController? notifier,
+}) {
+  // Documented root order: LdNotificationProvider sits above LdThemeProvider.
+  return LdNotificationProvider(
+    notifier: notifier,
+    child: LdThemeProvider(
+      theme: theme,
+      feedbackBackend: backend,
+      feedbackConfig: config,
+      child: MaterialApp(
+        localizationsDelegates: const [
+          DefaultMaterialLocalizations.delegate,
+          DefaultWidgetsLocalizations.delegate,
+          LiquidLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: Builder(builder: builder),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -270,8 +298,7 @@ void main() {
     expect(backend.haptics, [HapticsType.success]);
   });
 
-  testWidgets(
-      'notifications added before portal mount fall back to the default primitive and do not replay when the portal mounts',
+  testWidgets('notifications added before mount flush once through the active backend after mount without replay',
       (tester) async {
     final backend = _RecordingBackend();
     final controller = LdNotificationsController(debugLabel: 'pre-mount');
@@ -287,8 +314,10 @@ void main() {
         duration: null,
       ),
     );
-    await tester.pump();
-    expect(hapticCalls, ['rigid']);
+    // Pre-mount haptics stay queued until the post-frame flush, not the
+    // default platform channel fallback.
+    expect(hapticCalls, isEmpty);
+    expect(backend.haptics, isEmpty);
 
     await tester.pumpWidget(
       _app(
@@ -299,12 +328,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Mounted portal must not replay the notification dispatched before mount.
     expect(backend.events, isEmpty);
-    expect(backend.haptics, isEmpty);
-    expect(hapticCalls, ['rigid']);
+    expect(backend.haptics, [HapticsType.rigid]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+    expect(hapticCalls, isEmpty);
 
-    // Rebuilding the portal must not replay the pre-mount notification haptic.
+    // Rebuilding the portal/theme/provider tree must not replay the pre-mount
+    // notification haptic.
     await tester.pumpWidget(
       _app(
         backend: backend,
@@ -313,10 +343,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(backend.haptics, isEmpty);
-    expect(hapticCalls, ['rigid']);
+    expect(backend.haptics, [HapticsType.rigid]);
+    expect(hapticCalls, isEmpty);
 
-    // Unmounting and remounting the portal must not replay it either.
+    // Unmounting and remounting the whole feedback stack must not replay it.
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
     await tester.pumpWidget(
@@ -327,14 +357,204 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(backend.haptics, isEmpty);
-    expect(hapticCalls, ['rigid']);
+    expect(backend.haptics, [HapticsType.rigid]);
+    expect(hapticCalls, isEmpty);
 
     controller.warning('Added after mount', duration: null);
 
     expect(backend.events, isEmpty);
-    expect(backend.haptics, [HapticsType.warning]);
-    expect(hapticCalls, ['rigid']);
+    expect(backend.haptics, [HapticsType.rigid, HapticsType.warning]);
+    expect(hapticCalls, isEmpty);
+  });
+
+  group('theme provider dispatches notification haptics without a portal', () {
+    testWidgets('active backend receives chosen intensity once without events or sound', (tester) async {
+      final backend = _RecordingBackend();
+      final controller = LdNotificationsController(debugLabel: 'theme-only');
+      addTearDown(controller.dispose);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          backend: backend,
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller.addNotification(
+        LdNotification(
+          message: 'No portal',
+          type: LdNotificationType.info,
+          haptics: HapticsType.rigid,
+          duration: null,
+        ),
+      );
+
+      // Synchronous dispatch through the mounted theme scope.
+      expect(backend.events, isEmpty);
+      expect(backend.haptics, [HapticsType.rigid]);
+      expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+      expect(hapticCalls, isEmpty);
+
+      await tester.pumpAndSettle();
+      expect(backend.haptics, [HapticsType.rigid]);
+      expect(hapticCalls, isEmpty);
+    });
+
+    testWidgets('global feedbackConfig opt-out silences the default backend without a portal', (tester) async {
+      final theme = LdTheme()..platform = LdPlatform.ios;
+      final controller = LdNotificationsController(debugLabel: 'theme-opt-out');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          theme: theme,
+          config: const LdFeedbackConfig(hapticsEnabled: false),
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller.success('Saved', duration: null);
+      await tester.pumpAndSettle();
+
+      expect(hapticCalls, isEmpty);
+    });
+
+    testWidgets('active backend receives disabled config for global opt-out without a portal', (tester) async {
+      final backend = _RecordingBackend();
+      final controller = LdNotificationsController(debugLabel: 'theme-opt-out-backend');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          backend: backend,
+          config: const LdFeedbackConfig(hapticsEnabled: false),
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller.warning('Opted out', duration: null);
+
+      expect(backend.events, isEmpty);
+      expect(backend.haptics, [HapticsType.warning]);
+      expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
+      expect(hapticCalls, isEmpty);
+    });
+
+    testWidgets('backgrounded adds use disabled config and produce no platform calls without a portal', (tester) async {
+      final theme = LdTheme()..platform = LdPlatform.ios;
+      final backend = _RecordingBackend();
+      final controller = LdNotificationsController(debugLabel: 'theme-background');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          theme: theme,
+          backend: backend,
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+      controller.warning('Background warning', duration: null);
+      await tester.pumpAndSettle();
+
+      expect(backend.events, isEmpty);
+      expect(backend.haptics, [HapticsType.warning]);
+      expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
+      expect(hapticCalls, isEmpty);
+    });
+
+    testWidgets('backgrounded adds with the default backend produce no platform calls without a portal',
+        (tester) async {
+      final theme = LdTheme()..platform = LdPlatform.ios;
+      final controller = LdNotificationsController(debugLabel: 'theme-background-default');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          theme: theme,
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+      controller.warning('Background warning', duration: null);
+      await tester.pumpAndSettle();
+
+      expect(hapticCalls, isEmpty);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(hapticCalls, isEmpty);
+    });
+
+    testWidgets('notification changes do not rebuild the theme subtree without a portal', (tester) async {
+      final backend = _RecordingBackend();
+      final controller = LdNotificationsController(debugLabel: 'theme-no-rebuild');
+      addTearDown(controller.dispose);
+      var builds = 0;
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          backend: backend,
+          notifier: controller,
+          builder: (context) {
+            builds++;
+            return const SizedBox();
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(builds, 1);
+
+      controller.success('No rebuild', duration: null);
+      await tester.pumpAndSettle();
+      expect(builds, 1);
+      expect(backend.haptics, [HapticsType.success]);
+    });
+
+    testWidgets('pre-mount notification respects theme opt-out after mount', (tester) async {
+      final theme = LdTheme()..platform = LdPlatform.ios;
+      final controller = LdNotificationsController(debugLabel: 'pre-mount-opt-out');
+      addTearDown(controller.dispose);
+
+      controller.addNotification(
+        LdNotification(
+          message: 'Added before mount',
+          type: LdNotificationType.warning,
+          haptics: HapticsType.rigid,
+          duration: null,
+        ),
+      );
+
+      await tester.pumpWidget(
+        _appWithoutPortal(
+          theme: theme,
+          config: const LdFeedbackConfig(hapticsEnabled: false),
+          notifier: controller,
+          builder: (context) => const SizedBox(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(hapticCalls, isEmpty);
+    });
   });
 
   testWidgets('portal rebuilds and remounts do not replay notification haptics', (tester) async {
@@ -550,7 +770,7 @@ void main() {
     expect(backend.haptics, [HapticsType.success, HapticsType.warning]);
   });
 
-  testWidgets('standalone notifications controller dispatches immediately through the default primitive',
+  testWidgets('standalone notifications controller queues haptics and dispatches once through the default primitive',
       (tester) async {
     final controller = LdNotificationsController(debugLabel: 'standalone');
     addTearDown(controller.dispose);
@@ -566,8 +786,13 @@ void main() {
       ),
     );
     expect(controller.notifications, [notification]);
+    // No active scope exists, so dispatch is deferred to the post-frame flush.
+    expect(hapticCalls, isEmpty);
 
     await tester.pump();
+    expect(hapticCalls, ['rigid']);
+
+    await tester.pumpAndSettle();
     expect(hapticCalls, ['rigid']);
 
     // No retained notification haptic state: dismissing and clearing are clean.
