@@ -293,7 +293,7 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
     final currentTabIndex = _closestTabIndex();
 
     if (_lastDraggedTabIndex != currentTabIndex) {
-      LdHaptics.vibrate(HapticsType.heavy);
+      LdFeedback.emit(context, LdFeedbackEvent.indicatorDrag);
       _lastDraggedTabIndex = currentTabIndex;
     }
 
@@ -310,7 +310,7 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
 
   void _onTabTap(int tabIndex) {
     _selectTab(tabIndex);
-    LdHaptics.vibrate(HapticsType.light);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
   }
 
   void _selectTab(int index) {

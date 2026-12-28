@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -198,7 +197,7 @@ class _LdDatePickerModalState extends State<LdDatePickerModal> {
   void viewDate(DateTime date) async {
     _animating = true;
     if (!mounted) return;
-    HapticFeedback.selectionClick();
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
     await _pageController?.animateToPage(
       monthSince0(date),
       duration: const Duration(milliseconds: 300),

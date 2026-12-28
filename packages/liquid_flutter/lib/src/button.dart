@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/preview_wrapper.dart';
@@ -416,10 +415,7 @@ class _LdButtonState extends State<_LdButtonWidget> {
           }
         });
 
-        HapticFeedback.heavyImpact().then((value) async {
-          await Future.delayed(const Duration(milliseconds: 200));
-          HapticFeedback.heavyImpact();
-        });
+        unawaited(LdFeedback.emit(context, LdFeedbackEvent.buttonError));
         await Future.delayed(const Duration(milliseconds: 1500));
 
         if (mounted) {
