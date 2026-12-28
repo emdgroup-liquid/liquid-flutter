@@ -1,3 +1,236 @@
+## 0.0.1-11
+Released on: 12/28/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`enum` LdMarkdownBlockFormat** ([lib/src/markdown_format_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-1144648b323068691d0e1ced45415e0adf20c2824294db50bf510cdfac9a6eb8))
+- ❇️ Enum added: `LdMarkdownBlockFormat`
+
+**`class` LdMarkdownEditingController** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Properties added: `onChanged`, `programmaticMutationRevision`, `formatState`
+- ❇️ Methods added: `toggleBold`, `toggleItalic`, `toggleStrikethrough`, `toggleInlineCode`, `setHeading`, `toggleBulletList`, `toggleOrderedList`, `toggleTaskList`, `toggleBlockquote`, `toggleCodeBlock`, `insertLink`, `insertImage`, `insertTable`, `insertHorizontalRule`, `insertFootnote`, `indent`, `unindent`, `applyHistoryValue`
+
+**`class` LdMarkdownEditor** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Params added in default constructor: `undoController` (named, optional), `toolbar` (named, optional, default: false), `toolbarLeading` (named, optional, default: const <Widget>[]), `toolbarTrailing` (named, optional, default: const <Widget>[]), `toolbarBuilder` (named, optional)
+- ❇️ Properties added: `undoController`, `toolbar`, `toolbarLeading`, `toolbarTrailing`, `toolbarBuilder`
+
+**`class` LdMarkdownFormatState** ([lib/src/markdown_format_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-1144648b323068691d0e1ced45415e0adf20c2824294db50bf510cdfac9a6eb8))
+- ❇️ Class added: `LdMarkdownFormatState`
+
+**`enum` LdMarkdownHeadingState** ([lib/src/markdown_format_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-1144648b323068691d0e1ced45415e0adf20c2824294db50bf510cdfac9a6eb8))
+- ❇️ Enum added: `LdMarkdownHeadingState`
+
+**`enum` LdMarkdownInlineFormat** ([lib/src/markdown_format_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-1144648b323068691d0e1ced45415e0adf20c2824294db50bf510cdfac9a6eb8))
+- ❇️ Enum added: `LdMarkdownInlineFormat`
+
+**`class` LdMarkdownToolbar** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Class added: `LdMarkdownToolbar`
+
+**`typedef` LdMarkdownToolbarBuilder** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Typedef added: `LdMarkdownToolbarBuilder`
+
+**`class` LdMarkdownToolbarButton** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Class added: `LdMarkdownToolbarButton`
+
+**`function` ldMarkdownBlockTextStyle** ([lib/src/markdown_format_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-1144648b323068691d0e1ced45415e0adf20c2824294db50bf510cdfac9a6eb8))
+- ❇️ Function added: `ldMarkdownBlockTextStyle`
+
+#### 👀 Patch changes
+
+**`class` LdMarkdownEditingController** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Property added: `_programmaticMutationRevision`
+- 🔄 Method type changed: `_handleSoftTabBackspace` (`void` → `TextEditingValue?`), `_handleNewlineInserted` (`void` → `TextEditingValue?`)
+- ❇️ Methods added: `_formatStateFrom`, `_canRunCommand`, `_applyProgrammaticValue`, `_toggleInline`, `_applyLineIndent`
+
+**`class` _DocumentLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_DocumentLine`
+
+**`class` _EmptyInlineSpan** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_EmptyInlineSpan`
+
+**`class` _HeadingControl** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Class added: `_HeadingControl`
+
+**`class` _HeadingMenuItem** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Class added: `_HeadingMenuItem`
+
+**`class` _InlineSpanRange** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_InlineSpanRange`
+
+**`class` _LdMarkdownEditorState** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Properties added: `_controllerCallbackSnapshot`, `_lastValidSelection`, `_undoEntries`, `_undoCursor`, `_seenProgrammaticMutationRevision`, `_lastTypingUndoTime`, `_lastEditWasTyping`, `_applyingHistory`, `_historyRequestActive`, `_historyRequestDirection`, `_historyRequestStartText`, `_syncingHostUndoValue`, `_boundUndoController`, `_hostApplyListenersAttached`, `_undoDirection`, `_redoDirection`, `_canUndoHistory`, `_canRedoHistory`
+- ❌ Methods removed: `_indent`, `_unindent`, `_applyLineIndent`, `_wrapSelection`
+- ❇️ Methods added: `_attachController`, `_detachController`, `_isSelectionWithinText`, `_recordValidSelection`, `_effectiveToolbarSelection`, `_prepareEditorForToolbarAction`, `_resetUndoHistoryForController`, `_bindUndoController`, `_unbindUndoController`, `_syncHostUndoValue`, `_handleHostUndoValueChanged`, `_handleHostUndoRequest`, `_handleHostRedoRequest`, `_handleHostUndoApply`, `_handleHostRedoApply`, `_handleControllerHistoryChanged`, `_performUndo`, `_performRedo`, `_applyHistoryMove`, `_handleTextFieldChanged`, `_buildToolbarContent`, `_toolbarDecoration`, `_buildDesktopToolbar`, `_buildMobileOverlay`
+
+**`enum` _ListBlockKind** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Enum added: `_ListBlockKind`
+
+**`class` _MarkdownControllerCallbacks** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Class added: `_MarkdownControllerCallbacks`
+
+**`class` _OpenInlineDelimiter** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_OpenInlineDelimiter`
+
+**`class` _ParsedHeading** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_ParsedHeading`
+
+**`class` _ParsedListLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_ParsedListLine`
+
+**`class` _TextEdit** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Class added: `_TextEdit`
+
+**`class` _ToolbarDivider** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Class added: `_ToolbarDivider`
+
+**`class` _ToolbarOverlayHost** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Class added: `_ToolbarOverlayHost`
+
+**`class` _ToolbarOverlayHostState** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Class added: `_ToolbarOverlayHostState`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-27` to `^23.0.0-29`
+- 📦 Added `lucide_icons_flutter`: with version `^3.1.9`
+- 📦 Added `provider`: with version `^6.0.2`
+
+**`function` _applyLineListTransform** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_applyLineListTransform`
+
+**`function` _applyLinePrefixEdits** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_applyLinePrefixEdits`
+
+**`function` _applyTextEdits** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_applyTextEdits`
+
+**`function` _blockSeparatorAfter** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_blockSeparatorAfter`
+
+**`function` _blockSeparatorBefore** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_blockSeparatorBefore`
+
+**`function` _buildGfmTable** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_buildGfmTable`
+
+**`function` _computeBlockFormatSnapshot** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_computeBlockFormatSnapshot`
+
+**`function` _emptyInlineSpanAtCaret** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_emptyInlineSpanAtCaret`
+
+**`function` _headingLevelForKey** ([lib/src/markdown_editor.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-f40a3d83a11f7f30653e1411eae72ae861ffa8128119dfe76c79f249bb2ba7f1))
+- ❇️ Function added: `_headingLevelForKey`
+
+**`function` _insertBlockText** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_insertBlockText`
+
+**`function` _insertFootnoteCommand** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_insertFootnoteCommand`
+
+**`function` _insertInlineText** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_insertInlineText`
+
+**`function` _insertTableCommand** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_insertTableCommand`
+
+**`function` _isInFencedCode** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_isInFencedCode`
+
+**`function` _isMarkdownWhitespace** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_isMarkdownWhitespace`
+
+**`function` _lineInFences** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineInFences`
+
+**`function` _lineIndexAtOffset** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIndexAtOffset`
+
+**`function` _lineInsideFenceContent** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineInsideFenceContent`
+
+**`function` _lineIntersectsFence** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIntersectsFence`
+
+**`function` _lineIsBlockquote** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIsBlockquote`
+
+**`function` _lineIsBulletList** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIsBulletList`
+
+**`function` _lineIsOrderedList** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIsOrderedList`
+
+**`function` _lineIsTaskList** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_lineIsTaskList`
+
+**`function` _mapOffsetThroughEdits** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_mapOffsetThroughEdits`
+
+**`function` _markdownFencedCodeBlocks** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_markdownFencedCodeBlocks`
+
+**`function` _markdownFencedCodeRanges** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_markdownFencedCodeRanges`
+
+**`function` _markerForEmptyFormats** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_markerForEmptyFormats`
+
+**`function` _parseBlockquoteLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseBlockquoteLine`
+
+**`function` _parseBulletLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseBulletLine`
+
+**`function` _parseHeadingLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseHeadingLine`
+
+**`function` _parseMarkdownInlineSpans** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseMarkdownInlineSpans`
+
+**`function` _parseMarkdownInlineSpansInDocument** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseMarkdownInlineSpansInDocument`
+
+**`function` _parseOrderedLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseOrderedLine`
+
+**`function` _parseTaskLine** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_parseTaskLine`
+
+**`function` _resolveHeadingState** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_resolveHeadingState`
+
+**`function` _selectionInsideFence** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_selectionInsideFence`
+
+**`function` _shortcutHint** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Function added: `_shortcutHint`
+
+**`function` _spanOverlapsFence** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_spanOverlapsFence`
+
+**`function` _splitDocumentLines** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_splitDocumentLines`
+
+**`function` _stripBlockStructure** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_stripBlockStructure`
+
+**`function` _toggleBlockquoteBlock** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_toggleBlockquoteBlock`
+
+**`function` _toggleCodeBlockCommand** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_toggleCodeBlockCommand`
+
+**`function` _toggleListBlock** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_toggleListBlock`
+
+**`function` _tooltipLabel** ([lib/src/markdown_toolbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-ed0633ba8e6d60687097e9bf62bcc66410c18ed21a1c60cf6758fc3de4886599))
+- ❇️ Function added: `_tooltipLabel`
+
+**`function` _touchedDocumentLines** ([lib/src/markdown_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_md/v0.0.1-10..liquid_flutter_md/v0.0.1-11#diff-95e482a0afbe0031185502811443ca1d6f73cad700f63553b989be1ab5b96023))
+- ❇️ Function added: `_touchedDocumentLines`
+
 ## 0.0.1-10
 Released on: 12/26/2026, changelog automatically generated.
 
