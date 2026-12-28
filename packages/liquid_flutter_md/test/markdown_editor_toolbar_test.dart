@@ -338,6 +338,52 @@ void main() {
       },
     );
 
+    testWidgets(
+      'mobile heading popover stays above the software keyboard',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await pumpEditor(
+          tester,
+          platform: LdPlatform.ios,
+          mediaQuery: const MediaQueryData(
+            size: Size(360, 640),
+            viewInsets: EdgeInsets.only(bottom: 300),
+          ),
+        );
+
+        await tester.tap(_toolbarButton('Heading'));
+        await tester.pumpAndSettle();
+
+        final triggerRect = tester.getRect(_toolbarButton('Heading'));
+        final lastItemRect = tester.getRect(find.text('H6'));
+        final popoverRect = tester.getRect(
+          find.byKey(const ValueKey<String>('ld-markdown-heading-menu')),
+        );
+        const keyboardTop = 640 - 300;
+        expect(
+          popoverRect.bottom,
+          lessThanOrEqualTo(keyboardTop),
+          reason: 'Heading menu must not open underneath the keyboard',
+        );
+        expect(
+          popoverRect.top,
+          greaterThanOrEqualTo(0),
+          reason: 'Heading menu must stay within the screen',
+        );
+        expect(
+          lastItemRect.bottom,
+          lessThanOrEqualTo(popoverRect.bottom + 1),
+        );
+        expect(
+          popoverRect.bottom,
+          lessThanOrEqualTo(triggerRect.top),
+          reason: 'Heading menu should flip above the bottom toolbar button',
+        );
+      },
+    );
+
     testWidgets('mobile toolbar fade matches the toolbar surface color', (
       tester,
     ) async {

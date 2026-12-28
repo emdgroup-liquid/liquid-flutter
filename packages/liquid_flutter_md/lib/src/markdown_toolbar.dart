@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_format_state.dart';
@@ -451,6 +453,8 @@ class _HeadingControlState extends State<_HeadingControl> {
       Offset.zero,
     );
     final anchorRect = anchorPosition & info.childSize;
+    final mediaQuery = MediaQuery.of(overlayContext);
+    final insets = mediaQuery.padding + mediaQuery.viewInsets;
 
     final items = <Widget>[
       _HeadingMenuItem(
@@ -469,6 +473,7 @@ class _HeadingControlState extends State<_HeadingControl> {
     ];
 
     final menu = Container(
+      key: const ValueKey<String>('ld-markdown-heading-menu'),
       width: 200,
       padding: EdgeInsets.symmetric(
         vertical: theme.paddingSize(size: LdSize.xs),
@@ -498,7 +503,10 @@ class _HeadingControlState extends State<_HeadingControl> {
         ),
         Positioned.fill(
           child: CustomSingleChildLayout(
-            delegate: _HeadingMenuLayoutDelegate(anchorRect: anchorRect),
+            delegate: _HeadingMenuLayoutDelegate(
+              anchorRect: anchorRect,
+              insets: insets,
+            ),
             child: TextFieldTapRegion(
               child: Semantics(
                 container: true,
@@ -514,9 +522,16 @@ class _HeadingControlState extends State<_HeadingControl> {
 }
 
 class _HeadingMenuLayoutDelegate extends SingleChildLayoutDelegate {
-  const _HeadingMenuLayoutDelegate({required this.anchorRect});
+  const _HeadingMenuLayoutDelegate({
+    required this.anchorRect,
+    required this.insets,
+  });
 
   final Rect anchorRect;
+
+  /// System occlusions (safe areas and keyboard insets) that the menu must
+  /// stay clear of.
+  final EdgeInsets insets;
 
   static const double _gap = 4;
   static const double _margin = 8;
@@ -525,38 +540,44 @@ class _HeadingMenuLayoutDelegate extends SingleChildLayoutDelegate {
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     return BoxConstraints.loose(
       Size(
-        (constraints.maxWidth - _margin * 2).clamp(0, double.infinity),
-        (constraints.maxHeight - _margin * 2).clamp(0, double.infinity),
+        (constraints.maxWidth - insets.horizontal - _margin * 2).clamp(
+          0,
+          double.infinity,
+        ),
+        (constraints.maxHeight - insets.vertical - _margin * 2).clamp(
+          0,
+          double.infinity,
+        ),
       ),
     );
   }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final maxLeft = (size.width - childSize.width - _margin).clamp(
-      _margin,
-      double.infinity,
-    );
-    final left = anchorRect.left.clamp(_margin, maxLeft);
+    final leftEdge = insets.left + _margin;
+    final topEdge = insets.top + _margin;
+    final rightEdge = size.width - insets.right - _margin;
+    final bottomEdge = size.height - insets.bottom - _margin;
+
+    final maxLeft = max(leftEdge, rightEdge - childSize.width);
+    final left = anchorRect.left.clamp(leftEdge, maxLeft);
 
     var top = anchorRect.bottom + _gap;
-    if (top + childSize.height > size.height - _margin) {
+    if (top + childSize.height > bottomEdge) {
       final above = anchorRect.top - _gap - childSize.height;
-      if (above >= _margin) {
+      if (above >= topEdge) {
         top = above;
       } else {
-        top = (size.height - childSize.height - _margin).clamp(
-          _margin,
-          double.infinity,
-        );
+        top = max(topEdge, bottomEdge - childSize.height);
       }
     }
+    top = top.clamp(topEdge, max(topEdge, bottomEdge - childSize.height));
     return Offset(left, top);
   }
 
   @override
   bool shouldRelayout(_HeadingMenuLayoutDelegate oldDelegate) =>
-      oldDelegate.anchorRect != anchorRect;
+      oldDelegate.anchorRect != anchorRect || oldDelegate.insets != insets;
 }
 
 class _HeadingMenuItem extends StatelessWidget {
