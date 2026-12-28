@@ -515,8 +515,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onDragEnd(DragEndDetails details) {
     if (!mounted) return;
-    if (widget.disabled) return;
-    _emitFeedback(LdFeedbackEvent.sliderComplete);
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDragging = false;
       _prevStepIndex = null;
@@ -579,8 +580,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onLowDragEnd(DragEndDetails details) {
     if (!mounted) return;
-    if (widget.disabled) return;
-    _emitFeedback(LdFeedbackEvent.sliderComplete);
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingLow = false;
       _prevLowStepIndex = null;
@@ -642,8 +644,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onHighDragEnd(DragEndDetails details) {
     if (!mounted) return;
-    if (widget.disabled) return;
-    _emitFeedback(LdFeedbackEvent.sliderComplete);
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingHigh = false;
       _prevHighStepIndex = null;
@@ -732,8 +735,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onRangeDragEnd(DragEndDetails details) {
     if (!mounted) return;
-    if (widget.disabled) return;
-    _emitFeedback(LdFeedbackEvent.sliderComplete);
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingRange = false;
       _rangeDragAnchorLow = null;
@@ -1022,7 +1026,9 @@ class _LdSliderState extends State<LdSlider> {
 
                             // Fill drag overlay (allowRangeDrag, vertical)
                             // Rendered BEFORE handles so handles are above in Z-order.
-                            if (widget.allowRangeDrag && !widget.disabled && fillHitHeight > 0)
+                            if (widget.allowRangeDrag &&
+                                (!widget.disabled || _isDraggingLow || _isDraggingHigh || _isDraggingRange) &&
+                                fillHitHeight > 0)
                               Positioned(
                                 top: fillHitTop,
                                 height: fillHitHeight,
@@ -1162,7 +1168,9 @@ class _LdSliderState extends State<LdSlider> {
 
                             // Fill drag overlay (allowRangeDrag, horizontal)
                             // Rendered BEFORE handles so handles are above in Z-order.
-                            if (widget.allowRangeDrag && !widget.disabled && fillHitWidth > 0)
+                            if (widget.allowRangeDrag &&
+                                (!widget.disabled || _isDraggingLow || _isDraggingHigh || _isDraggingRange) &&
+                                fillHitWidth > 0)
                               Positioned(
                                 left: fillHitLeft,
                                 width: fillHitWidth,

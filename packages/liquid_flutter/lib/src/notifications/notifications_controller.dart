@@ -15,9 +15,8 @@ class LdNotificationsController extends ChangeNotifier {
   /// was foregrounded when they were added.
   final List<({LdNotification notification, bool foreground})> _pendingHaptics = [];
 
-  /// Notifications whose haptic primitive has already been dispatched (or was
-  /// observed with no active portal, e.g. standalone/pre-mount), preventing
-  /// replays on rebuilds and remounts.
+  /// Notifications whose haptic primitive has already been handled by an
+  /// active portal/context, preventing replays on rebuilds and remounts.
   final Set<LdNotification> _dispatchedHaptics = {};
 
   LdNotificationsController({this.debugLabel});
@@ -90,19 +89,12 @@ class LdNotificationsController extends ChangeNotifier {
 
   LdNotification addNotification(LdNotification notification) {
     _notifications.add(notification);
-    if (hasListeners) {
-      final lifecycleState = WidgetsBinding.instance.lifecycleState;
-      _pendingHaptics.add((
-        notification: notification,
-        foreground:
-            lifecycleState == null || lifecycleState == AppLifecycleState.resumed,
-      ));
-    } else {
-      // Without an attached listener there is no active feedback plumbing to
-      // evaluate a context-dependent haptic; remember it as handled so a later
-      // portal mount does not replay it.
-      _dispatchedHaptics.add(notification);
-    }
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _pendingHaptics.add((
+      notification: notification,
+      foreground:
+          lifecycleState == null || lifecycleState == AppLifecycleState.resumed,
+    ));
     _safeNotifyListeners();
 
     if (notification.duration != null) {

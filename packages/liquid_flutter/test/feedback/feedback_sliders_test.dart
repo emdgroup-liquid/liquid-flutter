@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _RecordingBackend implements LdFeedbackBackend {
@@ -317,6 +318,95 @@ void main() {
       expect(hapticCalls, isEmpty);
     });
 
+    testWidgets(
+      'mid-drag disable suppresses sliderComplete but still resets drag state and calls onChangeEnd',
+      (tester) async {
+        final backend = _RecordingBackend();
+        double value = 0.0;
+        var changeEndCalls = 0;
+        var disabled = false;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    setOuterState = setState;
+                    return LdSlider(
+                      value: value,
+                      disabled: disabled,
+                      valueFormatter: (_) => 'slider-tooltip',
+                      onChanged: (v) => setState(() => value = v),
+                      onChangeEnd: () => changeEndCalls++,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(find.byType(LdSlider));
+        final gesture = await tester.startGesture(
+          Offset(rect.left + 20, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(20, 0));
+        await tester.pump();
+        expect(find.text('slider-tooltip'), findsOneWidget);
+
+        setOuterState(() => disabled = true);
+        await tester.pump();
+        final eventsBeforeEnd = List<LdFeedbackEvent>.of(backend.events);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(
+          backend.events,
+          eventsBeforeEnd,
+          reason: 'mid-drag disable must suppress sliderComplete',
+        );
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete), isEmpty);
+        expect(changeEndCalls, 1);
+        expect(find.text('slider-tooltip'), findsNothing);
+
+        setOuterState(() => disabled = false);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('slider-tooltip'),
+          findsNothing,
+          reason: 'drag state must not stick after re-enable',
+        );
+
+        final reenabledGesture = await tester.startGesture(
+          tester.getCenter(find.byIcon(LucideIcons.gripVertical)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await reenabledGesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await reenabledGesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.text('slider-tooltip'), findsOneWidget);
+        await reenabledGesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 2);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(changeEndCalls, 2);
+        expect(find.text('slider-tooltip'), findsNothing);
+      },
+    );
+
     testWidgets('global haptics opt-out forwards false config and no raw calls', (tester) async {
       final backend = _RecordingBackend();
       double value = 0.0;
@@ -413,6 +503,256 @@ void main() {
         ),
       );
     });
+
+    testWidgets(
+      'mid-drag disable on low handle suppresses sliderComplete but still resets state and calls onRangeChangeEnd',
+      (tester) async {
+        final backend = _RecordingBackend();
+        double low = 0.2;
+        double high = 0.8;
+        var rangeEndCalls = 0;
+        var disabled = false;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    setOuterState = setState;
+                    return LdSlider.range(
+                      lowValue: low,
+                      highValue: high,
+                      disabled: disabled,
+                      allowRangeDrag: true,
+                      valueFormatter: (v) => 'range-tooltip-${(v * 10).round()}',
+                      onRangeChanged: (l, h) => setState(() {
+                        low = l;
+                        high = h;
+                      }),
+                      onRangeChangeEnd: () => rangeEndCalls++,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(find.byType(LdSlider));
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byIcon(LucideIcons.gripVertical).at(0)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.byType(Text), findsOneWidget);
+
+        setOuterState(() => disabled = true);
+        await tester.pump();
+        final eventsBeforeEnd = List<LdFeedbackEvent>.of(backend.events);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events, eventsBeforeEnd);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete), isEmpty);
+        expect(rangeEndCalls, 1);
+        expect(find.byType(Text), findsNothing);
+
+        setOuterState(() => disabled = false);
+        await tester.pumpAndSettle();
+        expect(find.byType(Text), findsNothing);
+
+        // Re-enabling leaves the slider interactive.
+        final reenabledGesture = await tester.startGesture(
+          Offset(rect.center.dx, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await reenabledGesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await reenabledGesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 2);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(rangeEndCalls, 2);
+      },
+    );
+
+    testWidgets(
+      'mid-drag disable on high handle suppresses sliderComplete but still resets state and calls onRangeChangeEnd',
+      (tester) async {
+        final backend = _RecordingBackend();
+        double low = 0.2;
+        double high = 0.8;
+        var rangeEndCalls = 0;
+        var disabled = false;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    setOuterState = setState;
+                    return LdSlider.range(
+                      lowValue: low,
+                      highValue: high,
+                      disabled: disabled,
+                      valueFormatter: (v) => 'range-tooltip-${(v * 10).round()}',
+                      onRangeChanged: (l, h) => setState(() {
+                        low = l;
+                        high = h;
+                      }),
+                      onRangeChangeEnd: () => rangeEndCalls++,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byIcon(LucideIcons.gripVertical).at(1)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.byType(Text), findsOneWidget);
+
+        setOuterState(() => disabled = true);
+        await tester.pump();
+        final eventsBeforeEnd = List<LdFeedbackEvent>.of(backend.events);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events, eventsBeforeEnd);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete), isEmpty);
+        expect(rangeEndCalls, 1);
+        expect(find.byType(Text), findsNothing);
+
+        setOuterState(() => disabled = false);
+        await tester.pumpAndSettle();
+        expect(find.byType(Text), findsNothing);
+
+        final reenabledGesture = await tester.startGesture(
+          tester.getCenter(find.byIcon(LucideIcons.gripVertical).at(1)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await reenabledGesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.byType(Text), findsOneWidget);
+        await reenabledGesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 2);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(rangeEndCalls, 2);
+      },
+    );
+
+    testWidgets(
+      'mid-drag disable on range fill suppresses sliderComplete but still resets state and calls onRangeChangeEnd',
+      (tester) async {
+        final backend = _RecordingBackend();
+        double low = 0.2;
+        double high = 0.8;
+        var rangeEndCalls = 0;
+        var disabled = false;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    setOuterState = setState;
+                    return LdSlider.range(
+                      lowValue: low,
+                      highValue: high,
+                      disabled: disabled,
+                      allowRangeDrag: true,
+                      valueFormatter: (v) => 'range-tooltip-${(v * 10).round()}',
+                      onRangeChanged: (l, h) => setState(() {
+                        low = l;
+                        high = h;
+                      }),
+                      onRangeChangeEnd: () => rangeEndCalls++,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(find.byType(LdSlider));
+        final gesture = await tester.startGesture(
+          Offset(rect.center.dx, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.byType(Text), findsNWidgets(2));
+
+        setOuterState(() => disabled = true);
+        await tester.pump();
+        final eventsBeforeEnd = List<LdFeedbackEvent>.of(backend.events);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events, eventsBeforeEnd);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete), isEmpty);
+        expect(rangeEndCalls, 1);
+        expect(find.byType(Text), findsNothing);
+
+        setOuterState(() => disabled = false);
+        await tester.pumpAndSettle();
+        expect(find.byType(Text), findsNothing);
+
+        final reenabledGesture = await tester.startGesture(
+          Offset(rect.center.dx, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await reenabledGesture.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(find.byType(Text), findsNWidgets(2));
+        await reenabledGesture.up();
+        await tester.pumpAndSettle();
+
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 2);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(rangeEndCalls, 2);
+      },
+    );
   });
 
   group('LdConfirmationSlider feedback', () {

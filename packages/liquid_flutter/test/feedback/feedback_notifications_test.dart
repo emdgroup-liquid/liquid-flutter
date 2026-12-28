@@ -213,12 +213,21 @@ void main() {
     expect(backend.haptics, [HapticsType.success]);
   });
 
-  testWidgets('notifications added before portal mount do not replay haptics at mount', (tester) async {
+  testWidgets(
+      'notifications added before portal mount dispatch once at mount and do not replay on rebuild or remount',
+      (tester) async {
     final backend = _RecordingBackend();
     final controller = LdNotificationsController(debugLabel: 'pre-mount');
     addTearDown(controller.dispose);
 
-    controller.success('Added before mount', duration: null);
+    controller.addNotification(
+      LdNotification(
+        message: 'Added before mount',
+        type: LdNotificationType.info,
+        haptics: HapticsType.rigid,
+        duration: null,
+      ),
+    );
 
     await tester.pumpWidget(
       _app(
@@ -230,13 +239,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
-    expect(backend.haptics, isEmpty);
+    expect(backend.haptics, [HapticsType.rigid]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+    expect(hapticCalls, isEmpty);
+
+    // Rebuilding the portal must not replay the pre-mount notification haptic.
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.rigid]);
+
+    // Unmounting and remounting the portal must not replay it either.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.rigid]);
 
     controller.warning('Added after mount', duration: null);
     await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
-    expect(backend.haptics, [HapticsType.warning]);
+    expect(backend.haptics, [HapticsType.rigid, HapticsType.warning]);
   });
 
   testWidgets('portal rebuilds and remounts do not replay notification haptics', (tester) async {
@@ -282,6 +317,47 @@ void main() {
     expect(backend.haptics, [HapticsType.success]);
   });
 
+  testWidgets('notifications added while backgrounded are handled once without replay on resume',
+      (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'background');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+    controller.warning('Background warning', duration: null);
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.warning]);
+    expect(backend.hapticConfigs.single.hapticsEnabled, isFalse);
+
+    // Further portal rebuilds after resume must not replay the backgrounded notification.
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(backend.haptics, [HapticsType.warning]);
+  });
+
   test('standalone notifications controller stores notifications without service references', () {
     final controller = LdNotificationsController(debugLabel: 'standalone');
     addTearDown(controller.dispose);
@@ -289,5 +365,6 @@ void main() {
     final notification = controller.warning('Careful', duration: null);
 
     expect(controller.notifications, [notification]);
+    expect(() => controller.clearNotifications(), returnsNormally);
   });
 }
