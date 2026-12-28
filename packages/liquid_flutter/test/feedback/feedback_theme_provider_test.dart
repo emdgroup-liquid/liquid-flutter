@@ -213,6 +213,39 @@ void main() {
       expect(themeNotifications, 0);
     });
 
+    testWidgets('non-null to null feedbackConfig restores defaults without notifying listeners', (
+      tester,
+    ) async {
+      late BuildContext captured;
+      var themeNotifications = 0;
+      LdTheme? watchedTheme;
+
+      Widget build(LdFeedbackConfig? config) {
+        return LdThemeProvider(
+          feedbackConfig: config,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              watchedTheme ??= LdTheme.of(context);
+              return const SizedBox();
+            },
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(const LdFeedbackConfig(hapticsEnabled: false)));
+      await tester.pump();
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isFalse);
+      watchedTheme!.addListener(() => themeNotifications++);
+
+      await tester.pumpWidget(build(null));
+      await tester.pump();
+
+      expect(LdTheme.of(captured).feedbackConfig, const LdFeedbackConfig());
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isTrue);
+      expect(themeNotifications, 0);
+    });
+
     testWidgets('setting theme.feedbackConfig does not notify listeners or rebuild', (tester) async {
       final theme = LdTheme();
       var themeNotifications = 0;

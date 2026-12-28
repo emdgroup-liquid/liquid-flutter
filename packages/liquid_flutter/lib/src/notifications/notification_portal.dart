@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -8,12 +6,6 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-
-import '../feedback/feedback_dispatch.dart';
-
-/// Tracks notifications whose direct haptic primitive has already been
-/// dispatched, so rebuilding or mounting another portal does not replay it.
-final Expando<bool> _dispatchedNotificationHaptics = Expando<bool>('notificationHaptics');
 
 class LdNotificationProvider extends StatelessWidget {
   final Widget child;
@@ -42,68 +34,25 @@ class LdNotificationProvider extends StatelessWidget {
   }
 }
 
-class LdNotificationPortal extends StatefulWidget {
+class LdNotificationPortal extends StatelessWidget {
   final String? debugLabel;
   const LdNotificationPortal({super.key, required this.child, this.debugLabel});
   final Widget child;
 
   @override
-  State<LdNotificationPortal> createState() => _LdNotificationPortalState();
-}
-
-class _LdNotificationPortalState extends State<LdNotificationPortal> {
-  LdNotificationsController? _controller;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The portal sits below LdThemeProvider (documented root order), so
-    // context lookups resolve the active theme/backend/liquid_feedback
-    // plumbing without the controller storing service references.
-    final controller = Provider.of<LdNotificationsController>(context);
-    if (!identical(controller, _controller)) {
-      _controller?.removeListener(_onNotificationsChanged);
-      _controller = controller;
-      controller.addListener(_onNotificationsChanged);
-    }
-    _onNotificationsChanged();
-  }
-
-  void _onNotificationsChanged() {
-    final controller = _controller;
-    if (!mounted || controller == null) {
-      return;
-    }
-    // Listen directly so haptics are dispatched synchronously with the add
-    // (and dropped at that moment when backgrounded) rather than deferred
-    // until the next frame.
-    for (final notification in controller.notifications) {
-      if (_dispatchedNotificationHaptics[notification] != null) {
-        continue;
-      }
-      _dispatchedNotificationHaptics[notification] = true;
-      final haptics = notification.haptics;
-      if (haptics != null) {
-        unawaited(ldDispatchDirectHaptic(context, haptics));
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.removeListener(_onNotificationsChanged);
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final controller = context.watch<LdNotificationsController>();
+    // The portal sits below LdThemeProvider (documented root order), so the
+    // controller resolves the active theme/backend/liquid_feedback plumbing
+    // through this context at evaluation time and dispatches each pending
+    // notification haptic at most once.
+    controller.dispatchNotificationHaptics(context);
 
     final theme = LdTheme.of(context, listen: true);
     return Stack(
       fit: StackFit.loose,
       children: [
-        widget.child,
+        child,
         Positioned(
           left: MediaQuery.paddingOf(context).left + theme.pad(size: LdSize.m).left,
           right: MediaQuery.paddingOf(context).right + theme.pad(size: LdSize.m).right,

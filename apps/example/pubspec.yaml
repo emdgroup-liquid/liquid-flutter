@@ -51,6 +51,8 @@ dependencies:
     path: ../../packages/liquid_flutter_ai
   liquid_feedback:
     path: ../../packages/liquid_feedback
+  # Bumped from ^1.0.0 because flutter_soloud 5.6.1 (via liquid_feedback)
+  # requires hooks ^2.2.0 under shared workspace resolution.
   hooks: ^2.2.0
   responsive_builder: ^0.7.1
   reactive_forms: ^18.2.2
@@ -60,7 +62,6 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
-  flutter_soloud: ^5.6.1
 
   icons_launcher: ^3.0.1
   flutter_oss_licenses: ^3.0.4

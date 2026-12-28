@@ -9,6 +9,7 @@ class _RecordingBackend implements LdFeedbackBackend {
   final List<LdFeedbackEvent> events = [];
   final List<LdFeedbackConfig> configs = [];
   final List<HapticsType> haptics = [];
+  final List<LdFeedbackConfig> hapticConfigs = [];
 
   @override
   Future<void> play(LdFeedbackEvent event, LdFeedbackConfig config) async {
@@ -19,6 +20,7 @@ class _RecordingBackend implements LdFeedbackBackend {
   @override
   Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {
     haptics.add(type);
+    hapticConfigs.add(config);
   }
 }
 
@@ -71,7 +73,8 @@ void _componentFeedbackTest(
   String description, {
   required Widget Function(LdPlatform? platform) build,
   required Future<void> Function(WidgetTester tester) act,
-  required List<LdFeedbackEvent> expectedEvents,
+  List<LdFeedbackEvent> expectedEvents = const [],
+  List<HapticsType> expectedHaptics = const [],
   LdPlatform? platform,
 }) {
   group(description, () {
@@ -95,28 +98,35 @@ void _componentFeedbackTest(
       );
     });
 
-    testWidgets('emits $expectedEvents with default feedback config', (tester) async {
-      final backend = _RecordingBackend();
-      await tester.pumpWidget(
-        _app(
-          backend: backend,
-          platform: platform,
-          child: build(platform),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'emits events $expectedEvents and haptics $expectedHaptics with default feedback config',
+      (tester) async {
+        final backend = _RecordingBackend();
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            platform: platform,
+            child: build(platform),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await act(tester);
-      await tester.pumpAndSettle();
+        await act(tester);
+        await tester.pumpAndSettle();
 
-      expect(backend.events, expectedEvents);
-      expect(
-        backend.configs.map((config) => config.hapticsEnabled),
-        everyElement(isTrue),
-      );
-      expect(backend.haptics, isEmpty);
-      expect(hapticCalls, isEmpty);
-    });
+        expect(backend.events, expectedEvents);
+        expect(
+          backend.configs.map((config) => config.hapticsEnabled),
+          everyElement(isTrue),
+        );
+        expect(backend.haptics, expectedHaptics);
+        expect(
+          backend.hapticConfigs.map((config) => config.hapticsEnabled),
+          everyElement(isTrue),
+        );
+        expect(hapticCalls, isEmpty);
+      },
+    );
 
     testWidgets('respects global haptics opt-out', (tester) async {
       final backend = _RecordingBackend();
@@ -134,11 +144,15 @@ void _componentFeedbackTest(
       await tester.pumpAndSettle();
 
       expect(backend.events, expectedEvents);
+      expect(backend.haptics, expectedHaptics);
       expect(
         backend.configs.map((config) => config.hapticsEnabled),
         everyElement(isFalse),
       );
-      expect(backend.haptics, isEmpty);
+      expect(
+        backend.hapticConfigs.map((config) => config.hapticsEnabled),
+        everyElement(isFalse),
+      );
       expect(hapticCalls, isEmpty);
     });
   });
@@ -272,28 +286,9 @@ void main() {
     ],
   );
 
-  _componentFeedbackTest(
-    'LdSlidableListItem feedback',
-    build: (_) => SizedBox(
-      width: 400,
-      child: LdSlidableListItem(
-        endActionPane: LdSlideActionPane(
-          threshold: 1.0,
-          actions: [
-            LdSlideAction(
-              icon: LucideIcons.archive,
-              label: 'Archive',
-              onTriggered: (_) {},
-            ),
-          ],
-        ),
-        child: const LdListItem(title: Text('Item')),
-      ),
-    ),
-    act: (tester) => tester.drag(find.text('Item'), const Offset(-80, 0)),
-    expectedEvents: [LdFeedbackEvent.selection],
-  );
-
+  // Reorder drag start preserves the original medium impact haptic via the
+  // direct primitive and must not emit a generic `thump` event (which would
+  // also play a sound cue under `liquid_feedback`).
   _componentFeedbackTest(
     'LdListReorderScope feedback',
     platform: LdPlatform.macos,
@@ -328,6 +323,63 @@ void main() {
       await tester.pump();
       await gesture.up();
     },
-    expectedEvents: [LdFeedbackEvent.thump],
+    expectedHaptics: [HapticsType.medium],
   );
+
+  // Slidable commit crossing preserves the original heavy haptic intensity via
+  // the direct primitive and must not emit a generic/selection event.
+  _componentFeedbackTest(
+    'LdSlidableListItem feedback',
+    build: (_) => SizedBox(
+      width: 400,
+      child: LdSlidableListItem(
+        endActionPane: LdSlideActionPane(
+          threshold: 1.0,
+          actions: [
+            LdSlideAction(
+              icon: LucideIcons.archive,
+              label: 'Archive',
+              onTriggered: (_) {},
+            ),
+          ],
+        ),
+        child: const LdListItem(title: Text('Item')),
+      ),
+    ),
+    act: (tester) => tester.drag(find.text('Item'), const Offset(-80, 0)),
+    expectedHaptics: [HapticsType.heavy],
+  );
+
+  testWidgets('disabled LdSlidableListItem emits no haptic feedback', (tester) async {
+    final backend = _RecordingBackend();
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        child: SizedBox(
+          width: 400,
+          child: LdSlidableListItem(
+            enabled: false,
+            endActionPane: LdSlideActionPane(
+              threshold: 1.0,
+              actions: [
+                LdSlideAction(
+                  icon: LucideIcons.archive,
+                  label: 'Archive',
+                  onTriggered: (_) {},
+                ),
+              ],
+            ),
+            child: const LdListItem(title: Text('Item')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('Item'), const Offset(-80, 0));
+    await tester.pumpAndSettle();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, isEmpty);
+  });
 }

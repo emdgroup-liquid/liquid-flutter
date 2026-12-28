@@ -1,50 +1,11 @@
-import 'dart:async';
-import 'dart:typed_data';
-
-import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:liquid/components/interaction/conversation.dart';
 import 'package:liquid_feedback/liquid_feedback.dart';
+import 'package:liquid_feedback/testing.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// Captures the real SoLoud master mixer output and reports whether any
-/// non-silent PCM sample was rendered.
-class _MixerCapture {
-  final List<Uint8List> chunks = [];
-  StreamSubscription<Uint8List>? _sub;
-
-  void start() {
-    chunks.clear();
-    _sub = SoLoud.instance.startMixerOutputStream(chunkPCMFrames: 2048).listen(chunks.add);
-  }
-
-  Future<void> stop() async {
-    await _sub?.cancel();
-    _sub = null;
-    if (SoLoud.instance.isMixerOutputStreamRunning) {
-      SoLoud.instance.stopMixerOutputStream();
-    }
-  }
-
-  bool get hasSignal {
-    for (final chunk in chunks) {
-      if (chunk.length < 4) {
-        continue;
-      }
-      final data = ByteData.sublistView(chunk);
-      for (var offset = 0; offset + 3 < chunk.length; offset += 4) {
-        final sample = data.getFloat32(offset, Endian.little);
-        if (sample.abs() > 1e-4) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-}
 
 Future<void> _waitFor(
   bool Function() condition, {
@@ -62,14 +23,14 @@ Future<void> _waitFor(
 
 Future<void> _waitForSilence() async {
   await _waitFor(
-    () => !SoLoud.instance.isInitialized || SoLoud.instance.getActiveVoiceCount() == 0,
+    () => !LdFeedbackRuntimeProbe.isEngineInitialized || LdFeedbackRuntimeProbe.activeVoiceCount == 0,
     reason: 'active voices to drain',
   );
 }
 
 Future<void> _expectSound(WidgetTester tester, Future<void> Function() action, {required String label}) async {
   await _waitForSilence();
-  final capture = _MixerCapture()..start();
+  final capture = LdFeedbackMixerCapture()..start();
   try {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     await action();
@@ -91,7 +52,7 @@ Future<void> _expectSilence(
   Duration window = const Duration(milliseconds: 450),
 }) async {
   await _waitForSilence();
-  final capture = _MixerCapture()..start();
+  final capture = LdFeedbackMixerCapture()..start();
   try {
     // Discard any tail from previously playing sounds before the action.
     await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -127,7 +88,7 @@ void main() {
     // Wait for the process-wide SoLoud engine to initialise; the first
     // cue then awaits the controller's in-flight asset preload.
     await _waitFor(
-      () => SoLoud.instance.isInitialized,
+      () => LdFeedbackRuntimeProbe.isEngineInitialized,
       timeout: const Duration(seconds: 15),
       reason: 'SoLoud engine initialization',
     );

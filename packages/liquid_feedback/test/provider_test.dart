@@ -627,4 +627,194 @@ void main() {
       expect(h.core.events, isEmpty);
     });
   });
+
+  group('Direct UI haptic call sites under LdFeedbackProvider', () {
+    Future<void> pumpChild(
+      WidgetTester tester,
+      _Harness h,
+      Widget child, {
+      LdPlatform? platform,
+    }) async {
+      await tester.pumpWidget(
+        LdThemeProvider(
+          theme: platform == null ? null : (LdTheme()..platform = platform),
+          feedbackBackend: h.coreBackend,
+          feedbackConfig: h.config,
+          child: LdFeedbackProvider(
+            controller: h.controller,
+            child: MaterialApp(
+              localizationsDelegates: const [
+                DefaultMaterialLocalizations.delegate,
+                DefaultWidgetsLocalizations.delegate,
+                LiquidLocalizations.delegate,
+              ],
+              home: Scaffold(body: child),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'slidable commit preserves heavy primitive without sound and honors toggles/foreground',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await pumpChild(
+          tester,
+          h,
+          SizedBox(
+            width: 400,
+            child: LdSlidableListItem(
+              initialPeek: false,
+              endActionPane: LdSlideActionPane(
+                threshold: 1.0,
+                actions: [
+                  LdSlideAction(
+                    label: 'Archive',
+                    onTriggered: (_) {},
+                  ),
+                ],
+              ),
+              child: const LdListItem(title: Text('Item')),
+            ),
+          ),
+        );
+
+        Future<void> drag() async {
+          await tester.drag(find.text('Item'), const Offset(-80, 0));
+          await tester.pumpAndSettle();
+        }
+
+        await drag();
+        expect(h.core.haptics, [HapticsType.heavy]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = false;
+        await drag();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = true;
+        setAppLifecycleState(AppLifecycleState.paused);
+        await drag();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'reorder drag start preserves medium primitive without sound and honors toggles/foreground',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final items = [
+          _ReorderItem(1, 'Alpha'),
+          _ReorderItem(2, 'Beta'),
+        ];
+        final paginator = LdPaginator<_ReorderItem, int>.fromList(items);
+        addTearDown(paginator.dispose);
+        await pumpChild(
+          tester,
+          h,
+          SizedBox(
+            height: 300,
+            child: LdListConfigProvider<_ReorderItem, int>(
+              config: LdListConfig<_ReorderItem, int>(
+                paginator: paginator,
+                itemBuilder: (context, item, index) => LdListItem(
+                  title: Text(item.value.label),
+                ),
+              ),
+              child: LdListReorderScope<_ReorderItem, int>(
+                onReorder: (_, _, _) async {},
+                child: LdList<_ReorderItem, int>(),
+              ),
+            ),
+          ),
+          platform: LdPlatform.macos,
+        );
+
+        Future<void> drag() async {
+          final gripFinder = find.byKey(const Key('drag-handle')).first;
+          final gesture = await tester.startGesture(
+            tester.getCenter(gripFinder),
+          );
+          await tester.pump();
+          await gesture.moveBy(const Offset(0, 20));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+        }
+
+        await drag();
+        expect(h.core.haptics, [HapticsType.medium]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = false;
+        await drag();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = true;
+        setAppLifecycleState(AppLifecycleState.paused);
+        await drag();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets('global feedbackConfig opt-out silences direct UI haptics', (
+      tester,
+    ) async {
+      final h = _Harness(config: const LdFeedbackConfig(hapticsEnabled: false));
+      addTearDown(h.controller.dispose);
+      await pumpChild(
+        tester,
+        h,
+        SizedBox(
+          width: 400,
+          child: LdSlidableListItem(
+            initialPeek: false,
+            endActionPane: LdSlideActionPane(
+              threshold: 1.0,
+              actions: [
+                LdSlideAction(
+                  label: 'Archive',
+                  onTriggered: (_) {},
+                ),
+              ],
+            ),
+            child: const LdListItem(title: Text('Item')),
+          ),
+        ),
+      );
+
+      await tester.drag(find.text('Item'), const Offset(-80, 0));
+      await tester.pumpAndSettle();
+
+      expect(h.core.haptics, isEmpty);
+      expect(h.core.events, isEmpty);
+      expect(h.sound.playedKeys, isEmpty);
+    });
+  });
+}
+
+class _ReorderItem with Identifiable<int> {
+  _ReorderItem(this.id, this.label);
+
+  @override
+  final int id;
+  final String label;
 }

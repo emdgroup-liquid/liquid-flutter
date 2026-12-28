@@ -140,6 +140,16 @@ each have five pre-generated humanized WAV variants. Every cue is available as
 - **Assets**: the WAV assets are declared by this package and included in host
   builds automatically; no manual asset registration is required.
 
+## Runtime test probe
+
+Host integration tests that need to verify real playback without depending on
+`flutter_soloud` directly can import `package:liquid_feedback/testing.dart`:
+
+- `LdFeedbackRuntimeProbe.isEngineInitialized` / `activeVoiceCount` inspect the
+  process-wide engine.
+- `LdFeedbackMixerCapture` captures master mixer PCM chunks and reports
+  `hasSignal` for asserting that cues render audio or stay silent.
+
 ## Sound assets
 
 The package ships 30 pre-generated WAV assets in `assets/sounds/` — six cues

@@ -157,8 +157,8 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   void _applyFeedbackConfig() {
-    final config = widget.feedbackConfig;
-    if (config == null || _theme.feedbackConfig == config) {
+    final config = widget.feedbackConfig ?? const LdFeedbackConfig();
+    if (_theme.feedbackConfig == config) {
       return;
     }
     _theme.feedbackConfig = config;

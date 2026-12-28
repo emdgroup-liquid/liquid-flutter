@@ -213,6 +213,75 @@ void main() {
     expect(backend.haptics, [HapticsType.success]);
   });
 
+  testWidgets('notifications added before portal mount do not replay haptics at mount', (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'pre-mount');
+    addTearDown(controller.dispose);
+
+    controller.success('Added before mount', duration: null);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, isEmpty);
+
+    controller.warning('Added after mount', duration: null);
+    await tester.pumpAndSettle();
+
+    expect(backend.events, isEmpty);
+    expect(backend.haptics, [HapticsType.warning]);
+  });
+
+  testWidgets('portal rebuilds and remounts do not replay notification haptics', (tester) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'remount');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Saved', duration: null);
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.success]);
+
+    // Rebuild the portal subtree with the same controller and notification.
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.success]);
+
+    // Unmount and remount the portal with the same controller and notification.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(backend.haptics, [HapticsType.success]);
+  });
+
   test('standalone notifications controller stores notifications without service references', () {
     final controller = LdNotificationsController(debugLabel: 'standalone');
     addTearDown(controller.dispose);
