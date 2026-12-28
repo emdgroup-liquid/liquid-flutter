@@ -1,3 +1,11 @@
+## 23.0.0-28
+Released on: 12/28/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** remove closed panel border and damp panel spring ([6d7f581](commit/6d7f581))
+
 ## 23.0.0-27
 Released on: 12/26/2026, changelog automatically generated.
 
