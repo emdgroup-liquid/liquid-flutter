@@ -27,20 +27,23 @@ Widget _app({
   LdTheme? theme,
   LdNotificationsController? notifier,
 }) {
-  return LdThemeProvider(
-    theme: theme,
-    feedbackBackend: backend,
-    feedbackConfig: config,
-    child: MaterialApp(
-      localizationsDelegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-        LiquidLocalizations.delegate,
-      ],
-      home: LdNotificationProvider(
-        notifier: notifier,
-        child: Scaffold(
-          body: Builder(builder: builder),
+  // Documented root order: LdNotificationProvider sits above LdThemeProvider.
+  return LdNotificationProvider(
+    notifier: notifier,
+    child: LdThemeProvider(
+      theme: theme,
+      feedbackBackend: backend,
+      feedbackConfig: config,
+      child: MaterialApp(
+        localizationsDelegates: const [
+          DefaultMaterialLocalizations.delegate,
+          DefaultWidgetsLocalizations.delegate,
+          LiquidLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: LdNotificationPortal(
+            child: Builder(builder: builder),
+          ),
         ),
       ),
     ),
@@ -71,7 +74,9 @@ void main() {
     );
   });
 
-  testWidgets('notification dispatches chosen HapticsType primitive without events or sound mapping', (tester) async {
+  testWidgets(
+      'notification dispatches chosen HapticsType primitive in documented root order without events or sound mapping',
+      (tester) async {
     final backend = _RecordingBackend();
     late LdNotificationsController controller;
 
@@ -87,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.success]);
@@ -118,7 +123,7 @@ void main() {
         duration: null,
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.rigid]);
@@ -142,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.error('Failed', duration: null);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.error]);
@@ -167,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(hapticCalls, isEmpty);
 
@@ -183,7 +188,7 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(hapticCalls, ['success']);
   });
@@ -202,21 +207,18 @@ void main() {
     await tester.pumpAndSettle();
 
     controller.success('Saved', duration: null);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.success]);
   });
 
-  test('standalone notifications controller uses configured direct primitive plumbing', () async {
-    final backend = _RecordingBackend();
-    final controller = LdNotificationsController(feedbackBackend: backend);
+  test('standalone notifications controller stores notifications without service references', () {
+    final controller = LdNotificationsController(debugLabel: 'standalone');
+    addTearDown(controller.dispose);
 
-    controller.warning('Careful', duration: null);
-    await Future<void>.delayed(Duration.zero);
+    final notification = controller.warning('Careful', duration: null);
 
-    expect(backend.events, isEmpty);
-    expect(backend.haptics, [HapticsType.warning]);
-    expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+    expect(controller.notifications, [notification]);
   });
 }

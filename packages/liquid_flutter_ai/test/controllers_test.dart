@@ -125,6 +125,45 @@ void main() {
       expect(controller.items.map((item) => item.id), ['u1', 'a1']);
     });
 
+    test('appendItem after clear emits once seeded', () {
+      final controller = LdConversationController(
+        items: const [LdUserMessageItem(id: 'u1', text: 'one')],
+      );
+      addTearDown(controller.dispose);
+      final events = <LdConversationEvent>[];
+      controller.events.listen(events.add);
+
+      controller.setItems(const []);
+      expect(events, isEmpty);
+
+      controller.appendItem(
+        const LdAgentMarkdownItem(id: 'a1', markdown: 'two'),
+      );
+      expect(events, hasLength(1));
+      expect((events.single as LdPieceAppended).item.id, 'a1');
+      expect(controller.items.map((item) => item.id), ['a1']);
+    });
+
+    test('setItems after clear emits appended items once seeded', () {
+      final controller = LdConversationController(
+        items: const [LdUserMessageItem(id: 'u1', text: 'one')],
+      );
+      addTearDown(controller.dispose);
+      final events = <LdConversationEvent>[];
+      controller.events.listen(events.add);
+
+      controller.setItems(const []);
+      controller.setItems(const [
+        LdUserMessageItem(id: 'u2', text: 'fresh'),
+        LdAgentMarkdownItem(id: 'a1', markdown: 'two'),
+      ]);
+
+      expect(events.map((event) => (event as LdPieceAppended).item.id), [
+        'u2',
+        'a1',
+      ]);
+    });
+
     test('beginTurn/finishTurn transitions and emits TurnFinished once', () {
       final controller = LdConversationController();
       addTearDown(controller.dispose);

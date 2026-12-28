@@ -52,8 +52,8 @@ class LdConversationController extends ChangeNotifier {
   ///
   /// The first non-empty list after starting empty is the silent async-load
   /// seed. Once seeded, only append-only suffix growth emits
-  /// [LdPieceAppended] for each appended item; prepends, reorders, swaps, and
-  /// clears emit nothing.
+  /// [LdPieceAppended] for each appended item, including growth after a
+  /// clear; prepends, reorders, swaps, and clears themselves emit nothing.
   void setItems(List<LdConversationItem> items) {
     if (_disposed) {
       return;
@@ -70,7 +70,7 @@ class LdConversationController extends ChangeNotifier {
       if (next.isNotEmpty) {
         _seeded = true;
       }
-    } else if (previous.isNotEmpty && next.length > previous.length) {
+    } else if (next.length > previous.length) {
       var appendOnly = true;
       for (var i = 0; i < previous.length; i++) {
         if (previous[i].id != next[i].id) {

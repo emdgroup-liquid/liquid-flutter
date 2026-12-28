@@ -157,42 +157,13 @@ class LdFeedbackController {
       return;
     }
 
-    var delay = Duration.zero;
-    if (_canPlaySound) {
-      for (final action in actions) {
-        if (action is _SoundAction) {
-          delay = _reserveBurstDelay(action.cue);
-          break;
-        }
-      }
-    }
-
-    if (delay == Duration.zero) {
-      unawaited(
-        _executeActions(
-          config: config,
-          actions: actions,
-          hapticBackend: hapticBackend,
-        ),
-      );
-      return;
-    }
-
-    late final Timer timer;
-    timer = Timer(delay, () {
-      _pendingTimers.remove(timer);
-      if (_disposed) {
-        return;
-      }
-      unawaited(
-        _executeActions(
-          config: config,
-          actions: actions,
-          hapticBackend: hapticBackend,
-        ),
-      );
-    });
-    _pendingTimers.add(timer);
+    unawaited(
+      _executeActions(
+        config: config,
+        actions: actions,
+        hapticBackend: hapticBackend,
+      ),
+    );
   }
 
   Duration _reserveBurstDelay(LdSoundCue cue) {
@@ -228,6 +199,53 @@ class LdFeedbackController {
       }
     }
 
+    // Burst offsets are reserved only after preload is ready. Reserving at
+    // emit time collapses spacing when a slow preload resumes all delayed
+    // callbacks together.
+    var delay = Duration.zero;
+    if (_canPlaySound) {
+      for (final action in actions) {
+        if (action is _SoundAction) {
+          delay = _reserveBurstDelay(action.cue);
+          break;
+        }
+      }
+    }
+
+    if (delay > Duration.zero) {
+      late final Timer timer;
+      timer = Timer(delay, () {
+        _pendingTimers.remove(timer);
+        if (_disposed) {
+          return;
+        }
+        unawaited(
+          _runActions(
+            config: config,
+            actions: actions,
+            hapticBackend: hapticBackend,
+          ),
+        );
+      });
+      _pendingTimers.add(timer);
+      return;
+    }
+
+    await _runActions(
+      config: config,
+      actions: actions,
+      hapticBackend: hapticBackend,
+    );
+  }
+
+  Future<void> _runActions({
+    required LdFeedbackConfig config,
+    required List<_Action> actions,
+    required LdFeedbackBackend hapticBackend,
+  }) async {
+    if (_disposed) {
+      return;
+    }
     for (final action in actions) {
       if (_disposed) {
         return;

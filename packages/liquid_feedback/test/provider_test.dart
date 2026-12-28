@@ -78,6 +78,42 @@ void main() {
     setAppLifecycleState(AppLifecycleState.resumed);
   });
 
+  Future<LdNotificationsController> pumpNotificationTree(
+    WidgetTester tester,
+    _Harness h,
+  ) async {
+    late LdNotificationsController notifications;
+    await tester.pumpWidget(
+      // Documented root order: notifications above theme, feedback provider
+      // and portal below theme.
+      LdNotificationProvider(
+        child: LdThemeProvider(
+          feedbackBackend: h.coreBackend,
+          feedbackConfig: h.config,
+          child: LdFeedbackProvider(
+            controller: h.controller,
+            child: LdNotificationPortal(
+              child: Builder(
+                builder: (context) {
+                  h.context = context;
+                  h.providedBackend = Provider.of<LdFeedbackBackend>(
+                    context,
+                    listen: false,
+                  );
+                  notifications = LdNotificationsController.of(context);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    return notifications;
+  }
+
   group('LdFeedbackProvider default mapper', () {
     testWidgets(
       'generic cue plays sound + paired haptic only, no duplicate UI event',
@@ -301,16 +337,12 @@ void main() {
     );
 
     testWidgets(
-      'notification direct haptic primitive reaches core backend once',
+      'notification direct haptic primitive reaches core backend once in documented root order',
       (tester) async {
         final h = _Harness();
         addTearDown(h.controller.dispose);
-        await h.pump(tester);
+        final notifications = await pumpNotificationTree(tester, h);
 
-        final notifications = LdNotificationsController(
-          feedbackBackend: h.providedBackend,
-        );
-        addTearDown(notifications.dispose);
         notifications.addNotification(
           LdNotification(
             message: 'warning',
@@ -319,9 +351,84 @@ void main() {
             haptics: HapticsType.warning,
           ),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(h.core.haptics, [HapticsType.warning]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'notification direct haptic honors liquid_feedback toggles and foreground',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        final notifications = await pumpNotificationTree(tester, h);
+
+        h.controller.hapticsEnabled = false;
+        notifications.addNotification(
+          LdNotification(
+            message: 'muted',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+
+        h.controller.hapticsEnabled = true;
+        setAppLifecycleState(AppLifecycleState.paused);
+        notifications.addNotification(
+          LdNotification(
+            message: 'background',
+            type: LdNotificationType.info,
+            duration: null,
+            haptics: HapticsType.rigid,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, isEmpty);
+
+        setAppLifecycleState(AppLifecycleState.resumed);
+        notifications.addNotification(
+          LdNotification(
+            message: 'resumed',
+            type: LdNotificationType.success,
+            duration: null,
+            haptics: HapticsType.success,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.core.haptics, [HapticsType.success]);
+        expect(h.core.events, isEmpty);
+        expect(h.sound.playedKeys, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'notification direct haptic is silenced by global feedbackConfig opt-out',
+      (tester) async {
+        final h = _Harness(
+          config: const LdFeedbackConfig(hapticsEnabled: false),
+        );
+        addTearDown(h.controller.dispose);
+        final notifications = await pumpNotificationTree(tester, h);
+
+        notifications.addNotification(
+          LdNotification(
+            message: 'warning',
+            type: LdNotificationType.warning,
+            duration: null,
+            haptics: HapticsType.warning,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(h.core.haptics, isEmpty);
         expect(h.core.events, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
       },

@@ -402,6 +402,60 @@ void main() {
     );
 
     testWidgets(
+      'synchronous burst keeps burstSpacing when preload is still in flight',
+      (tester) async {
+        final sound = FakeSoundBackend()
+          ..loadGate = Completer<void>()
+          ..loadGateKey = 'tap_0.wav'
+          ..loadStarted = Completer<void>();
+        final h = _Harness(soundBackend: sound);
+        addTearDown(h.controller.dispose);
+        await h.pump(tester);
+        await sound.loadStarted!.future;
+
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await LdFeedback.emit(h.context, LdFeedbackEvent.tap);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(sound.playedKeys, isEmpty);
+        expect(h.core.haptics, isEmpty);
+
+        sound.loadGate!.complete();
+        await tester.pump();
+        await tester.pump();
+
+        expect(sound.playedKeys, hasLength(1));
+        expect(h.core.haptics, [HapticsType.light]);
+
+        await tester.pump(const Duration(milliseconds: 44));
+        expect(sound.playedKeys, hasLength(1));
+        expect(h.core.haptics, hasLength(1));
+
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(sound.playedKeys, hasLength(2));
+        expect(h.core.haptics, [HapticsType.light, HapticsType.light]);
+
+        await tester.pump(const Duration(milliseconds: 44));
+        expect(sound.playedKeys, hasLength(2));
+        expect(h.core.haptics, hasLength(2));
+
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(sound.playedKeys, hasLength(3));
+        expect(h.core.haptics, [
+          HapticsType.light,
+          HapticsType.light,
+          HapticsType.light,
+        ]);
+
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(sound.playedKeys, hasLength(3));
+        expect(h.core.haptics, hasLength(3));
+        expect(h.core.events, isEmpty);
+      },
+    );
+
+    testWidgets(
       'event during preload drops if backgrounded before preload completes',
       (tester) async {
         final sound = FakeSoundBackend()
