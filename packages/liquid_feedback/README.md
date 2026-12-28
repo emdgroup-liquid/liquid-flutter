@@ -145,10 +145,12 @@ each have five pre-generated humanized WAV variants. Every cue is available as
 Host integration tests that need to verify real playback without depending on
 `flutter_soloud` directly can import `package:liquid_feedback/testing.dart`:
 
-- `LdFeedbackRuntimeProbe.isEngineInitialized` / `activeVoiceCount` inspect the
-  process-wide engine.
+- `LdFeedbackRuntimeProbe.isEngineInitialized` / `activeVoiceCount` /
+  `isMixerCaptureRunning` inspect the process-wide engine and capture stream.
 - `LdFeedbackMixerCapture` captures master mixer PCM chunks and reports
   `hasSignal` for asserting that cues render audio or stay silent.
+- `LdFeedbackController.preloadComplete` completes once eager asset preload
+  finishes (failures are swallowed), so runtime tests can wait for readiness.
 
 ## Sound assets
 

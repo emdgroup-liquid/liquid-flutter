@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:liquid/components/interaction/conversation.dart';
@@ -28,6 +30,47 @@ Future<void> _waitForSilence() async {
   );
 }
 
+void _setLifecycle(WidgetTester tester, AppLifecycleState state) {
+  // ignore: invalid_use_of_protected_member
+  tester.binding.handleAppLifecycleStateChanged(state);
+}
+
+void _ensureForeground(WidgetTester tester) {
+  final state = WidgetsBinding.instance.lifecycleState;
+  switch (state) {
+    case AppLifecycleState.resumed:
+      return;
+    case AppLifecycleState.paused:
+      _setLifecycle(tester, AppLifecycleState.hidden);
+      _setLifecycle(tester, AppLifecycleState.inactive);
+      _setLifecycle(tester, AppLifecycleState.resumed);
+    case AppLifecycleState.hidden:
+      _setLifecycle(tester, AppLifecycleState.inactive);
+      _setLifecycle(tester, AppLifecycleState.resumed);
+    case AppLifecycleState.inactive:
+      _setLifecycle(tester, AppLifecycleState.resumed);
+    case AppLifecycleState.detached:
+      _setLifecycle(tester, AppLifecycleState.resumed);
+    case null:
+      // A null previous state accepts any first lifecycle state.
+      _setLifecycle(tester, AppLifecycleState.resumed);
+  }
+}
+
+Future<LdFeedbackMixerCapture> _startCapture() async {
+  final capture = LdFeedbackMixerCapture()..start();
+  await _waitFor(
+    () => LdFeedbackRuntimeProbe.isMixerCaptureRunning,
+    timeout: const Duration(seconds: 5),
+    reason: 'mixer capture stream to start',
+  );
+  // Allow the native capture pipeline to settle, then discard pre-action
+  // silence/tail chunks so short cues cannot race capture startup.
+  await Future<void>.delayed(const Duration(milliseconds: 120));
+  capture.chunks.clear();
+  return capture;
+}
+
 Future<void> _waitForBusyTurn(
   WidgetTester tester,
   LdComposeBarController compose,
@@ -46,9 +89,10 @@ Future<void> _waitForBusyTurn(
 
 Future<void> _expectSound(WidgetTester tester, Future<void> Function() action, {required String label}) async {
   await _waitForSilence();
-  final capture = LdFeedbackMixerCapture()..start();
+  _ensureForeground(tester);
+  final capture = await _startCapture();
   try {
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    _ensureForeground(tester);
     await action();
     await tester.pump();
     await _waitFor(
@@ -68,11 +112,8 @@ Future<void> _expectSilence(
   Duration window = const Duration(milliseconds: 450),
 }) async {
   await _waitForSilence();
-  final capture = LdFeedbackMixerCapture()..start();
+  final capture = await _startCapture();
   try {
-    // Discard any tail from previously playing sounds before the action.
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    capture.chunks.clear();
     await action();
     await tester.pump();
     await Future<void>.delayed(window);
@@ -86,6 +127,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('real SoLoud playback: demo cues play, send-now/toggles/background stay silent', (tester) async {
+    _ensureForeground(tester);
     final feedback = LdFeedbackController();
     addTearDown(feedback.dispose);
 
@@ -101,13 +143,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Wait for the process-wide SoLoud engine to initialise; the first
-    // cue then awaits the controller's in-flight asset preload.
+    // Wait for the process-wide SoLoud engine and the controller's eager
+    // asset preload to be ready before exercising cues.
     await _waitFor(
       () => LdFeedbackRuntimeProbe.isEngineInitialized,
       timeout: const Duration(seconds: 15),
       reason: 'SoLoud engine initialization',
     );
+    try {
+      await feedback.preloadComplete.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      fail('Timed out waiting for sound asset preload');
+    }
+    _ensureForeground(tester);
 
     final taskPanel = tester.widget<LdAgentTaskPanel>(find.byType(LdAgentTaskPanel));
     final conversation = tester.widget<LdConversation>(find.byType(LdConversation));
@@ -198,14 +246,9 @@ void main() {
 
     // Background app lifecycle drops cues without queuing. Use the
     // platform lifecycle transition sequence so lifecycle listeners accept it.
-    void setLifecycle(AppLifecycleState state) {
-      // ignore: invalid_use_of_protected_member
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
-
-    setLifecycle(AppLifecycleState.inactive);
-    setLifecycle(AppLifecycleState.hidden);
-    setLifecycle(AppLifecycleState.paused);
+    _setLifecycle(tester, AppLifecycleState.inactive);
+    _setLifecycle(tester, AppLifecycleState.hidden);
+    _setLifecycle(tester, AppLifecycleState.paused);
     await _expectSilence(tester, () async {
       tasks.setTasks(const [
         LdAgentTask(id: 'runtime-task-1', label: 'Search', status: LdAgentTaskStatus.done),
@@ -216,9 +259,9 @@ void main() {
     }, label: 'task add while backgrounded');
 
     // Resuming does not replay the dropped cue, but a new cue plays.
-    setLifecycle(AppLifecycleState.hidden);
-    setLifecycle(AppLifecycleState.inactive);
-    setLifecycle(AppLifecycleState.resumed);
+    _setLifecycle(tester, AppLifecycleState.hidden);
+    _setLifecycle(tester, AppLifecycleState.inactive);
+    _setLifecycle(tester, AppLifecycleState.resumed);
     await Future<void>.delayed(const Duration(milliseconds: 150));
     await _expectSilence(
       tester,

@@ -52,9 +52,12 @@ No other service may take these exceptions.
    call time.
 
 All other state and services follow the standard rules. In particular,
-notification haptic dispatch is tracked in `LdNotificationsController` state and
-evaluated by `LdNotificationPortal` with its live `BuildContext`, with no
-top-level mutable state and no State-stored controller reference.
+notification haptic dispatch is tracked in `LdNotificationsController` state
+(pending entries with add-time foreground capture and one-time dispatch
+tracking); the controller never accepts a `BuildContext`. `LdNotificationPortal`
+schedules dispatch outside build (post-frame) and evaluates each pending
+notification against its own live `BuildContext`, with no top-level mutable
+state and no State-stored controller reference.
 
 ## Consequences
 

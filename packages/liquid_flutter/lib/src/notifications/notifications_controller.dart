@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 import 'package:liquid_flutter/src/notifications/notification.dart';
 import 'package:liquid_flutter/src/notifications/notification_type.dart';
 import 'package:provider/provider.dart';
@@ -111,15 +110,17 @@ class LdNotificationsController extends ChangeNotifier {
     return notification;
   }
 
-  /// Dispatches the direct [HapticsType] primitive for notifications added
-  /// since the last call through the active feedback plumbing resolved from
-  /// [context].
+  /// Invokes [dispatch] once for each notification added since the last call,
+  /// passing the notification and whether the app was foregrounded when it was
+  /// added.
   ///
-  /// Called by [LdNotificationPortal] with its live [BuildContext] so the
-  /// backend, theme feedback config, and any `liquid_feedback` provider in the
-  /// subtree are resolved at evaluation time. Each notification's haptic is
-  /// dispatched at most once, even across rebuilds or portal remounts.
-  void dispatchNotificationHaptics(BuildContext context) {
+  /// [LdNotificationPortal] supplies [dispatch] so the haptic is evaluated
+  /// against the portal's live [BuildContext] without passing context into this
+  /// controller. Each notification's haptic is dispatched at most once, even
+  /// across rebuilds or portal remounts.
+  void dispatchNotificationHaptics(
+    void Function(LdNotification notification, bool foreground) dispatch,
+  ) {
     if (_disposed || _pendingHaptics.isEmpty) {
       return;
     }
@@ -130,17 +131,8 @@ class LdNotificationsController extends ChangeNotifier {
       if (!_dispatchedHaptics.add(notification)) {
         continue;
       }
-      final haptics = notification.haptics;
-      if (haptics != null) {
-        // Evaluate foreground at add time as well: notifications added while
-        // backgrounded are dropped rather than replayed on resume.
-        unawaited(
-          ldDispatchDirectHaptic(
-            context,
-            haptics,
-            hapticsEnabled: entry.foreground,
-          ),
-        );
+      if (notification.haptics != null) {
+        dispatch(notification, entry.foreground);
       }
     }
   }

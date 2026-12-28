@@ -12,6 +12,10 @@ abstract final class LdFeedbackRuntimeProbe {
   /// Number of active voices, or `0` when the engine is not initialized.
   static int get activeVoiceCount =>
       SoLoud.instance.isInitialized ? SoLoud.instance.getActiveVoiceCount() : 0;
+
+  /// Whether the SoLoud master mixer output capture stream is running.
+  static bool get isMixerCaptureRunning =>
+      SoLoud.instance.isInitialized && SoLoud.instance.isMixerOutputStreamRunning;
 }
 
 /// Captures the real SoLoud master mixer output and reports whether any

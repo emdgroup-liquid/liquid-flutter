@@ -69,6 +69,13 @@ class LdFeedbackController {
   late final Future<void> _preloadFuture;
   bool _disposed = false;
 
+  /// Completes when the eager asset preload started at construction finishes.
+  ///
+  /// Individual asset or engine failures are swallowed during preload, so this
+  /// future still completes on failure. Hosts and integration tests can await
+  /// it to wait for sound cues to become playable.
+  Future<void> get preloadComplete => _preloadFuture;
+
   bool get _isForeground =>
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 

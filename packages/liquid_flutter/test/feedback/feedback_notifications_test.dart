@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -7,6 +8,7 @@ class _RecordingBackend implements LdFeedbackBackend {
   final List<LdFeedbackEvent> events = [];
   final List<HapticsType> haptics = [];
   final List<LdFeedbackConfig> hapticConfigs = [];
+  final List<SchedulerPhase> hapticPhases = [];
 
   @override
   Future<void> play(LdFeedbackEvent event, LdFeedbackConfig config) async {
@@ -17,6 +19,7 @@ class _RecordingBackend implements LdFeedbackBackend {
   Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {
     haptics.add(type);
     hapticConfigs.add(config);
+    hapticPhases.add(SchedulerBinding.instance.schedulerPhase);
   }
 }
 
@@ -97,7 +100,34 @@ void main() {
     expect(backend.events, isEmpty);
     expect(backend.haptics, [HapticsType.success]);
     expect(backend.hapticConfigs.single.hapticsEnabled, isTrue);
+    expect(backend.hapticPhases.single, isNot(SchedulerPhase.persistentCallbacks));
     expect(hapticCalls, isEmpty);
+  });
+
+  testWidgets('notification haptics dispatch after the frame instead of synchronously in add or build', (
+    tester,
+  ) async {
+    final backend = _RecordingBackend();
+    final controller = LdNotificationsController(debugLabel: 'deferred');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        backend: backend,
+        notifier: controller,
+        builder: (context) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.success('Deferred', duration: null);
+    expect(backend.haptics, isEmpty);
+
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(backend.haptics, [HapticsType.success]);
+    expect(backend.hapticPhases.single, isNot(SchedulerPhase.persistentCallbacks));
   });
 
   testWidgets('notification preserves explicit haptics override intensity', (tester) async {

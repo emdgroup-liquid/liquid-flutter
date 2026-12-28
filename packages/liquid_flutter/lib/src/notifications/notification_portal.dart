@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:collection/collection.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -42,11 +45,28 @@ class LdNotificationPortal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<LdNotificationsController>();
-    // The portal sits below LdThemeProvider (documented root order), so the
-    // controller resolves the active theme/backend/liquid_feedback plumbing
-    // through this context at evaluation time and dispatches each pending
-    // notification haptic at most once.
-    controller.dispatchNotificationHaptics(context);
+    // The portal sits below LdThemeProvider (documented root order), so it
+    // evaluates pending notification haptics against its own live context.
+    // Dispatch is scheduled outside build (post-frame) and each pending
+    // notification haptic is handled at most once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) {
+        return;
+      }
+      controller.dispatchNotificationHaptics((notification, foreground) {
+        final haptics = notification.haptics;
+        if (haptics == null) {
+          return;
+        }
+        unawaited(
+          ldDispatchDirectHaptic(
+            context,
+            haptics,
+            hapticsEnabled: foreground,
+          ),
+        );
+      });
+    });
 
     final theme = LdTheme.of(context, listen: true);
     return Stack(

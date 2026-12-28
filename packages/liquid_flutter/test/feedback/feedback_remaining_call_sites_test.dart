@@ -286,9 +286,9 @@ void main() {
     ],
   );
 
-  // Reorder drag start preserves the original medium impact haptic via the
-  // direct primitive and must not emit a generic `thump` event (which would
-  // also play a sound cue under `liquid_feedback`).
+  // Reorder drag start emits the UI-only `sliderStart` event (medium impact
+  // haptic, no sound cue under the default `liquid_feedback` mapper) instead
+  // of a generic `thump` event or a direct haptic bypass.
   _componentFeedbackTest(
     'LdListReorderScope feedback',
     platform: LdPlatform.macos,
@@ -323,11 +323,12 @@ void main() {
       await tester.pump();
       await gesture.up();
     },
-    expectedHaptics: [HapticsType.medium],
+    expectedEvents: [LdFeedbackEvent.sliderStart],
   );
 
-  // Slidable commit crossing preserves the original heavy haptic intensity via
-  // the direct primitive and must not emit a generic/selection event.
+  // Slidable commit crossing emits the UI-only `sliderComplete` event (heavy
+  // impact haptic, no sound cue under the default `liquid_feedback` mapper)
+  // instead of a generic/selection event or a direct haptic bypass.
   _componentFeedbackTest(
     'LdSlidableListItem feedback',
     build: (_) => SizedBox(
@@ -347,7 +348,7 @@ void main() {
       ),
     ),
     act: (tester) => tester.drag(find.text('Item'), const Offset(-80, 0)),
-    expectedHaptics: [HapticsType.heavy],
+    expectedEvents: [LdFeedbackEvent.sliderComplete],
   );
 
   testWidgets('disabled LdSlidableListItem emits no haptic feedback', (tester) async {

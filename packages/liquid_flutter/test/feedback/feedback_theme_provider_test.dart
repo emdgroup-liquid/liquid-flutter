@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -58,6 +60,53 @@ void main() {
       );
       await tester.pump();
 
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isFalse);
+    });
+
+    testWidgets('applies feedbackConfig before first build and first-frame emit', (tester) async {
+      final backend = _RecordingBackend();
+      late BuildContext captured;
+      var emitted = false;
+
+      await tester.pumpWidget(
+        LdThemeProvider(
+          feedbackConfig: const LdFeedbackConfig(hapticsEnabled: false),
+          feedbackBackend: backend,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              if (!emitted) {
+                emitted = true;
+                unawaited(LdFeedback.emit(context, LdFeedbackEvent.tap));
+              }
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isFalse);
+      expect(backend.events, [LdFeedbackEvent.tap]);
+      expect(backend.configs.single.hapticsEnabled, isFalse);
+    });
+
+    testWidgets('preserves external theme feedbackConfig when widget prop is omitted', (tester) async {
+      final theme = LdTheme()..feedbackConfig = const LdFeedbackConfig(hapticsEnabled: false);
+      late BuildContext captured;
+
+      await tester.pumpWidget(
+        LdThemeProvider(
+          theme: theme,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(theme.feedbackConfig.hapticsEnabled, isFalse);
       expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isFalse);
     });
   });
@@ -243,6 +292,37 @@ void main() {
 
       expect(LdTheme.of(captured).feedbackConfig, const LdFeedbackConfig());
       expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isTrue);
+      expect(themeNotifications, 0);
+    });
+
+    testWidgets(
+        'non-null to null feedbackConfig restores external theme value without notifying listeners', (
+      tester,
+    ) async {
+      final theme = LdTheme()..feedbackConfig = const LdFeedbackConfig(hapticsEnabled: false);
+      late BuildContext captured;
+      var themeNotifications = 0;
+
+      Widget build(LdFeedbackConfig? config) {
+        return LdThemeProvider(
+          theme: theme,
+          feedbackConfig: config,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox();
+            },
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(const LdFeedbackConfig(hapticsEnabled: true)));
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isTrue);
+      theme.addListener(() => themeNotifications++);
+
+      await tester.pumpWidget(build(null));
+      expect(LdTheme.of(captured).feedbackConfig.hapticsEnabled, isFalse);
+      expect(theme.feedbackConfig.hapticsEnabled, isFalse);
       expect(themeNotifications, 0);
     });
 

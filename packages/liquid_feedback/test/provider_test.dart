@@ -829,7 +829,7 @@ void main() {
     }
 
     testWidgets(
-      'slidable commit preserves heavy primitive without sound and honors toggles/foreground',
+      'slidable commit emits sliderComplete UI event without sound and honors toggles/foreground',
       (tester) async {
         final h = _Harness();
         addTearDown(h.controller.dispose);
@@ -860,29 +860,29 @@ void main() {
         }
 
         await drag();
-        expect(h.core.haptics, [HapticsType.heavy]);
-        expect(h.core.events, isEmpty);
+        expect(h.core.events, [LdFeedbackEvent.sliderComplete]);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
 
         h.core.clear();
         h.controller.hapticsEnabled = false;
         await drag();
-        expect(h.core.haptics, isEmpty);
         expect(h.core.events, isEmpty);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
 
         h.core.clear();
         h.controller.hapticsEnabled = true;
         setAppLifecycleState(AppLifecycleState.paused);
         await drag();
-        expect(h.core.haptics, isEmpty);
         expect(h.core.events, isEmpty);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
       },
     );
 
     testWidgets(
-      'reorder drag start preserves medium primitive without sound and honors toggles/foreground',
+      'reorder drag start emits sliderStart UI event without sound and honors toggles/foreground',
       (tester) async {
         final h = _Harness();
         addTearDown(h.controller.dispose);
@@ -926,23 +926,23 @@ void main() {
         }
 
         await drag();
-        expect(h.core.haptics, [HapticsType.medium]);
-        expect(h.core.events, isEmpty);
+        expect(h.core.events, [LdFeedbackEvent.sliderStart]);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
 
         h.core.clear();
         h.controller.hapticsEnabled = false;
         await drag();
-        expect(h.core.haptics, isEmpty);
         expect(h.core.events, isEmpty);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
 
         h.core.clear();
         h.controller.hapticsEnabled = true;
         setAppLifecycleState(AppLifecycleState.paused);
         await drag();
-        expect(h.core.haptics, isEmpty);
         expect(h.core.events, isEmpty);
+        expect(h.core.haptics, isEmpty);
         expect(h.sound.playedKeys, isEmpty);
       },
     );

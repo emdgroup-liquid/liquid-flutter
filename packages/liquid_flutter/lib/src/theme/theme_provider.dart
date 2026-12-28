@@ -88,6 +88,11 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
 
   late LdFeedbackBackend _feedbackBackend;
 
+  /// Underlying theme feedback config preserved while [widget.feedbackConfig]
+  /// overrides it.
+  LdFeedbackConfig _baseFeedbackConfig = const LdFeedbackConfig();
+  bool _hasFeedbackOverride = false;
+
   double? _baseScreenRadius;
   bool _isWindowMaximized = false;
   StreamSubscription<bool>? _windowMaximizedSubscription;
@@ -102,6 +107,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     _palette = _theme.palette;
     _themeSize = _theme.themeSize;
     _feedbackBackend = _resolveFeedbackBackend();
+    _applyFeedbackConfig();
     _theme.addListener(themeChanged);
     WidgetsBinding.instance.addObserver(this);
 
@@ -138,7 +144,6 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     _applyPlatformOverride();
     _applyBrightness();
     _applyThemeSize();
-    _applyFeedbackConfig();
   }
 
   LdFeedbackBackend _resolveFeedbackBackend() {
@@ -157,11 +162,24 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   void _applyFeedbackConfig() {
-    final config = widget.feedbackConfig ?? const LdFeedbackConfig();
-    if (_theme.feedbackConfig == config) {
+    final override = widget.feedbackConfig;
+    if (override != null) {
+      if (!_hasFeedbackOverride) {
+        _baseFeedbackConfig = _theme.feedbackConfig;
+        _hasFeedbackOverride = true;
+      }
+      if (_theme.feedbackConfig != override) {
+        _theme.feedbackConfig = override;
+      }
       return;
     }
-    _theme.feedbackConfig = config;
+    if (!_hasFeedbackOverride) {
+      return;
+    }
+    _hasFeedbackOverride = false;
+    if (_theme.feedbackConfig != _baseFeedbackConfig) {
+      _theme.feedbackConfig = _baseFeedbackConfig;
+    }
   }
 
   void _applyScreenRadius() {
@@ -258,12 +276,16 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
       widget.theme?.addListener(themeChanged);
       _palette = _theme.palette;
       _themeSize = _theme.themeSize;
+      _hasFeedbackOverride = false;
+    }
+
+    if (oldWidget.theme != widget.theme || oldWidget.feedbackConfig != widget.feedbackConfig) {
+      _applyFeedbackConfig();
     }
 
     final didThemeInputsChange = oldWidget.brightnessMode != widget.brightnessMode ||
         oldWidget.size != widget.size ||
-        oldWidget.platform != widget.platform ||
-        oldWidget.feedbackConfig != widget.feedbackConfig;
+        oldWidget.platform != widget.platform;
 
     if (didThemeInputsChange) {
       _runAfterFrame(_applyInitialTheme);

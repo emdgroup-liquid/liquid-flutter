@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 
 /// Post-trigger behavior for a slide action.
 enum LdSlideActionDismissBehavior {
@@ -416,9 +415,9 @@ class _LdSlidableListItemState extends State<LdSlidableListItem> {
     if (commitIndex != null &&
         commitIndex != previousCommitIndex &&
         (previousCommitIndex == null || commitIndex > previousCommitIndex)) {
-      // Commit crossing is a UI haptic only: preserve the original heavy
-      // intensity without emitting a generic sound-capable feedback event.
-      unawaited(ldDispatchDirectHaptic(context, HapticsType.heavy));
+      // Commit crossing maps to the UI-only sliderComplete event (heavy
+      // impact, no sound cue under the default mapper).
+      unawaited(LdFeedback.emit(context, LdFeedbackEvent.sliderComplete));
     }
   }
 
