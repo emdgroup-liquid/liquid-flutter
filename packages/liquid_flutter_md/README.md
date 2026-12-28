@@ -62,7 +62,9 @@ adaptive `LdHorizontalScroll` toolbar:
 - On desktop the toolbar is pinned to the top and wraps into rows when space
   is limited.
 - On mobile the toolbar is pinned to the bottom, scrolls horizontally, and
-  stays above the soft keyboard while focused.
+  stays above the soft keyboard while focused. Because it attaches to the
+  bottom edge of the editor, give the editor a bounded height (for example
+  `maxLines`) when it sits in a scrolling page so the toolbar stays reachable.
 - The toolbar is visible whenever the editor is enabled; a disabled editor
   renders disabled controls.
 - Tapping a toolbar action while the editor is unfocused focuses the editor
