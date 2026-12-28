@@ -222,6 +222,47 @@ void main() {
       expect(ctrl.text, '  1. one\n  2. two');
     });
 
+    test('toggleOrderedList continues numbering below an ordered list', () {
+      final ctrl = _controller('1. one\n2. two\n', base: 14);
+      addTearDown(ctrl.dispose);
+
+      ctrl.toggleOrderedList();
+
+      expect(ctrl.text, '1. one\n2. two\n3. ');
+      expect(ctrl.selection, const TextSelection.collapsed(offset: 17));
+    });
+
+    test(
+      'toggleOrderedList continues numbering for multiple lines below a list',
+      () {
+        final ctrl = _controller(
+          '1. one\n2. two\nalpha\nbeta',
+          base: 14,
+          extent: 24,
+        );
+        addTearDown(ctrl.dispose);
+
+        ctrl.toggleOrderedList();
+
+        expect(ctrl.text, '1. one\n2. two\n3. alpha\n4. beta');
+      },
+    );
+
+    test(
+      'toggleOrderedList does not continue across blank lines or indentation',
+      () {
+        final blankCtrl = _controller('1. one\n2. two\n\n', base: 15);
+        addTearDown(blankCtrl.dispose);
+        blankCtrl.toggleOrderedList();
+        expect(blankCtrl.text, '1. one\n2. two\n\n1. ');
+
+        final indentCtrl = _controller('1. one\n2. two\n  nested', base: 14);
+        addTearDown(indentCtrl.dispose);
+        indentCtrl.toggleOrderedList();
+        expect(indentCtrl.text, '1. one\n2. two\n  1. nested');
+      },
+    );
+
     test('toggleTaskList adds and removes task prefixes', () {
       final ctrl = _controller('one\ntwo', base: 0, extent: 7);
       addTearDown(ctrl.dispose);
@@ -509,7 +550,7 @@ void main() {
         '| --- | --- |\n'
         '|  |  |',
       );
-      expect(ctrl.selection, TextSelection.collapsed(offset: ctrl.text.length));
+      expect(ctrl.selection, const TextSelection.collapsed(offset: 2));
       expect(ctrl.formatState.heading, LdMarkdownHeadingState.none);
     });
 
@@ -541,6 +582,10 @@ void main() {
         '| --- |\n'
         '|  |\n\n'
         'world',
+      );
+      expect(
+        ctrl.selection,
+        const TextSelection.collapsed(offset: 'hello\n\n| '.length),
       );
     });
 

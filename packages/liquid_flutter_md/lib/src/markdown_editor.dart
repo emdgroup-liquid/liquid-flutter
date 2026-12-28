@@ -811,20 +811,23 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
 
   Widget _buildToolbarContent(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _prepareEditorForToolbarAction(),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: theme.paddingSize(size: LdSize.s),
-          vertical: theme.paddingSize(size: LdSize.xs),
-        ),
-        child: LdMarkdownToolbar(
-          controller: _controller,
-          leading: widget.toolbarLeading,
-          trailing: widget.toolbarTrailing,
-          builder: widget.toolbarBuilder,
-          disabled: widget.disabled,
+    return Provider<LdSurfaceInfo>.value(
+      value: LdSurfaceInfo(isSurface: true),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _prepareEditorForToolbarAction(),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: theme.paddingSize(size: LdSize.s),
+            vertical: theme.paddingSize(size: LdSize.xs),
+          ),
+          child: LdMarkdownToolbar(
+            controller: _controller,
+            leading: widget.toolbarLeading,
+            trailing: widget.toolbarTrailing,
+            builder: widget.toolbarBuilder,
+            disabled: widget.disabled,
+          ),
         ),
       ),
     );

@@ -303,10 +303,7 @@ void main() {
         '| --- | --- |\n'
         '|  |  |',
       );
-      expect(
-        controller.selection,
-        TextSelection.collapsed(offset: controller.text.length),
-      );
+      expect(controller.selection, const TextSelection.collapsed(offset: 2));
       expect(changes, [controller.text]);
     });
 

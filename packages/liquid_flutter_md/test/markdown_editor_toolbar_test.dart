@@ -338,6 +338,43 @@ void main() {
       },
     );
 
+    testWidgets('mobile toolbar fade matches the toolbar surface color', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final theme = LdTheme()..platform = LdPlatform.ios;
+      final controller = LdMarkdownEditingController(text: 'hello');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        LdThemeProvider(
+          theme: theme,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              DefaultMaterialLocalizations.delegate,
+              DefaultWidgetsLocalizations.delegate,
+              LiquidLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: LdMarkdownEditor(controller: controller, toolbar: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final fade = tester.widget<LdScrollEdgeFade>(
+        find.descendant(
+          of: find.byType(LdMarkdownToolbar),
+          matching: find.byType(LdScrollEdgeFade),
+        ),
+      );
+      expect(theme.surface, isNot(theme.background));
+      expect(fade.fadeColor, theme.surface);
+    });
+
     testWidgets(
       'desktop toolbar ignores ancestor app bar padding and offsets',
       (tester) async {

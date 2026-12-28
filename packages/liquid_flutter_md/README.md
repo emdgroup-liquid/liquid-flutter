@@ -131,13 +131,13 @@ token-aware, selection-preserving, undoable edits.
 | Inline | `toggleInlineCode()` | Toggle `` `code` ``. |
 | Block | `setHeading(level)` | Set ATX heading levels `1`–`6` on every touched line; `null` or `0` clears to paragraph. Replaces existing heading markers. |
 | Block | `toggleBulletList()` | Toggle `- ` on every touched line. |
-| Block | `toggleOrderedList()` | Toggle normalized `1. `, `2. `, … numbering on every touched line. |
+| Block | `toggleOrderedList()` | Toggle normalized `1. `, `2. `, … numbering on every touched line; continues from a preceding ordered item when converting the next line. |
 | Block | `toggleTaskList()` | Toggle `- [ ] ` on every touched line. |
 | Block | `toggleBlockquote()` | Toggle `> ` on every touched line. |
 | Block | `toggleCodeBlock()` | Wrap/unwrap the touched lines in triple-backtick fences. |
 | Insert | `insertLink(url, label)` | Insert/replace with `[label](url)`. |
 | Insert | `insertImage(src, alt)` | Insert/replace with `![alt](src)`. |
-| Insert | `insertTable(rows, cols)` | Insert a GFM table as its own block; `rows` includes the header row (one header row, a separator row, and empty body rows). |
+| Insert | `insertTable(rows, cols)` | Insert a GFM table as its own block and place the caret in the first header cell; `rows` includes the header row (one header row, a separator row, and empty body rows). |
 | Insert | `insertHorizontalRule()` | Insert `---` as its own standalone block. |
 | Insert | `insertFootnote(label)` | Insert `[^label]` at the caret and append a `[^label]: ` definition at the end of the document with blank-line separation. No-ops for an invalid or already-used label. |
 | Indent | `indent()` / `unindent()` | Indent/unindent every touched line by two spaces. Shared by `Tab`/`Shift+Tab`, mobile swipe-to-indent, and custom tools. |
@@ -282,7 +282,8 @@ dialogs built with Liquid form controls:
 - **Image** (toolbar Image): URL is required; alt text is optional and may be
   empty.
 - **Table** (toolbar Table): picks rows and columns, defaulting to 2×2, and
-  inserts a GFM header row, separator row, and empty body rows.
+  inserts a GFM header row, separator row, and empty body rows with the
+  caret placed in the first header cell.
 - **Footnote** (toolbar Footnote): explains the insert behavior in the dialog,
   prefills the next unused numeric `[^n]` label (editable; starts above the
   current rendered footnote count so it does not match a visible footnote

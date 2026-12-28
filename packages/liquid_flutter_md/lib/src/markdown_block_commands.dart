@@ -374,6 +374,22 @@ void _toggleListBlock(
   final edits = <_TextEdit>[];
   final orderedCounters = <String, int>{};
 
+  if (!allActive && kind == _ListBlockKind.ordered && touched.firstIndex > 0) {
+    final firstLine = touched.lines[touched.firstIndex];
+    final firstIndent = _stripBlockStructure(firstLine.text).indent;
+    final previous = _parseOrderedLine(
+      touched.lines[touched.firstIndex - 1].text,
+    );
+    if (previous != null && previous.indent == firstIndent) {
+      final previousNumber = int.tryParse(
+        previous.marker.substring(0, previous.marker.length - 2),
+      );
+      if (previousNumber != null && previousNumber > 0) {
+        orderedCounters[firstIndent] = previousNumber;
+      }
+    }
+  }
+
   for (var i = touched.firstIndex; i <= touched.lastIndex; i++) {
     final line = touched.lines[i];
     final lineText = line.text;
@@ -570,7 +586,11 @@ String _blockSeparatorAfter(String after) {
   return '\n\n';
 }
 
-void _insertBlockText(LdMarkdownEditingController controller, String block) {
+void _insertBlockText(
+  LdMarkdownEditingController controller,
+  String block, {
+  int? cursorOffsetInBlock,
+}) {
   if (!controller._canRunCommand()) return;
   final source = controller.text;
   final selection = controller.value.selection;
@@ -579,11 +599,15 @@ void _insertBlockText(LdMarkdownEditingController controller, String block) {
   final prefix = _blockSeparatorBefore(before);
   final suffix = _blockSeparatorAfter(after);
   final newText = '$before$prefix$block$suffix$after';
+  final cursorOffset = (cursorOffsetInBlock ?? block.length).clamp(
+    0,
+    block.length,
+  );
   controller._applyProgrammaticValue(
     TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(
-        offset: before.length + prefix.length + block.length,
+        offset: before.length + prefix.length + cursorOffset,
       ),
     ),
   );
@@ -605,7 +629,11 @@ void _insertTableCommand(
   int cols,
 ) {
   if (rows < 1 || cols < 1) return;
-  _insertBlockText(controller, _buildGfmTable(rows, cols));
+  _insertBlockText(
+    controller,
+    _buildGfmTable(rows, cols),
+    cursorOffsetInBlock: 2,
+  );
 }
 
 void _insertFootnoteCommand(
