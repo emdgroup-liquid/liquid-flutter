@@ -16,8 +16,14 @@ final class LdPieceAppended extends LdConversationEvent {
 }
 
 /// The active turn ended.
+///
+/// [cancelled] is true when the turn was stopped or interrupted by the host
+/// (for example via the compose stop button or send-now) rather than completed
+/// normally.
 final class LdTurnFinished extends LdConversationEvent {
-  const LdTurnFinished();
+  const LdTurnFinished({this.cancelled = false});
+
+  final bool cancelled;
 }
 
 /// Host-owned state for [LdConversation].
@@ -105,13 +111,17 @@ class LdConversationController extends ChangeNotifier {
 
   /// Marks the active turn as finished and emits [LdTurnFinished] once.
   ///
+  /// Pass `cancelled: true` when the host stopped or interrupted the turn;
+  /// lifecycle cleanup and the event are identical, but widgets can suppress
+  /// completion cues for cancelled turns.
+  ///
   /// Calling this again while no turn is active is a no-op.
-  void finishTurn() {
+  void finishTurn({bool cancelled = false}) {
     if (_disposed || !_turnActive) {
       return;
     }
     _turnActive = false;
-    _events.add(const LdTurnFinished());
+    _events.add(LdTurnFinished(cancelled: cancelled));
     notifyListeners();
   }
 

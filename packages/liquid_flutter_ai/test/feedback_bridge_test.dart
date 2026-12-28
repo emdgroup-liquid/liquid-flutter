@@ -207,6 +207,41 @@ void main() {
 
       expect(backend.events, [LdFeedbackEvent.thump]);
     });
+
+    testWidgets('cancelled turn ends silently while normal completion thumps', (
+      tester,
+    ) async {
+      final backend = RecordingFeedbackBackend();
+      final controller = LdConversationController(
+        items: const [LdUserMessageItem(id: 'u1', text: 'hello')],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 400,
+            height: 600,
+            child: LdConversation(controller: controller),
+          ),
+          backend: backend,
+        ),
+      );
+      await tester.pump();
+
+      controller.beginTurn();
+      controller.finishTurn(cancelled: true);
+      await tester.pump();
+
+      expect(controller.isTurnActive, isFalse);
+      expect(backend.events, isEmpty);
+
+      controller.beginTurn();
+      controller.finishTurn();
+      await tester.pump();
+
+      expect(backend.events, [LdFeedbackEvent.thump]);
+    });
   });
 
   group('LdAgentTaskPanel feedback bridge', () {

@@ -28,6 +28,22 @@ Future<void> _waitForSilence() async {
   );
 }
 
+Future<void> _waitForBusyTurn(
+  WidgetTester tester,
+  LdComposeBarController compose,
+  LdConversationController conversation,
+) async {
+  final stopwatch = Stopwatch()..start();
+  while (!compose.isBusy || !conversation.isTurnActive) {
+    if (stopwatch.elapsed > const Duration(seconds: 10)) {
+      fail('Timed out waiting for a busy turn');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await tester.pump();
+  }
+  await tester.pump();
+}
+
 Future<void> _expectSound(WidgetTester tester, Future<void> Function() action, {required String label}) async {
   await _waitForSilence();
   final capture = LdFeedbackMixerCapture()..start();
@@ -99,6 +115,9 @@ void main() {
     final tasks = taskPanel.controller;
     final conversationController = conversation.controller;
     final compose = composeBar.controller;
+    final events = <LdConversationEvent>[];
+    final eventsSub = conversationController.events.listen(events.add);
+    addTearDown(eventsSub.cancel);
 
     // First cue also covers eager preload completion.
     await _expectSound(tester, () async {
@@ -126,6 +145,39 @@ void main() {
     // Stop the simulated reply started by send now, then drain pending work.
     compose.requestStop();
     await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    // Busy Stop: the cancel cue plays once and the turn ends as cancelled.
+    events.clear();
+    compose.text = 'busy stop prompt';
+    compose.send();
+    await _waitForBusyTurn(tester, compose, conversationController);
+    expect(find.byKey(const ValueKey('ld-compose-stop')), findsOneWidget);
+    await _expectSound(tester, () async {
+      compose.requestStop();
+    }, label: 'busy stop cancel cue');
+    expect(conversationController.isTurnActive, isFalse);
+    final busyStopFinishes = events.whereType<LdTurnFinished>().toList();
+    expect(busyStopFinishes, hasLength(1));
+    expect(busyStopFinishes.single.cancelled, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    // Busy Send now: interrupts silently (no cancel or turn-finished cue).
+    events.clear();
+    compose.text = 'busy send-now prompt';
+    compose.send();
+    await _waitForBusyTurn(tester, compose, conversationController);
+    expect(compose.isBusy, isTrue);
+    compose.text = 'send now while busy';
+    await _expectSilence(tester, () async {
+      compose.send(LdSendIntent.sendNow);
+    }, label: 'busy send now');
+    final busySendNowFinishes = events.whereType<LdTurnFinished>().toList();
+    expect(busySendNowFinishes, hasLength(1));
+    expect(busySendNowFinishes.single.cancelled, isTrue);
+    // Stop the simulated reply started by send now, then drain pending work.
+    compose.requestStop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await _waitForSilence();
 
     // Sounds toggle off -> task cue is silent; on again -> cue plays.
     feedback.soundsEnabled = false;

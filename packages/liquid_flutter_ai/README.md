@@ -80,7 +80,7 @@ mounted:
 | Widget | Transition | Generic cue |
 | --- | --- | --- |
 | `LdConversation` | Pending `LdApprovalItem` appended to the transcript | `thump` |
-| `LdConversation` | `LdConversationController.finishTurn()` after `beginTurn()` | `thump` |
+| `LdConversation` | `LdConversationController.finishTurn()` after `beginTurn()` (normal completion; pass `cancelled: true` when stopped/interrupted) | `thump` |
 | `LdAgentTaskPanel` | `TaskAdded` or `TaskCompleted` | `tap` (staggered by `liquid_feedback` burst spacing) |
 | `LdComposeBar` | `StopRequested` (stop button or hold-to-stop menu) | `cancel` |
 

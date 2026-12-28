@@ -1114,6 +1114,63 @@ void main() {
     expect(grown.height, greaterThan(start.height));
   });
 
+  testWidgets('LdConversation does not animate pieces appended after a clear', (
+    tester,
+  ) async {
+    final controller = _conversationController(const [
+      LdUserMessageItem(id: 'u1', text: 'hello'),
+      LdAgentMarkdownItem(id: 'a0', markdown: 'existing reply'),
+    ]);
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: LdConversation(controller: controller),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    controller.setItems(const []);
+    await tester.pump();
+
+    controller.setItems(const [
+      LdUserMessageItem(id: 'u2', text: 'fresh'),
+      LdAgentMarkdownItem(id: 'a1', markdown: 'fresh reply'),
+    ]);
+    await tester.pump();
+
+    final freshReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+    expect(freshReveals.last.initialRevealed, isTrue);
+
+    // A later append after the clear animates normally again.
+    controller.setItems(const [
+      LdUserMessageItem(id: 'u2', text: 'fresh'),
+      LdAgentMarkdownItem(id: 'a1', markdown: 'fresh reply'),
+      LdAgentMarkdownItem(id: 'a2', markdown: 'next reply'),
+    ]);
+    await tester.pump();
+
+    final nextReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+    expect(nextReveals.last.initialRevealed, isFalse);
+  });
+
   testWidgets('LdConversation renders a transcript loaded after mount', (
     tester,
   ) async {

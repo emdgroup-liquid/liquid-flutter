@@ -309,6 +309,14 @@ class _LdConversationState extends State<LdConversation> {
   /// this set so they render immediately.
   final Set<String> _newItemIds = <String>{};
 
+  /// Transcript items observed at the last change, used to detect append-only
+  /// suffix growth without relying on widget update diffs.
+  late List<LdConversationItem> _trackedItems;
+
+  /// Whether the transcript has shown content at least once. Everything in the
+  /// first non-empty transcript is treated as existing history.
+  var _itemsSeeded = false;
+
   StreamSubscription<LdConversationEvent>? _controllerEventsSub;
 
   List<LdConversationItem> get _items => widget.controller.items;
@@ -320,6 +328,8 @@ class _LdConversationState extends State<LdConversation> {
   @override
   void initState() {
     super.initState();
+    _trackedItems = _items;
+    _itemsSeeded = _items.isNotEmpty;
     _newMessages =
         LdConversationNewMessagesController(
             attachedScrollPosition: _attachedScrollPosition,
@@ -351,7 +361,8 @@ class _LdConversationState extends State<LdConversation> {
     if (oldWidget.controller != widget.controller) {
       _detachController(oldWidget.controller);
       _attachController();
-      _newMessages.updateItems(_items, pinnedToBottom: _pinnedToBottom);
+      _trackNewItems(oldWidget.controller.items, _items);
+      _trackedItems = _items;
     }
     _newMessages.updateConfig(
       enabled: widget.showNewMessagesIndicator,
@@ -378,6 +389,8 @@ class _LdConversationState extends State<LdConversation> {
     if (!mounted) {
       return;
     }
+    _trackNewItems(_trackedItems, _items);
+    _trackedItems = _items;
     _newMessages.updateItems(_items, pinnedToBottom: _pinnedToBottom);
     setState(() {});
   }
@@ -388,22 +401,52 @@ class _LdConversationState extends State<LdConversation> {
     }
     switch (event) {
       case LdPieceAppended(:final item):
-        _markNewItem(item.id);
         if (item is LdApprovalItem && item.status == LdApprovalStatus.pending) {
           unawaited(LdFeedback.emit(context, LdFeedbackEvent.thump));
         }
-      case LdTurnFinished():
-        unawaited(LdFeedback.emit(context, LdFeedbackEvent.thump));
+      case LdTurnFinished(:final cancelled):
+        if (!cancelled) {
+          unawaited(LdFeedback.emit(context, LdFeedbackEvent.thump));
+        }
     }
   }
 
-  void _markNewItem(String id) {
-    _newItemIds.add(id);
+  /// Marks pieces appended at the end of the transcript as new for one frame.
+  ///
+  /// Only append-only growth over a non-empty transcript animates. A first
+  /// non-empty list (async load), pieces appended after a clear, history
+  /// prepended above the transcript, reorders, and whole-transcript swaps all
+  /// render immediately.
+  void _trackNewItems(
+    List<LdConversationItem> oldItems,
+    List<LdConversationItem> newItems,
+  ) {
+    if (!_itemsSeeded) {
+      if (newItems.isNotEmpty) {
+        _itemsSeeded = true;
+      }
+      return;
+    }
+    if (oldItems.isEmpty || newItems.length <= oldItems.length) {
+      return;
+    }
+    for (var i = 0; i < oldItems.length; i++) {
+      if (oldItems[i].id != newItems[i].id) {
+        return;
+      }
+    }
+    final added = <String>{
+      for (var i = oldItems.length; i < newItems.length; i++) newItems[i].id,
+    };
+    if (added.isEmpty) {
+      return;
+    }
+    _newItemIds.addAll(added);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      _newItemIds.remove(id);
+      _newItemIds.removeAll(added);
     });
   }
 

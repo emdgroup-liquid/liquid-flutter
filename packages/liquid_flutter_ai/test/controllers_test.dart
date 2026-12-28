@@ -190,6 +190,27 @@ void main() {
       expect(events.last, isA<LdTurnFinished>());
     });
 
+    test('finishTurn distinguishes cancelled turns and stays once-only', () {
+      final controller = LdConversationController();
+      addTearDown(controller.dispose);
+      final events = <LdConversationEvent>[];
+      controller.events.listen(events.add);
+
+      controller.beginTurn();
+      controller.finishTurn(cancelled: true);
+      expect(controller.isTurnActive, isFalse);
+      expect(events, hasLength(1));
+      expect((events.single as LdTurnFinished).cancelled, isTrue);
+
+      controller.finishTurn(cancelled: true);
+      expect(events, hasLength(1));
+
+      controller.beginTurn();
+      controller.finishTurn();
+      expect(events, hasLength(2));
+      expect((events.last as LdTurnFinished).cancelled, isFalse);
+    });
+
     test('setItems notifies listeners', () {
       final controller = LdConversationController();
       addTearDown(controller.dispose);

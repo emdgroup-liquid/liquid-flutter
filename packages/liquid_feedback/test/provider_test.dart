@@ -67,6 +67,75 @@ class _Harness {
   }
 }
 
+class _NestedHarness {
+  _NestedHarness({
+    this.outerMapper,
+    this.innerMapper,
+    this.outerHapticBackend,
+    this.innerHapticBackend,
+  });
+
+  final LdFeedbackMapper? outerMapper;
+  final LdFeedbackMapper? innerMapper;
+  final LdFeedbackBackend? outerHapticBackend;
+  final LdFeedbackBackend? innerHapticBackend;
+
+  final RecordingFeedbackBackend core = RecordingFeedbackBackend();
+  final FakeSoundBackend outerSound = FakeSoundBackend();
+  final FakeSoundBackend innerSound = FakeSoundBackend();
+  final FakeAssetLoader outerAssets = FakeAssetLoader();
+  final FakeAssetLoader innerAssets = FakeAssetLoader();
+
+  late final LdFeedbackController outerController = LdFeedbackController(
+    soundBackend: outerSound,
+    assetLoader: outerAssets.call,
+    burstSpacing: Duration.zero,
+  );
+  late final LdFeedbackController innerController = LdFeedbackController(
+    soundBackend: innerSound,
+    assetLoader: innerAssets.call,
+    burstSpacing: Duration.zero,
+  );
+  late BuildContext outerContext;
+  late BuildContext innerContext;
+
+  Future<void> pump(WidgetTester tester) async {
+    await tester.pumpWidget(
+      LdThemeProvider(
+        feedbackBackend: core,
+        child: LdFeedbackProvider(
+          controller: outerController,
+          mapper: outerMapper,
+          hapticBackend: outerHapticBackend,
+          child: Builder(
+            builder: (outerCtx) {
+              outerContext = outerCtx;
+              return LdFeedbackProvider(
+                controller: innerController,
+                mapper: innerMapper,
+                hapticBackend: innerHapticBackend,
+                child: Builder(
+                  builder: (innerCtx) {
+                    innerContext = innerCtx;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  void dispose() {
+    outerController.dispose();
+    innerController.dispose();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -450,6 +519,109 @@ void main() {
         expect(h.sound.playedKeys, hasLength(1));
       },
     );
+  });
+
+  group('LdFeedbackProvider nested providers', () {
+    testWidgets(
+      'inner buttonError plays one sound, delegates once, and skips outer mapper',
+      (tester) async {
+        var outerCalls = 0;
+        var innerCalls = 0;
+        final h = _NestedHarness(
+          outerMapper: (event, handles) {
+            outerCalls++;
+            defaultLdFeedbackMapper(event, handles);
+          },
+          innerMapper: (event, handles) {
+            innerCalls++;
+            defaultLdFeedbackMapper(event, handles);
+          },
+        );
+        addTearDown(h.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.buttonError);
+        await tester.pump();
+
+        expect(innerCalls, 1);
+        expect(outerCalls, 0);
+        expect(h.innerSound.playedKeys, hasLength(1));
+        expect(h.innerSound.playedKeys.single, startsWith('error_'));
+        expect(h.outerSound.playedKeys, isEmpty);
+        expect(h.core.events, [LdFeedbackEvent.buttonError]);
+        expect(h.core.haptics, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'inner haptics ignore outer controller gating and disposal',
+      (tester) async {
+        final h = _NestedHarness();
+        addTearDown(h.dispose);
+        await h.pump(tester);
+
+        h.outerController.hapticsEnabled = false;
+        h.outerController.soundsEnabled = false;
+        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
+        await tester.pump();
+
+        expect(h.innerSound.playedKeys, hasLength(1));
+        expect(h.innerSound.playedKeys.single, startsWith('tap_'));
+        expect(h.outerSound.playedKeys, isEmpty);
+        expect(h.core.haptics, [HapticsType.light]);
+        expect(h.core.events, isEmpty);
+
+        h.core.clear();
+        h.outerController.dispose();
+        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
+        await tester.pump();
+
+        expect(h.core.events, [LdFeedbackEvent.selection]);
+        expect(h.core.haptics, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'outer explicit hapticBackend propagates to nested providers',
+      (tester) async {
+        final override = RecordingFeedbackBackend();
+        final h = _NestedHarness(outerHapticBackend: override);
+        addTearDown(h.dispose);
+        await h.pump(tester);
+
+        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.tap);
+        await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
+        await tester.pump();
+
+        expect(override.haptics, [HapticsType.light]);
+        expect(override.events, [LdFeedbackEvent.selection]);
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+        expect(h.innerSound.playedKeys, hasLength(1));
+      },
+    );
+
+    testWidgets('inner explicit hapticBackend overrides the outer override', (
+      tester,
+    ) async {
+      final outerOverride = RecordingFeedbackBackend();
+      final innerOverride = RecordingFeedbackBackend();
+      final h = _NestedHarness(
+        outerHapticBackend: outerOverride,
+        innerHapticBackend: innerOverride,
+      );
+      addTearDown(h.dispose);
+      await h.pump(tester);
+
+      await LdFeedback.emit(h.innerContext, LdFeedbackEvent.selection);
+      await LdFeedback.emit(h.outerContext, LdFeedbackEvent.buttonTap);
+      await tester.pump();
+
+      expect(innerOverride.events, [LdFeedbackEvent.selection]);
+      expect(outerOverride.events, [LdFeedbackEvent.buttonTap]);
+      expect(h.core.events, isEmpty);
+      expect(h.core.haptics, isEmpty);
+    });
   });
 
   group('LdFeedbackProvider config and per-emit gates', () {

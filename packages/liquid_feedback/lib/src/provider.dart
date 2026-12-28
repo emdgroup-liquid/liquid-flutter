@@ -35,11 +35,20 @@ class LdFeedbackProvider extends StatelessWidget {
     if (override != null) {
       return override;
     }
+    final LdFeedbackBackend nearest;
     try {
-      return Provider.of<LdFeedbackBackend>(context, listen: true);
+      nearest = Provider.of<LdFeedbackBackend>(context, listen: true);
     } on ProviderNotFoundException {
       return const HapticFeedbackBackend();
     }
+    // Skip enclosing liquid_feedback composites so nested providers delegate
+    // UI haptics and haptic cues directly to the underlying core backend
+    // instead of re-entering an outer mapper/controller.
+    var resolved = nearest;
+    while (resolved is _CompositeFeedbackBackend) {
+      resolved = resolved.hapticBackend;
+    }
+    return resolved;
   }
 
   @override

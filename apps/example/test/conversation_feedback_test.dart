@@ -151,5 +151,112 @@ void main() {
     expect(sound.playedKeys, hasLength(1));
     expect(sound.playedKeys.single, startsWith('tap_'));
     expect(coreBackend.haptics, [HapticsType.light]);
+
+    sound.playedKeys.clear();
+    coreBackend.haptics.clear();
+    final conversationController = tester.widget<LdConversation>(find.byType(LdConversation)).controller;
+    conversationController.beginTurn();
+    conversationController.finishTurn();
+    await tester.pump();
+    await tester.pump();
+
+    expect(sound.playedKeys, hasLength(1));
+    expect(sound.playedKeys.single, startsWith('thump_'));
+    expect(coreBackend.haptics, [HapticsType.medium]);
+  });
+
+  testWidgets('busy Stop emits only the cancel cue and ends the turn', (tester) async {
+    final sound = FakeSoundBackend();
+    final feedback = createTestFeedbackController(soundBackend: sound);
+    final coreBackend = RecordingFeedbackBackend();
+    addTearDown(feedback.dispose);
+
+    await tester.pumpWidget(_app(feedbackController: feedback, coreBackend: coreBackend));
+    await tester.pumpAndSettle();
+
+    final conversationController = tester.widget<LdConversation>(find.byType(LdConversation)).controller;
+    final events = <LdConversationEvent>[];
+    final sub = conversationController.events.listen(events.add);
+    addTearDown(sub.cancel);
+
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(conversationController.isTurnActive, isTrue);
+    expect(find.byKey(const ValueKey('ld-compose-stop')), findsOneWidget);
+
+    sound.playedKeys.clear();
+    coreBackend.haptics.clear();
+    coreBackend.events.clear();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-stop')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(conversationController.isTurnActive, isFalse);
+    final finished = events.whereType<LdTurnFinished>().toList();
+    expect(finished, hasLength(1));
+    expect(finished.single.cancelled, isTrue);
+    expect(sound.playedKeys, hasLength(1));
+    expect(sound.playedKeys.single, startsWith('cancel_'));
+    expect(sound.playedKeys.where((key) => key.startsWith('thump_')), isEmpty);
+    expect(coreBackend.haptics, [HapticsType.soft]);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('busy Send now interrupts silently', (tester) async {
+    final sound = FakeSoundBackend();
+    final feedback = createTestFeedbackController(soundBackend: sound);
+    final coreBackend = RecordingFeedbackBackend();
+    addTearDown(feedback.dispose);
+
+    await tester.pumpWidget(_app(feedbackController: feedback, coreBackend: coreBackend));
+    await tester.pumpAndSettle();
+
+    final conversationController = tester.widget<LdConversation>(find.byType(LdConversation)).controller;
+    final events = <LdConversationEvent>[];
+    final sub = conversationController.events.listen(events.add);
+    addTearDown(sub.cancel);
+
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(conversationController.isTurnActive, isTrue);
+
+    await tester.enterText(find.byType(TextField), 'interrupt now');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ld-compose-send')), findsOneWidget);
+    await tester.longPress(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ld-compose-menu-send-now')), findsOneWidget);
+
+    sound.playedKeys.clear();
+    coreBackend.haptics.clear();
+    coreBackend.events.clear();
+    final finishedBefore = events.whereType<LdTurnFinished>().length;
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-send-now')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(sound.playedKeys, isEmpty);
+    expect(coreBackend.haptics, isEmpty);
+    final finished = events.whereType<LdTurnFinished>().skip(finishedBefore).toList();
+    expect(finished, hasLength(1));
+    expect(finished.single.cancelled, isTrue);
+
+    // The send-now message starts a fresh turn once submitted.
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(conversationController.isTurnActive, isTrue);
+    await tester.tap(find.byKey(const ValueKey('ld-compose-stop')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
   });
 }
