@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -881,6 +883,24 @@ void main() {
         tester.element(find.text('drawer')),
       );
       expect(panelState.width, drawerWidth);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Spring tuning: default panel spring must not bounce / overshoot.
+  // ---------------------------------------------------------------------------
+  group('LdMultiPanelLayout spring tuning', () {
+    test('default spring is overdamped (no overshoot)', () {
+      final layout = LdMultiPanelLayout(
+        body: const SizedBox.shrink(),
+        panel: const SizedBox.shrink(),
+      );
+      final criticalDamping = 2 * math.sqrt(layout.mass * layout.springConstant);
+      expect(
+        layout.dampingCoefficient,
+        greaterThanOrEqualTo(criticalDamping),
+        reason: 'Default panel spring must not overshoot/bounce when closing.',
+      );
     });
   });
 

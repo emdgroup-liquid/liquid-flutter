@@ -83,7 +83,9 @@ class LdMultiPanelLayout extends StatefulWidget {
     this.onPanelWidthChanged,
     this.mass = 5,
     this.springConstant = 3,
-    this.dampingCoefficient = 5,
+    // Overdamped (zeta > 1) so panel show/hide settles without bouncing.
+    // Critical damping for mass 5 / springConstant 3 is ~7.75.
+    this.dampingCoefficient = 9,
     this.enableScaling = true,
     this.insetBody = false,
   });
@@ -230,23 +232,36 @@ class _LdMultiPanelLayoutState extends State<LdMultiPanelLayout> {
   bool get _panelIsLeft => widget.panelPosition == LdPanelPosition.left;
   bool get _insetBody => widget.insetBody;
 
-  BoxDecoration _bodyDecoration(double progress) => switch (_insetBody) {
-        true => BoxDecoration(
-            boxShadow: [ldShadowSticky],
-            color: LdTheme.of(context).background,
-            borderRadius: context.adaptiveRadius.shrinkBy(_insetPadding * progress),
-            border: Border.all(
-              color: LdTheme.of(context).border,
-              width: LdTheme.of(context).borderWidth,
-              strokeAlign: BorderSide.strokeAlignOutside,
-            ),
-          ),
-        false => BoxDecoration(
-              border: Border(
-            right: _panelIsLeft ? BorderSide.none : _bodyBorderSide,
-            left: _panelIsLeft ? _bodyBorderSide : BorderSide.none,
-          )),
-      };
+  BoxDecoration _bodyDecoration(double progress) {
+    final theme = LdTheme.of(context);
+    final visibility = progress.clamp(0.0, 1.0);
+    final visible = visibility > 0;
+    final borderColor = theme.border.withValues(alpha: theme.border.a * visibility);
+    final shadowColor = ldShadowSticky.color.withValues(alpha: ldShadowSticky.color.a * visibility);
+
+    return switch (_insetBody) {
+      true => BoxDecoration(
+          boxShadow: visible ? [ldShadowSticky.copyWith(color: shadowColor)] : null,
+          color: theme.background,
+          borderRadius: context.adaptiveRadius.shrinkBy(_insetPadding * visibility),
+          border: visible
+              ? Border.all(
+                  color: borderColor,
+                  width: theme.borderWidth,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                )
+              : null,
+        ),
+      false => BoxDecoration(
+          border: visible
+              ? Border(
+                  right: _panelIsLeft ? BorderSide.none : _bodyBorderSide.copyWith(color: borderColor),
+                  left: _panelIsLeft ? _bodyBorderSide.copyWith(color: borderColor) : BorderSide.none,
+                )
+              : null,
+        ),
+    };
+  }
 
   EdgeInsets get _insetPadding => switch (_insetBody) {
         true => LdTheme.of(context).pad(size: LdSize.m),
