@@ -1,7 +1,7 @@
 {
   "metadata": {
     "packageName": "liquid_flutter",
-    "packageVersion": "23.0.0-27",
+    "packageVersion": "23.0.0-28",
     "sdkVersion": ">=3.5.0 <4.0.0",
     "flutterVersion": ">=3.47.0",
     "dependencies": [
@@ -64946,6 +64946,21 @@
               "annotations": []
             },
             {
+              "name": "preserveTextFieldFocus",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            },
+            {
               "name": "child",
               "description": "",
               "type": {
@@ -65203,6 +65218,21 @@
             "isNullable": false
           },
           "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "preserveTextFieldFocus",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " When true, wraps the menu route in a tap region in the text field tap\n group so taps on the menu or its dismiss barrier do not trigger a focused\n text field's `onTapOutside` handler (for example, a toolbar menu that\n must not blur the editor or dismiss the soft keyboard).",
           "features": [
             "final"
           ],
@@ -66579,6 +66609,21 @@
               "required": true,
               "defaultValue": null,
               "annotations": []
+            },
+            {
+              "name": "preserveTextFieldFocus",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
             }
           ],
           "features": [],
@@ -67866,6 +67911,21 @@
         },
         {
           "name": "placeAboveTrigger",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "preserveTextFieldFocus",
           "type": {
             "name": "bool",
             "superTypes": [
