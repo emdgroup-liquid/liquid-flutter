@@ -528,6 +528,77 @@ void main() {
         },
       );
 
+      testWidgets('heading menu fills the context menu surface', (
+        tester,
+      ) async {
+        final controller = _controller('# Title', base: 2);
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          _withTheme(LdMarkdownToolbar(controller: controller)),
+        );
+        await tester.pump();
+        await tester.tap(_button('Heading'));
+        await tester.pumpAndSettle();
+
+        final menuRect = tester.getRect(
+          find.byKey(const ValueKey<String>('ld-markdown-heading-menu')),
+        );
+        final paragraphRect = tester.getRect(
+          find.ancestor(
+            of: find.text('Paragraph'),
+            matching: find.byType(LdButton),
+          ),
+        );
+        final h6Rect = tester.getRect(
+          find.ancestor(of: find.text('H6'), matching: find.byType(LdButton)),
+        );
+
+        expect(paragraphRect.top, menuRect.top);
+        expect(paragraphRect.left, menuRect.left);
+        expect(paragraphRect.width, menuRect.width);
+        expect(h6Rect.bottom, menuRect.bottom);
+        expect(h6Rect.width, menuRect.width);
+      });
+
+      testWidgets(
+        'heading menu previews each item with its editor text style',
+        (tester) async {
+          final controller = _controller('# Title', base: 2);
+          addTearDown(controller.dispose);
+          final theme = LdTheme();
+
+          await tester.pumpWidget(
+            _withTheme(LdMarkdownToolbar(controller: controller)),
+          );
+          await tester.pump();
+          await tester.tap(_button('Heading'));
+          await tester.pumpAndSettle();
+
+          final paragraph = tester.widget<Text>(find.text('Paragraph')).style!;
+          expect(paragraph.fontSize, theme.paragraphSize(LdSize.m));
+          expect(paragraph.fontWeight, FontWeight.w400);
+
+          const sizes = [
+            LdSize.l,
+            LdSize.m,
+            LdSize.s,
+            LdSize.xs,
+            LdSize.xs,
+            LdSize.xs,
+          ];
+          for (var level = 1; level <= 6; level++) {
+            final style = tester.widget<Text>(find.text('H$level')).style!;
+            expect(
+              style.fontSize,
+              theme.headlineSize(sizes[level - 1]),
+              reason: 'H$level',
+            );
+            expect(style.fontWeight, FontWeight.w700, reason: 'H$level');
+          }
+        },
+      );
+
       testWidgets(
         'dismissing the heading popover keeps selection and focus on ${platform.name}',
         (tester) async {

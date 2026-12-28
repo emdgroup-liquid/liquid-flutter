@@ -1516,7 +1516,7 @@ class LdMarkdownEditingController extends TextEditingController {
   }
 
   static TextStyle _paragraphStyle(LdTheme theme, TextStyle base) =>
-      base.merge(ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.m));
+      ldMarkdownBlockTextStyle(theme, base);
 
   static Map<String, int> _collectFootnoteOrdinals(List<String> lines) {
     final defined = <String>{};
@@ -1537,16 +1537,7 @@ class LdMarkdownEditingController extends TextEditingController {
   }
 
   static TextStyle _headingStyle(int level, LdTheme theme, TextStyle base) {
-    const sizes = [
-      LdSize.l,
-      LdSize.m,
-      LdSize.s,
-      LdSize.xs,
-      LdSize.xs,
-      LdSize.xs,
-    ];
-    final size = sizes[(level - 1).clamp(0, 5)];
-    return base.merge(ldBuildTextStyle(theme, LdTextType.headline, size));
+    return ldMarkdownBlockTextStyle(theme, base, headingLevel: level);
   }
 
   /// Returns the link URL at [offset] in the current text, or null.

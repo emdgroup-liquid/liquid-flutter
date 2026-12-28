@@ -417,39 +417,31 @@ class _HeadingControl extends StatelessWidget {
         builder: (context, _) {
           final theme = LdTheme.of(context, listen: true);
           final current = controller.formatState.heading;
-          return Container(
+          return SizedBox(
             key: const ValueKey<String>('ld-markdown-heading-menu'),
             width: 200,
-            padding: EdgeInsets.symmetric(
-              vertical: theme.paddingSize(size: LdSize.xs),
-            ),
-            decoration: BoxDecoration(
-              color: theme.surface,
-              borderRadius: theme.radius(LdSize.s),
-              border: Border.all(
-                color: theme.floatingBorder,
-                width: theme.borderWidth,
-              ),
-              boxShadow: [ldShadowDefault],
-            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _HeadingMenuItem(
                   label: 'Paragraph',
+                  headingLevel: null,
                   isCurrent: current == LdMarkdownHeadingState.none,
                   shortcut: null,
+                  theme: theme,
                   onSelected: () => _selectHeading(context, null),
                 ),
                 for (var level = 1; level <= 6; level++)
                   _HeadingMenuItem(
                     label: 'H$level',
+                    headingLevel: level,
                     isCurrent: current.level == level,
                     shortcut: _shortcutHint(
                       theme.platform,
                       key: '$level',
                       alt: true,
                     ),
+                    theme: theme,
                     onSelected: () => _selectHeading(context, level),
                   ),
               ],
@@ -464,14 +456,18 @@ class _HeadingControl extends StatelessWidget {
 class _HeadingMenuItem extends StatelessWidget {
   const _HeadingMenuItem({
     required this.label,
+    required this.headingLevel,
     required this.isCurrent,
     required this.shortcut,
+    required this.theme,
     required this.onSelected,
   });
 
   final String label;
+  final int? headingLevel;
   final bool isCurrent;
   final String? shortcut;
+  final LdTheme theme;
   final VoidCallback onSelected;
 
   @override
@@ -486,12 +482,27 @@ class _HeadingMenuItem extends StatelessWidget {
           width: double.infinity,
           size: LdSize.s,
           borderRadius: BorderRadius.zero,
-          child: Row(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              Expanded(child: Text(label)),
-              if (isCurrent) const Icon(LucideIcons.check),
-            ],
+          child: Builder(
+            builder: (context) {
+              final baseStyle = DefaultTextStyle.of(context).style;
+              final itemStyle =
+                  ldMarkdownBlockTextStyle(
+                    theme,
+                    baseStyle,
+                    headingLevel: headingLevel,
+                  ).copyWith(
+                    color: baseStyle.color,
+                    // Keep rows compact while previewing the editor font size.
+                    height: 1,
+                  );
+              return Row(
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  Expanded(child: Text(label, style: itemStyle)),
+                  if (isCurrent) const Icon(LucideIcons.check),
+                ],
+              );
+            },
           ),
         ),
       ),

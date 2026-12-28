@@ -1,4 +1,31 @@
+import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+
+const _markdownHeadingSizes = <LdSize>[
+  LdSize.l,
+  LdSize.m,
+  LdSize.s,
+  LdSize.xs,
+  LdSize.xs,
+  LdSize.xs,
+];
+
+/// Text style used by the editor for a block line, merged on [base].
+///
+/// [headingLevel] of `1`–`6` yields the matching Markdown heading style;
+/// `null` yields paragraph text. Toolbar previews use the same mapping so menu
+/// items match the rendered editor text.
+TextStyle ldMarkdownBlockTextStyle(
+  LdTheme theme,
+  TextStyle base, {
+  int? headingLevel,
+}) {
+  if (headingLevel == null) {
+    return base.merge(ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.m));
+  }
+  final size = _markdownHeadingSizes[(headingLevel - 1).clamp(0, 5)];
+  return base.merge(ldBuildTextStyle(theme, LdTextType.headline, size));
+}
 
 /// Inline Markdown formatting actions supported by the editor command layer.
 enum LdMarkdownInlineFormat {
