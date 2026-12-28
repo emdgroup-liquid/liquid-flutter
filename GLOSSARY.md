@@ -149,3 +149,42 @@ Chaining `FlutterError.onError` and `PlatformDispatcher.onError` so uncaught
 Flutter and Dart errors become Log Entries without replacing or swallowing
 existing handlers. Handlers are restored on dispose only when the installed
 wrapper is still current.
+
+## AI Conversation
+
+**Piece**: One `LdConversationItem` in a conversation transcript: a user
+message, agent reply, tool call, reasoning, system prompt, error, approval, or
+inline surface. Pieces are owned and ordered oldest → newest by the host.
+_Avoid_: Item, message, row (when referring to a transcript entry).
+
+**Turn**: One host-owned agent run in a conversation. A turn starts with
+`LdConversationController.beginTurn()` and finishes when the host calls
+`finishTurn()`; the UI layer does not infer turn boundaries.
+_Avoid_: Round, response (for the whole agent run).
+
+**Approval**: A conversation **Piece** requesting permission to run a tool.
+Pending approvals stay visible and actionable outside activity groups. An
+approval is *added* when a pending approval piece is appended to the
+transcript.
+_Avoid_: Confirmation, permission prompt.
+
+## Feedback
+
+**Feedback cues**: Generic semantic events emitted by Liquid components through
+`LdFeedback.emit`: `tap`, `thump`, `cancel`, `success`, `error`, and
+`attention`, plus UI-specific haptic events such as `buttonTap`, `selection`,
+and slider drag events. Cues carry no audio or domain vocabulary; backends map
+them to output. AI conversation transitions map to generic cues: task
+added/completed → `tap`, pending approval appended and turn finished → `thump`,
+compose stop → `cancel`; send and send-now stay silent.
+_Avoid_: Conversation sounds (for the core vocabulary), tap sound (for the
+event).
+
+**Feedback provider**: `LdFeedbackProvider` from the opt-in `liquid_feedback`
+package, paired with a host-owned `LdFeedbackController`. It installs a
+composite `LdFeedbackBackend` for its subtree that maps generic cues through
+`LdFeedbackMapper` to sound and haptic cues and delegates UI haptic events to
+the ancestor core backend. `soundsEnabled`, `hapticsEnabled`, and `volume` are
+read live; output is foreground-only. Core's default is the
+`HapticFeedbackBackend` installed by `LdThemeProvider`.
+_Avoid_: Feedback scope, sound manager.

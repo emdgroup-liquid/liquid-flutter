@@ -2,12 +2,17 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:liquid_feedback/liquid_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ConversationDemo extends StatefulWidget {
-  const ConversationDemo({super.key});
+  /// Optional host-owned feedback controller; when omitted the demo creates
+  /// and disposes its own.
+  final LdFeedbackController? feedbackController;
+
+  const ConversationDemo({super.key, this.feedbackController});
 
   @override
   State<ConversationDemo> createState() => _ConversationDemoState();
@@ -18,9 +23,12 @@ enum _SimStreamKind { reasoning, reply }
 class _ConversationDemoState extends State<ConversationDemo> {
   final _controller = LdReferenceEditingController();
   final _focusNode = FocusNode();
-  final _attachments = <LdComposeAttachment>[];
   final _random = Random();
-  var _isBusy = false;
+  late final LdFeedbackController _feedbackController;
+  late final bool _ownsFeedbackController;
+  late final LdConversationController _conversationController;
+  late final LdAgentTaskPanelController _taskController;
+  late final LdComposeBarController _composeController;
   var _runToken = 0;
 
   var _messageSeq = 0;
@@ -29,13 +37,33 @@ class _ConversationDemoState extends State<ConversationDemo> {
   final _pendingFly = <String>{};
   LdOutgoingScopeState? _outgoing;
 
-  late List<LdConversationItem> _items = _seedItems();
-  var _tasks = <LdAgentTask>[];
   LdToolAllowRule? _seedAllowRule;
   int? _hideBeforeIndex;
 
+  List<LdConversationItem> get _items => _conversationController.items;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsFeedbackController = widget.feedbackController == null;
+    _feedbackController = widget.feedbackController ?? LdFeedbackController();
+    _conversationController = LdConversationController(items: _seedItems());
+    _taskController = LdAgentTaskPanelController();
+    _composeController = LdComposeBarController(
+      textController: _controller,
+      focusNode: _focusNode,
+      onStop: _stopRun,
+    );
+  }
+
   @override
   void dispose() {
+    _composeController.dispose();
+    _taskController.dispose();
+    _conversationController.dispose();
+    if (_ownsFeedbackController) {
+      _feedbackController.dispose();
+    }
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -191,53 +219,48 @@ class _ConversationDemoState extends State<ConversationDemo> {
   void _beginTasks(String prompt, {required int seq}) {
     final topic = prompt.trim().isEmpty ? 'your request' : prompt.trim();
     final short = topic.length > 42 ? '${topic.substring(0, 42)}…' : topic;
-    setState(() {
-      _tasks = [
-        LdAgentTask(id: 'task-$seq-understand', label: 'Understand “$short”', status: LdAgentTaskStatus.inProgress),
-        LdAgentTask(id: 'task-$seq-draft', label: 'Draft reply', status: LdAgentTaskStatus.pending),
-        LdAgentTask(id: 'task-$seq-check', label: 'Check draft', status: LdAgentTaskStatus.pending),
-        LdAgentTask(id: 'task-$seq-deliver', label: 'Deliver response', status: LdAgentTaskStatus.pending),
-      ];
-    });
+    _taskController.setTasks([
+      LdAgentTask(id: 'task-$seq-understand', label: 'Understand “$short”', status: LdAgentTaskStatus.inProgress),
+      LdAgentTask(id: 'task-$seq-draft', label: 'Draft reply', status: LdAgentTaskStatus.pending),
+      LdAgentTask(id: 'task-$seq-check', label: 'Check draft', status: LdAgentTaskStatus.pending),
+      LdAgentTask(id: 'task-$seq-deliver', label: 'Deliver response', status: LdAgentTaskStatus.pending),
+    ]);
   }
 
   void _advanceTask(String fromId, {String? toId}) {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _tasks = [
-        for (final task in _tasks)
-          if (task.id == fromId)
-            LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)
-          else if (toId != null && task.id == toId)
-            LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.inProgress)
-          else
-            task,
-      ];
-    });
+    _taskController.setTasks([
+      for (final task in _taskController.tasks)
+        if (task.id == fromId)
+          LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)
+        else if (toId != null && task.id == toId)
+          LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.inProgress)
+        else
+          task,
+    ]);
   }
 
   void _finishTasks() {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _tasks = [for (final task in _tasks) LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)];
-    });
+    _taskController.setTasks([
+      for (final task in _taskController.tasks)
+        LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done),
+    ]);
   }
 
   void _upsertItem(LdUserMessageItem item) {
-    setState(() {
-      final index = _items.indexWhere((existing) => existing.id == item.id);
-      if (index < 0) {
-        _items = [..._items, item];
-      } else {
-        final next = [..._items];
-        next[index] = item;
-        _items = next;
-      }
-    });
+    final index = _items.indexWhere((existing) => existing.id == item.id);
+    if (index < 0) {
+      _conversationController.setItems([..._items, item]);
+    } else {
+      final next = [..._items];
+      next[index] = item;
+      _conversationController.setItems(next);
+    }
   }
 
   void _onMessage(LdUserMessageItem item, LdSendFlyScopeState fly) {
@@ -259,7 +282,8 @@ class _ConversationDemoState extends State<ConversationDemo> {
     }
 
     if (item.delivery == LdMessageDelivery.sent && _replied.add(item.id)) {
-      setState(() => _isBusy = true);
+      _composeController.setBusy(true);
+      _conversationController.beginTurn();
       _simulateAgentReply(item.id, item.text.trim());
     }
   }
@@ -269,29 +293,28 @@ class _ConversationDemoState extends State<ConversationDemo> {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _isBusy = false;
-      _items = [
-        for (final item in _items)
-          if (item is LdReasoningItem && item.isStreaming)
-            LdReasoningItem(id: item.id, content: item.content, duration: item.duration)
-          else if (item is LdAgentMarkdownItem && item.isStreaming)
-            LdAgentMarkdownItem(id: item.id, markdown: item.markdown)
-          else
-            item,
-      ];
-    });
+    _composeController.setBusy(false);
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdReasoningItem && item.isStreaming)
+          LdReasoningItem(id: item.id, content: item.content, duration: item.duration)
+        else if (item is LdAgentMarkdownItem && item.isStreaming)
+          LdAgentMarkdownItem(id: item.id, markdown: item.markdown)
+        else
+          item,
+    ]);
   }
 
   void _upsertDraft(LdComposeAttachment attachment) {
-    setState(() {
-      final index = _attachments.indexWhere((existing) => existing.id == attachment.id);
-      if (index < 0) {
-        _attachments.add(attachment);
-      } else {
-        _attachments[index] = attachment;
-      }
-    });
+    final attachments = _composeController.attachments;
+    final index = attachments.indexWhere((existing) => existing.id == attachment.id);
+    if (index < 0) {
+      _composeController.setAttachments([...attachments, attachment]);
+    } else {
+      final next = [...attachments];
+      next[index] = attachment;
+      _composeController.setAttachments(next);
+    }
   }
 
   Stream<LdPersistEvent> _persistAttachment(LdComposeAttachment attachment) async* {
@@ -503,10 +526,8 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     _finishTasks();
-
-    if (mounted) {
-      setState(() => _isBusy = false);
-    }
+    _composeController.setBusy(false);
+    _conversationController.finishTurn();
     _releaseNextQueuedMessage();
   }
 
@@ -550,15 +571,13 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     final id = _nextId(kind.name);
-    setState(() {
-      _items = [
-        ..._items,
-        switch (kind) {
-          _SimStreamKind.reasoning => LdReasoningItem(id: id, content: '', isStreaming: true),
-          _SimStreamKind.reply => LdAgentMarkdownItem(id: id, markdown: '', isStreaming: true),
-        },
-      ];
-    });
+    _conversationController.setItems([
+      ..._items,
+      switch (kind) {
+        _SimStreamKind.reasoning => LdReasoningItem(id: id, content: '', isStreaming: true),
+        _SimStreamKind.reply => LdAgentMarkdownItem(id: id, markdown: '', isStreaming: true),
+      },
+    ]);
 
     if (initialDelay != null) {
       await Future<void>.delayed(initialDelay);
@@ -578,22 +597,20 @@ Call out if you want this expanded into a full changelog entry, a PR description
       final slice = full.substring(0, offset);
       final done = offset >= full.length;
 
-      setState(() {
-        _items = [
-          for (final item in _items)
-            if (kind == _SimStreamKind.reasoning && item is LdReasoningItem && item.id == id)
-              LdReasoningItem(
-                id: item.id,
-                content: slice,
-                isStreaming: !done,
-                duration: done ? Duration(milliseconds: 4200 + _random.nextInt(3200)) : null,
-              )
-            else if (kind == _SimStreamKind.reply && item is LdAgentMarkdownItem && item.id == id)
-              LdAgentMarkdownItem(id: item.id, markdown: slice, isStreaming: !done)
-            else
-              item,
-        ];
-      });
+      _conversationController.setItems([
+        for (final item in _items)
+          if (kind == _SimStreamKind.reasoning && item is LdReasoningItem && item.id == id)
+            LdReasoningItem(
+              id: item.id,
+              content: slice,
+              isStreaming: !done,
+              duration: done ? Duration(milliseconds: 4200 + _random.nextInt(3200)) : null,
+            )
+          else if (kind == _SimStreamKind.reply && item is LdAgentMarkdownItem && item.id == id)
+            LdAgentMarkdownItem(id: item.id, markdown: slice, isStreaming: !done)
+          else
+            item,
+      ]);
     }
   }
 
@@ -611,61 +628,55 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     final id = _nextId('tool');
-    setState(() {
-      _items = [
-        ..._items,
-        LdToolCallItem(
-          id: id,
-          name: name,
-          toolCallId: toolCallId,
-          status: LdToolCallStatus.running,
-          argsPreview: argsPreview,
-        ),
-      ];
-    });
+    _conversationController.setItems([
+      ..._items,
+      LdToolCallItem(
+        id: id,
+        name: name,
+        toolCallId: toolCallId,
+        status: LdToolCallStatus.running,
+        argsPreview: argsPreview,
+      ),
+    ]);
 
     await Future<void>.delayed(duration ?? _jitter(900, 2800));
     if (!_isRunActive(runToken)) {
       return;
     }
 
-    setState(() {
-      _items = [
-        for (final item in _items)
-          if (item is LdToolCallItem && item.id == id)
-            LdToolCallItem(
-              id: item.id,
-              name: item.name,
-              toolCallId: item.toolCallId,
-              status: LdToolCallStatus.done,
-              argsPreview: item.argsPreview,
-              resultPreview: resultPreview,
-            )
-          else
-            item,
-      ];
-    });
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdToolCallItem && item.id == id)
+          LdToolCallItem(
+            id: item.id,
+            name: item.name,
+            toolCallId: item.toolCallId,
+            status: LdToolCallStatus.done,
+            argsPreview: item.argsPreview,
+            resultPreview: resultPreview,
+          )
+        else
+          item,
+    ]);
   }
 
   void _setApproval(String id, LdApprovalStatus status) {
-    setState(() {
-      _items = [
-        for (final item in _items)
-          if (item is LdApprovalItem && item.id == id)
-            LdApprovalItem(
-              id: item.id,
-              title: item.title,
-              description: item.description,
-              toolCallId: item.toolCallId,
-              toolName: item.toolName,
-              arguments: item.arguments,
-              inputSchema: item.inputSchema,
-              status: status,
-            )
-          else
-            item,
-      ];
-    });
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdApprovalItem && item.id == id)
+          LdApprovalItem(
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            toolCallId: item.toolCallId,
+            toolName: item.toolName,
+            arguments: item.arguments,
+            inputSchema: item.inputSchema,
+            status: status,
+          )
+        else
+          item,
+    ]);
   }
 
   LdConversationApprovalActions get _approvalActions => LdConversationApprovalActions(
@@ -750,34 +761,37 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
   void _insertFileReference() {
     _controller.insertFileReference('lib/src/event.tl', line: 19);
-    _focusNode.requestFocus();
+    _composeController.requestFocus();
   }
 
   void _addTextReference(LdTextReference reference) {
     _controller.insertTextReference(reference);
-    _focusNode.requestFocus();
+    _composeController.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LdSendFlyScope(
-      child: Builder(
-        builder: (context) {
-          final fly = LdSendFlyScope.of(context);
-          final outgoing = LdOutgoingScope(
-            persistWhen: _persistWhen,
-            persistAttachment: _persistAttachment,
-            send: _sendMessage,
-            onMessage: (item) => _onMessage(item, fly),
-            onDraftAttachment: _upsertDraft,
-            onSubmitted: () {
-              _controller.clear();
-              setState(() => _attachments.clear());
-            },
-            child: Builder(builder: (context) => _buildScaffold(context)),
-          );
-          return outgoing;
-        },
+    return LdFeedbackProvider(
+      controller: _feedbackController,
+      child: LdSendFlyScope(
+        child: Builder(
+          builder: (context) {
+            final fly = LdSendFlyScope.of(context);
+            final outgoing = LdOutgoingScope(
+              persistWhen: _persistWhen,
+              persistAttachment: _persistAttachment,
+              send: _sendMessage,
+              onMessage: (item) => _onMessage(item, fly),
+              onDraftAttachment: _upsertDraft,
+              onSubmitted: () {
+                _composeController.clearText();
+                _composeController.clearAttachments();
+              },
+              child: Builder(builder: (context) => _buildScaffold(context)),
+            );
+            return outgoing;
+          },
+        ),
       ),
     );
   }
@@ -785,9 +799,9 @@ Call out if you want this expanded into a full changelog entry, a PR description
   Widget _buildScaffold(BuildContext context) {
     _outgoing = LdOutgoingScope.of(context, listen: false);
     final conversation = LdAgentTaskPanel(
-      tasks: _tasks,
+      controller: _taskController,
       child: LdConversation(
-        items: _items,
+        controller: _conversationController,
         approval: _approvalActions,
         itemBuilder: _buildItem,
         toolCallOverride: _toolCallOverride,
@@ -796,10 +810,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
       ),
     );
     final composeBar = LdComposeBar(
-      controller: _controller,
-      focusNode: _focusNode,
-      attachments: _attachments,
-      isBusy: _isBusy,
+      controller: _composeController,
       attachmentsExtra: LdAutoSpace(
         children: [
           LdSelect<LdAttachmentPersistWhen>(
@@ -898,11 +909,11 @@ Call out if you want this expanded into a full changelog entry, a PR description
           ).show(context, useRootNavigator: true);
         },
       ),
-      onStop: _stopRun,
       onAttachmentsPicked: (picked) {
-        setState(() {
-          _attachments.addAll(picked.map(LdComposeAttachment.fromPicked));
-        });
+        _composeController.setAttachments([
+          ..._composeController.attachments,
+          ...picked.map(LdComposeAttachment.fromPicked),
+        ]);
       },
       onCustomPaste: () async {
         // Intercept paste to handle image data from clipboard.
@@ -912,11 +923,6 @@ Call out if you want this expanded into a full changelog entry, a PR description
         // Returning false falls back to default text paste.
         return false;
       },
-      onRemoveAttachment: (attachment) {
-        setState(() {
-          _attachments.removeWhere((a) => a.id == attachment.id);
-        });
-      },
       onVoiceRecorded: (recording) => _handleVoiceRecorded(recording, LdOutgoingScope.of(context)),
       child: conversation,
     );
@@ -925,6 +931,20 @@ Call out if you want this expanded into a full changelog entry, a PR description
       body: LdAppBar.top(
         title: LdText.h('Conversation'),
         actions: [
+          LdToggle(
+            key: const ValueKey('conversation-sounds-toggle'),
+            label: 'Sounds',
+            checked: _feedbackController.soundsEnabled,
+            size: LdSize.s,
+            onChanged: (value) => setState(() => _feedbackController.soundsEnabled = value),
+          ),
+          LdToggle(
+            key: const ValueKey('conversation-haptics-toggle'),
+            label: 'Haptics',
+            checked: _feedbackController.hapticsEnabled,
+            size: LdSize.s,
+            onChanged: (value) => setState(() => _feedbackController.hapticsEnabled = value),
+          ),
           Tooltip(
             message: 'Reference a file',
             child: LdButton.ghost(

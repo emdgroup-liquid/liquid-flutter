@@ -98,6 +98,48 @@ LdFeedbackProvider(
 backend, for example for tests or a future richer haptic engine. Without an
 ancestor backend it falls back to `HapticFeedbackBackend`.
 
+## Cue catalog
+
+`defaultLdFeedbackMapper` maps core feedback events to `liquid_feedback` cues:
+
+| `LdFeedbackEvent` | Sound cue | Haptic cue |
+| --- | --- | --- |
+| `tap` | `LdSoundCue.tap` | `LdHapticCue.light` |
+| `thump` | `LdSoundCue.thump` | `LdHapticCue.medium` |
+| `cancel` | `LdSoundCue.cancel` | `LdHapticCue.soft` |
+| `success` | `LdSoundCue.success` | `LdHapticCue.success` |
+| `error` | `LdSoundCue.error` | `LdHapticCue.error` |
+| `attention` | `LdSoundCue.attention` | `LdHapticCue.heavy` |
+| `buttonError` | `LdSoundCue.error` | Delegated UI haptic (double-heavy) |
+| Other UI haptic events | — | Delegated to the core backend |
+
+The six sound cues (`tap`, `thump`, `cancel`, `success`, `error`, `attention`)
+each have five pre-generated humanized WAV variants. Every cue is available as
+`LdSoundCue.*` and `LdHapticCue.*` for custom mappers.
+
+## Web and platform notes
+
+- **Web bootstrap**: `flutter_soloud` needs its initializer script in
+  `web/index.html`, loaded before `flutter_bootstrap.js`:
+
+  ```html
+  <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
+  <script src="flutter_bootstrap.js" async></script>
+  ```
+
+  The script selects the appropriate WASM build automatically. Cross-origin
+  isolated pages (COOP/COEP headers) get the AudioWorklet audio thread; other
+  hosts use the single-threaded fallback and work without extra headers.
+- **Native platforms**: no extra setup beyond normal Flutter plugin
+  registration; `flutter_soloud` bundles the audio engine for each platform.
+  Haptics are delegated to the core `haptic_feedback` backend configured by
+  `LdThemeProvider`.
+- **Foreground only**: the package never plays sounds or haptics while the app
+  is backgrounded (`AppLifecycleState` other than `resumed`); dropped events are
+  never queued for later.
+- **Assets**: the WAV assets are declared by this package and included in host
+  builds automatically; no manual asset registration is required.
+
 ## Sound assets
 
 The package ships 30 pre-generated WAV assets in `assets/sounds/` — six cues

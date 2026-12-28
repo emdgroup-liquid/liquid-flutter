@@ -36,23 +36,33 @@ Requires [liquid_flutter](https://pub.dev/packages/liquid_flutter) and
 
 ## Usage
 
+The host owns three required controllers and keeps them alive for the widget
+tree: `LdConversationController` (`setItems`, `appendItem`, `beginTurn` /
+`finishTurn`), `LdAgentTaskPanelController` (`setTasks`), and
+`LdComposeBarController` (draft text controller and focus node, attachments,
+`isBusy`, and optional `onSend` / `onStop` callbacks).
+
 ```dart
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 
-// Host-owned conversation state
+// Host-owned state
 final conversation = LdConversationController(items: items);
+final tasks = LdAgentTaskPanelController(tasks: agentTasks);
 final compose = LdComposeBarController(
   isBusy: agent.isRunning,
   onStop: agent.stop,
   onSend: (text) { /* steer / queue the message */ },
 );
 
-// Conversation list (newest near the compose bar)
-LdConversation(
-  controller: conversation,
-  approval: LdConversationApprovalActions(
-    onApprove: (item) { /* ... */ },
-    onDeny: (item) { /* ... */ },
+// Task panel wrapping the conversation list (newest near the compose bar)
+LdAgentTaskPanel(
+  controller: tasks,
+  child: LdConversation(
+    controller: conversation,
+    approval: LdConversationApprovalActions(
+      onApprove: (item) { /* ... */ },
+      onDeny: (item) { /* ... */ },
+    ),
   ),
 );
 
@@ -63,10 +73,24 @@ LdComposeBar(
 );
 ```
 
-Each widget auto-provides its controller to its subtree. Conversation and task
-panel state lives in `LdConversationController` / `LdAgentTaskPanelController`
-(`setItems`, `setTasks`), and widgets bridge domain transitions to generic
-`LdFeedback` cues while mounted.
+Each widget auto-provides its controller to its subtree. Feedback from domain
+transitions is emitted through core `LdFeedback.emit` while a widget is
+mounted:
+
+| Widget | Transition | Generic cue |
+| --- | --- | --- |
+| `LdConversation` | Pending `LdApprovalItem` appended to the transcript | `thump` |
+| `LdConversation` | `LdConversationController.finishTurn()` after `beginTurn()` | `thump` |
+| `LdAgentTaskPanel` | `TaskAdded` or `TaskCompleted` | `tap` (staggered by `liquid_feedback` burst spacing) |
+| `LdComposeBar` | `StopRequested` (stop button or hold-to-stop menu) | `cancel` |
+
+Seed history, prepended/reordered/swapped items, approval resolutions, normal
+sends, and send-now are silent. The package depends only on core
+`liquid_flutter` feedback; to deliver synthesized sounds and paired haptics,
+wrap the subtree in `LdFeedbackProvider` from the opt-in
+[`liquid_feedback`](https://pub.dev/packages/liquid_feedback) package. Without
+it, events fall back to the core `LdThemeProvider` haptic backend (or
+`NullFeedbackBackend`).
 
 While `isBusy`, typing swaps the stop button for the send button. A normal send
 steers the running turn (queue for the next turn); holding the send button
