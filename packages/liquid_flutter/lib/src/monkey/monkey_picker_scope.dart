@@ -88,6 +88,7 @@ class _LdMonkeyPickerScopeState<T extends Identifiable<IdType>, IdType> extends 
               child: LdMonkeyActionHost<T, IdType>(
                 actions: widget.actions,
                 child: LdMonkeyRouteDefinitionsResolver<T, IdType>(
+                  mountChildImmediately: true,
                   filtersBuilder: widget.filtersBuilder ?? _defaultFiltersBuilder,
                   sortOptionsBuilder: widget.sortOptionsBuilder ?? _defaultSortOptionsBuilder,
                   child: (context, resolved) {

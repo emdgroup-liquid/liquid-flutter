@@ -1196,8 +1196,6 @@ void main() {
     Future<void> openPicker() async {
       await tester.tap(find.byKey(const Key('ldChoose_trigger')));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
       expect(WidgetsBinding.instance.platformDispatcher.views.length, 3);
     }
 
@@ -1252,8 +1250,6 @@ void main() {
     await tester.pumpAndSettle();
     final appContext = tester.element(find.byKey(const Key('ldChoose_trigger')));
     await tester.tap(find.byKey(const Key('ldChoose_trigger')));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(WidgetsBinding.instance.platformDispatcher.views.length, 3);
     expect(find.byKey(const Key('ldChoose_dismiss'), skipOffstage: false), findsNothing);

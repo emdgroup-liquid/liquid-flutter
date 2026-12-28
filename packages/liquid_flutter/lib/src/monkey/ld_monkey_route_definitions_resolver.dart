@@ -3,8 +3,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/monkey/resolve_monkey_route_definitions.dart';
 import 'package:provider/provider.dart';
 
-typedef LdMonkeyRouteDefinitionsChildBuilder<T extends Identifiable<IdType>, IdType> = Widget
-    Function(
+typedef LdMonkeyRouteDefinitionsChildBuilder<T extends Identifiable<IdType>, IdType> = Widget Function(
   BuildContext context,
   LdMonkeyResolvedRouteDefinitions<T, IdType> resolved,
 );
@@ -17,12 +16,20 @@ class LdMonkeyRouteDefinitionsResolver<T extends Identifiable<IdType>, IdType> e
     required this.sortOptionsBuilder,
     required this.child,
     this.routeDefinitionsLoadingText,
+    this.mountChildImmediately = false,
   });
 
   final LdMonkeyFiltersBuilder<T, IdType> filtersBuilder;
   final LdMonkeySortOptionsBuilder<T, IdType> sortOptionsBuilder;
   final LdMonkeyRouteDefinitionsLoadingTextBuilder? routeDefinitionsLoadingText;
   final LdMonkeyRouteDefinitionsChildBuilder<T, IdType> child;
+
+  /// Whether to mount the loading/result child without waiting for
+  /// [LdSubmit]'s initial auto-trigger render delay.
+  ///
+  /// Native picker dialogs opt in so their window opens immediately instead of
+  /// staying blank for the delay.
+  final bool mountChildImmediately;
 
   @override
   State<LdMonkeyRouteDefinitionsResolver<T, IdType>> createState() =>
@@ -34,8 +41,7 @@ class _LdMonkeyRouteDefinitionsResolverState<T extends Identifiable<IdType>, IdT
   LdMonkeyResolvedRouteDefinitions<T, IdType>? _lastResolved;
 
   String _effectiveLoadingText(BuildContext context) {
-    return widget.routeDefinitionsLoadingText?.call(context) ??
-        LiquidLocalizations.of(context).loadingRouteDefinitions;
+    return widget.routeDefinitionsLoadingText?.call(context) ?? LiquidLocalizations.of(context).loadingRouteDefinitions;
   }
 
   void _rememberResolved(LdMonkeyResolvedRouteDefinitions<T, IdType> resolved) {
@@ -54,6 +60,7 @@ class _LdMonkeyRouteDefinitionsResolverState<T extends Identifiable<IdType>, IdT
     final loadingText = _effectiveLoadingText(context);
 
     return LdSubmit<LdMonkeyResolvedRouteDefinitions<T, IdType>, void>(
+      mountChildImmediately: widget.mountChildImmediately,
       config: LdSubmitConfig<LdMonkeyResolvedRouteDefinitions<T, IdType>, void>(
         autoTrigger: true,
         allowResubmit: true,
@@ -74,8 +81,7 @@ class _LdMonkeyRouteDefinitionsResolverState<T extends Identifiable<IdType>, IdT
   }
 }
 
-class _LdMonkeyRouteDefinitionsSubmitBuilder<T extends Identifiable<IdType>, IdType>
-    extends StatelessWidget {
+class _LdMonkeyRouteDefinitionsSubmitBuilder<T extends Identifiable<IdType>, IdType> extends StatelessWidget {
   const _LdMonkeyRouteDefinitionsSubmitBuilder({
     required this.loadingText,
     required this.lastResolved,
