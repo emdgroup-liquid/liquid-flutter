@@ -82,6 +82,56 @@ void main() {
     expect(feedback.soundsEnabled, isTrue);
   });
 
+  testWidgets('stopping a turn finishes the turn lifecycle and allows a restart', (tester) async {
+    final feedback = createTestFeedbackController();
+    addTearDown(feedback.dispose);
+
+    await tester.pumpWidget(_app(feedbackController: feedback));
+    await tester.pumpAndSettle();
+
+    final conversation = tester.widget<LdConversation>(find.byType(LdConversation));
+    final conversationController = conversation.controller;
+    final events = <LdConversationEvent>[];
+    final sub = conversationController.events.listen(events.add);
+    addTearDown(sub.cancel);
+
+    expect(conversationController.isTurnActive, isFalse);
+
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(conversationController.isTurnActive, isTrue);
+    expect(find.byKey(const ValueKey('ld-compose-stop')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ld-compose-stop')));
+    await tester.pump();
+
+    expect(conversationController.isTurnActive, isFalse);
+    expect(events.whereType<LdTurnFinished>(), hasLength(1));
+
+    // Drain pending simulated stream delays from the stopped turn.
+    await tester.pump(const Duration(seconds: 2));
+
+    await tester.enterText(find.byType(TextField), 'again');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(conversationController.isTurnActive, isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('ld-compose-stop')));
+    await tester.pump();
+
+    expect(conversationController.isTurnActive, isFalse);
+    expect(events.whereType<LdTurnFinished>(), hasLength(2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('controller transitions emit cues through the demo feedback provider', (tester) async {
     final sound = FakeSoundBackend();
     final feedback = createTestFeedbackController(soundBackend: sound);

@@ -294,6 +294,7 @@ class _ConversationDemoState extends State<ConversationDemo> {
       return;
     }
     _composeController.setBusy(false);
+    _conversationController.finishTurn();
     _conversationController.setItems([
       for (final item in _items)
         if (item is LdReasoningItem && item.isStreaming)

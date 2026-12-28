@@ -166,7 +166,14 @@ class _LdComposeBarState extends State<LdComposeBar> {
     switch (event) {
       case SendRequested():
         final scope = LdOutgoingScope.maybeOf(context, listen: false);
-        if (scope == null || !scope.canSend(event.attachments)) {
+        if (scope == null) {
+          // No scope: let the controller invoke its onSend fallback.
+          return;
+        }
+        // The scope owns dispatch when present, including rejection via
+        // canSend, so controller.onSend must not also run.
+        _controller.markSendHandled(event);
+        if (!scope.canSend(event.attachments)) {
           return;
         }
         unawaited(

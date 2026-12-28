@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 class _RecordingBackend implements LdFeedbackBackend {
   final List<LdFeedbackEvent> events = [];
   final List<LdFeedbackConfig> configs = [];
+  final List<HapticsType> haptics = [];
+  final List<LdFeedbackConfig> hapticConfigs = [];
 
   @override
   Future<void> play(LdFeedbackEvent event, LdFeedbackConfig config) async {
@@ -16,7 +18,10 @@ class _RecordingBackend implements LdFeedbackBackend {
   }
 
   @override
-  Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {}
+  Future<void> playHaptic(HapticsType type, LdFeedbackConfig config) async {
+    haptics.add(type);
+    hapticConfigs.add(config);
+  }
 }
 
 Widget _app({
@@ -432,78 +437,184 @@ void main() {
       await settleConfirmation(tester);
     }
 
-    testWidgets('successful drag emits start once, threshold once, and complete once', (tester) async {
-      final backend = _RecordingBackend();
-      var completed = 0;
+    Future<void> waitPastDragThrottle() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
 
-      await tester.pumpWidget(
-        _app(
-          backend: backend,
-          child: Center(
-            child: SizedBox(
-              width: 300,
-              child: LdConfirmationSlider(
-                label: 'Slide to confirm',
-                onSlideComplete: () => completed++,
+    testWidgets(
+      'successful drag emits start/complete and preserves soft/rigid/heavy intensities',
+      (tester) async {
+        final backend = _RecordingBackend();
+        var completed = 0;
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: LdConfirmationSlider(
+                  label: 'Slide to confirm',
+                  onSlideComplete: () => completed++,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await dragAcross(tester);
+        await dragAcross(tester);
 
-      expect(completed, 1);
-      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
-      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length, 1);
-      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
-      expect(backend.events, contains(LdFeedbackEvent.sliderDrag));
-      expect(backend.events.first, LdFeedbackEvent.sliderStart);
-      expect(backend.events.last, LdFeedbackEvent.sliderComplete);
-      expect(hapticCalls, isEmpty);
-    });
+        expect(completed, 1);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(backend.events.first, LdFeedbackEvent.sliderStart);
+        expect(backend.events.last, LdFeedbackEvent.sliderComplete);
+        expect(
+          backend.events.where(
+            (e) =>
+                e == LdFeedbackEvent.sliderDrag ||
+                e == LdFeedbackEvent.sliderThresholdReached,
+          ),
+          isEmpty,
+          reason: 'confirmation slider preserves intensities as direct haptic primitives',
+        );
 
-    testWidgets('repeated updates beyond threshold stay throttled', (tester) async {
-      final backend = _RecordingBackend();
+        expect(backend.haptics, isNotEmpty);
+        expect(backend.haptics.first, HapticsType.soft);
+        expect(backend.haptics, contains(HapticsType.rigid));
+        expect(
+          backend.haptics.every(
+            (type) => type == HapticsType.soft || type == HapticsType.rigid,
+          ),
+          isTrue,
+        );
+        expect(backend.haptics, isNot(contains(HapticsType.selection)));
+        expect(hapticCalls, isEmpty);
+      },
+    );
 
-      await tester.pumpWidget(
-        _app(
-          backend: backend,
-          child: Center(
-            child: SizedBox(
-              width: 300,
-              child: LdConfirmationSlider(
-                label: 'Slide to confirm',
-                onSlideComplete: () {},
+    testWidgets(
+      'drag throttle bounds repeated updates and threshold crossings stay immediate',
+      (tester) async {
+        final backend = _RecordingBackend();
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: LdConfirmationSlider(
+                  label: 'Slide to confirm',
+                  onSlideComplete: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      const totalSteps = 12;
-      const stepPx = 22.0;
-      final rect = tester.getRect(find.byType(LdConfirmationSlider));
-      final gesture = await tester.startGesture(
-        Offset(rect.left + 20, rect.center.dy),
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.pump();
-      for (var i = 0; i < totalSteps; i++) {
-        await gesture.moveBy(const Offset(stepPx, 0));
+        final rect = tester.getRect(find.byType(LdConfirmationSlider));
+        final gesture = await tester.startGesture(
+          Offset(rect.left + 20, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
         await tester.pump();
-      }
-      await gesture.up();
-      await settleConfirmation(tester);
 
-      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length, 1);
-      final dragCount = backend.events.where((e) => e == LdFeedbackEvent.sliderDrag).length;
-      expect(dragCount, lessThanOrEqualTo(totalSteps));
-    });
+        // Below threshold: first update emits soft.
+        await gesture.moveBy(const Offset(60, 0));
+        await tester.pump();
+        expect(backend.haptics, [HapticsType.soft]);
 
-    testWidgets('disabled slider emits zero events', (tester) async {
+        // Immediate update within 40 ms is throttled.
+        await gesture.moveBy(const Offset(2, 0));
+        await tester.pump();
+        expect(backend.haptics, [HapticsType.soft]);
+
+        // Leading edge expires after 40 ms -> soft again.
+        await tester.runAsync(waitPastDragThrottle);
+        await gesture.moveBy(const Offset(2, 0));
+        await tester.pump();
+        expect(backend.haptics, [HapticsType.soft, HapticsType.soft]);
+
+        // Crossing the threshold fires rigid immediately, even inside the
+        // throttle window, and resets the throttle.
+        await gesture.moveBy(const Offset(200, 0));
+        await tester.pump();
+        expect(backend.haptics, [
+          HapticsType.soft,
+          HapticsType.soft,
+          HapticsType.rigid,
+        ]);
+
+        // Immediate above-threshold update stays throttled.
+        await gesture.moveBy(const Offset(2, 0));
+        await tester.pump();
+        expect(backend.haptics.where((type) => type == HapticsType.rigid).length, 1);
+
+        // After the throttle window, above-threshold updates emit rigid.
+        await tester.runAsync(waitPastDragThrottle);
+        await gesture.moveBy(const Offset(2, 0));
+        await tester.pump();
+        expect(backend.haptics.where((type) => type == HapticsType.rigid).length, 2);
+
+        await gesture.up();
+        await settleConfirmation(tester);
+
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+        expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+        expect(backend.events.last, LdFeedbackEvent.sliderComplete);
+        expect(
+          backend.events.where(
+            (e) =>
+                e == LdFeedbackEvent.sliderDrag ||
+                e == LdFeedbackEvent.sliderThresholdReached,
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    testWidgets(
+      'default HapticFeedbackBackend receives medium/soft/rigid/heavy channel calls',
+      (tester) async {
+        final backend = HapticFeedbackBackend(platform: LdPlatform.ios);
+
+        await tester.pumpWidget(
+          _app(
+            backend: backend,
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                child: LdConfirmationSlider(
+                  label: 'Slide to confirm',
+                  onSlideComplete: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(find.byType(LdConfirmationSlider));
+        final gesture = await tester.startGesture(
+          Offset(rect.left + 20, rect.center.dy),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(60, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(200, 0));
+        await tester.pump();
+        await gesture.up();
+        await settleConfirmation(tester);
+
+        expect(hapticCalls, ['medium', 'soft', 'rigid', 'heavy']);
+      },
+    );
+
+    testWidgets('disabled slider emits zero events and haptics', (tester) async {
       final backend = _RecordingBackend();
 
       await tester.pumpWidget(
@@ -526,10 +637,11 @@ void main() {
       await dragAcross(tester);
 
       expect(backend.events, isEmpty);
+      expect(backend.haptics, isEmpty);
       expect(hapticCalls, isEmpty);
     });
 
-    testWidgets('global haptics opt-out forwards false config', (tester) async {
+    testWidgets('global haptics opt-out forwards false config to events and primitives', (tester) async {
       final backend = _RecordingBackend();
 
       await tester.pumpWidget(
@@ -553,6 +665,8 @@ void main() {
 
       expect(backend.events, isNotEmpty);
       expect(backend.configs.every((c) => !c.hapticsEnabled), isTrue);
+      expect(backend.haptics, isNotEmpty);
+      expect(backend.hapticConfigs.every((c) => !c.hapticsEnabled), isTrue);
       expect(hapticCalls, isEmpty);
     });
   });

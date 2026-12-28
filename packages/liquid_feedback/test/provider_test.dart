@@ -1,7 +1,7 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_feedback/liquid_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fake_sound_backend.dart';
@@ -532,5 +532,99 @@ void main() {
         expect(h.core.events, isEmpty);
       },
     );
+  });
+
+  group('LdConfirmationSlider direct haptics under LdFeedbackProvider', () {
+    Future<void> pumpSlider(
+      WidgetTester tester,
+      _Harness h, {
+      required VoidCallback onComplete,
+    }) async {
+      await tester.pumpWidget(
+        LdThemeProvider(
+          feedbackBackend: h.coreBackend,
+          feedbackConfig: h.config,
+          child: LdFeedbackProvider(
+            controller: h.controller,
+            child: MaterialApp(
+              localizationsDelegates: const [LiquidLocalizations.delegate],
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 300,
+                    child: LdConfirmationSlider(
+                      label: 'Slide to confirm',
+                      onSlideComplete: onComplete,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> dragAcross(WidgetTester tester) async {
+      final rect = tester.getRect(find.byType(LdConfirmationSlider));
+      final gesture = await tester.startGesture(
+        Offset(rect.left + 20, rect.center.dy),
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(60, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(200, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'honors controller toggle and foreground for soft/rigid primitives',
+      (tester) async {
+        final h = _Harness();
+        addTearDown(h.controller.dispose);
+        await pumpSlider(tester, h, onComplete: () {});
+
+        await dragAcross(tester);
+        expect(h.core.haptics, contains(HapticsType.soft));
+        expect(h.core.haptics, contains(HapticsType.rigid));
+        expect(h.core.haptics, isNot(contains(HapticsType.selection)));
+        expect(h.core.events, [
+          LdFeedbackEvent.sliderStart,
+          LdFeedbackEvent.sliderComplete,
+        ]);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = false;
+        await dragAcross(tester);
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+
+        h.core.clear();
+        h.controller.hapticsEnabled = true;
+        setAppLifecycleState(AppLifecycleState.paused);
+        await dragAcross(tester);
+        expect(h.core.haptics, isEmpty);
+        expect(h.core.events, isEmpty);
+      },
+    );
+
+    testWidgets('global feedbackConfig opt-out silences slider haptics', (
+      tester,
+    ) async {
+      final h = _Harness(config: const LdFeedbackConfig(hapticsEnabled: false));
+      addTearDown(h.controller.dispose);
+      await pumpSlider(tester, h, onComplete: () {});
+
+      await dragAcross(tester);
+
+      expect(h.core.haptics, isEmpty);
+      expect(h.core.events, isEmpty);
+    });
   });
 }

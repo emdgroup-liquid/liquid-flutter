@@ -466,6 +466,46 @@ void main() {
       expect(events.whereType<StopRequested>(), isEmpty);
     });
 
+    test('markSendHandled suppresses onSend fallback for the active send', () {
+      final sent = <String>[];
+      final controller = LdComposeBarController(onSend: sent.add);
+      addTearDown(controller.dispose);
+      final events = <LdComposeBarEvent>[];
+      controller.events.listen((event) {
+        events.add(event);
+        if (event is SendRequested) {
+          controller.markSendHandled(event);
+        }
+      });
+
+      controller.text = 'claimed';
+      controller.send();
+
+      expect(events, hasLength(1));
+      expect(events.single, isA<SendRequested>());
+      expect(sent, isEmpty);
+    });
+
+    test('markSendHandled ignores unrelated events and does not leak', () {
+      final sent = <String>[];
+      final controller = LdComposeBarController(onSend: sent.add);
+      addTearDown(controller.dispose);
+      controller.text = 'first';
+      controller.send();
+      expect(sent, ['first']);
+
+      final stale = SendRequested(
+        text: 'stale',
+        attachments: const [],
+        intent: LdSendIntent.steer,
+      );
+      controller.markSendHandled(stale);
+
+      controller.text = 'second';
+      controller.send();
+      expect(sent, ['first', 'second']);
+    });
+
     test('requestSend aliases send', () {
       final sent = <String>[];
       final controller = LdComposeBarController(onSend: sent.add);

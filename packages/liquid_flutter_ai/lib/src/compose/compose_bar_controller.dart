@@ -69,6 +69,9 @@ class LdComposeBarController extends ChangeNotifier {
   List<LdComposeAttachment> _attachments;
   bool _isBusy;
   bool _disposed = false;
+  bool _dispatchingSend = false;
+  bool _sendHandled = false;
+  SendRequested? _activeSend;
 
   /// Broadcast event stream.
   Stream<LdComposeBarEvent> get events => _events.stream;
@@ -203,6 +206,10 @@ class LdComposeBarController extends ChangeNotifier {
   /// [LdSendIntent.sendNow] interrupts the running turn silently (calling
   /// [onStop] without emitting [StopRequested]) before sending. Normal sends
   /// do not emit a stop request.
+  ///
+  /// [onSend] is the fallback dispatch path: if a listener claims the emitted
+  /// [SendRequested] event with [markSendHandled] (as [LdComposeBar] does when
+  /// an `LdOutgoingScope` owns delivery), [onSend] is not called.
   void send([LdSendIntent intent = LdSendIntent.steer]) {
     if (_disposed || !hasContent) {
       return;
@@ -216,8 +223,29 @@ class LdComposeBarController extends ChangeNotifier {
       attachments: List.unmodifiable(_attachments),
       intent: intent,
     );
-    _events.add(event);
-    onSend?.call(draft);
+    _activeSend = event;
+    _dispatchingSend = true;
+    _sendHandled = false;
+    try {
+      _events.add(event);
+    } finally {
+      _dispatchingSend = false;
+      _activeSend = null;
+    }
+    if (!_sendHandled && !_disposed) {
+      onSend?.call(draft);
+    }
+  }
+
+  /// Marks the active [SendRequested] event as handled by another dispatcher
+  /// (for example a mounted [LdComposeBar] with an `LdOutgoingScope`) so
+  /// [send] does not also invoke [onSend].
+  ///
+  /// Calls with an event that is not currently being dispatched are ignored.
+  void markSendHandled(SendRequested event) {
+    if (_dispatchingSend && identical(event, _activeSend)) {
+      _sendHandled = true;
+    }
   }
 
   /// Alias for [send].

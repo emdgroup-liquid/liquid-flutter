@@ -58,6 +58,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_soloud: ^5.6.1
 
   icons_launcher: ^3.0.1
   flutter_oss_licenses: ^3.0.4

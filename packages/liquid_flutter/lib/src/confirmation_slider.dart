@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'feedback/feedback_dispatch.dart';
 
 class LdConfirmationSlider extends StatefulWidget {
   final VoidCallback onSlideComplete;
@@ -37,22 +38,30 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
     LdFeedback.emit(context, event);
   }
 
-  bool _tryEmitDragHaptic(LdFeedbackEvent event) {
+  /// Drag updates preserve the original soft/rigid intensities through the
+  /// direct haptic primitive; the generic slider drag events map to `selection`
+  /// in the shared backend contract, which would lose that distinction.
+  void _emitDirectHaptic(HapticsType type) {
+    if (!mounted) return;
+    ldDispatchDirectHaptic(context, type);
+  }
+
+  bool _tryEmitDragHaptic(HapticsType type) {
     final now = DateTime.now();
     final last = _lastHapticTime;
     if (last != null && now.difference(last) < _dragHapticInterval) {
       return false;
     }
     _lastHapticTime = now;
-    _emitFeedback(event);
+    _emitDirectHaptic(type);
     return true;
   }
 
   /// Threshold crossings fire immediately on state transition (not throttled),
   /// but reset the drag throttle window so drag motion does not double up.
-  void _emitThresholdHaptic() {
+  void _emitThresholdHaptic(HapticsType type) {
     _lastHapticTime = DateTime.now();
-    _emitFeedback(LdFeedbackEvent.sliderThresholdReached);
+    _emitDirectHaptic(type);
   }
 
   AnimationController? _controller;
@@ -99,10 +108,11 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
     final thresholdCrossed = reachedThreshold != _wasAboveThreshold;
     _wasAboveThreshold = reachedThreshold;
 
+    final dragHaptic = reachedThreshold ? HapticsType.rigid : HapticsType.soft;
     if (thresholdCrossed) {
-      _emitThresholdHaptic();
+      _emitThresholdHaptic(dragHaptic);
     } else {
-      _tryEmitDragHaptic(LdFeedbackEvent.sliderDrag);
+      _tryEmitDragHaptic(dragHaptic);
     }
 
     setState(() {

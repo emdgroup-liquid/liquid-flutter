@@ -10,9 +10,10 @@ import 'feedback_config.dart';
 /// Dispatches a direct [HapticsType] primitive through the active feedback
 /// backend, resolving backend and configuration from [context].
 ///
-/// Internal helper for notification haptics: it preserves the chosen
-/// intensity and bypasses event-to-cue/sound mapping while honoring the active
-/// theme config and any `liquid_feedback` provider in the subtree.
+/// Internal helper for notification and confirmation-slider haptics: it
+/// preserves the chosen intensity and bypasses event-to-cue/sound mapping while
+/// honoring the active theme config and any `liquid_feedback` provider in the
+/// subtree.
 Future<void> ldDispatchDirectHaptic(
   BuildContext context,
   HapticsType type, {
