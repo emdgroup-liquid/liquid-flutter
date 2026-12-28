@@ -83,7 +83,7 @@ All 15 controls are shown inline in grouped order:
 | Insert | Table, Image, Horizontal rule, Footnote |
 
 The heading control opens an anchored popover listing **Paragraph** and
-**H1–H6**, each previewed at its editor text size, with a check/highlight on
+**Headline 1–6**, each previewed at its editor text size, with a check/highlight on
 the common heading level for the touched lines. The popover behaves the same
 on desktop and mobile and does not alter the editor selection or focus when
 dismissed.

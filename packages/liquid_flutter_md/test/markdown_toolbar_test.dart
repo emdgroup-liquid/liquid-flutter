@@ -467,7 +467,7 @@ void main() {
 
     for (final platform in [LdPlatform.macos, LdPlatform.ios]) {
       testWidgets(
-        'opens anchored Paragraph and H1-H6 menu with current check on ${platform.name}',
+        'opens anchored Paragraph and Headline 1-6 menu with current check on ${platform.name}',
         (tester) async {
           final fixture = await pumpToolbarWithInput(
             tester,
@@ -482,13 +482,13 @@ void main() {
           expect(find.text('Paragraph'), findsOneWidget);
           expect(fixture.focusNode.hasFocus, isTrue);
           for (var level = 1; level <= 6; level++) {
-            expect(find.text('H$level'), findsOneWidget);
+            expect(find.text('Headline $level'), findsOneWidget);
           }
           expect(find.byIcon(LucideIcons.check), findsOneWidget);
           expect(
             find.descendant(
               of: find.ancestor(
-                of: find.text('H1'),
+                of: find.text('Headline 1'),
                 matching: find.byType(LdButton),
               ),
               matching: find.byIcon(LucideIcons.check),
@@ -499,7 +499,7 @@ void main() {
             tester
                 .widget<LdButton>(
                   find.ancestor(
-                    of: find.text('H1'),
+                    of: find.text('Headline 1'),
                     matching: find.byType(LdButton),
                   ),
                 )
@@ -519,7 +519,7 @@ void main() {
           );
 
           final triggerRect = tester.getRect(_button('Heading'));
-          final menuRect = tester.getRect(find.text('H1'));
+          final menuRect = tester.getRect(find.text('Headline 1'));
           expect(menuRect.top, greaterThanOrEqualTo(triggerRect.bottom - 1));
           expect(
             (menuRect.left - triggerRect.left).abs(),
@@ -551,7 +551,10 @@ void main() {
           ),
         );
         final h6Rect = tester.getRect(
-          find.ancestor(of: find.text('H6'), matching: find.byType(LdButton)),
+          find.ancestor(
+            of: find.text('Headline 6'),
+            matching: find.byType(LdButton),
+          ),
         );
 
         expect(paragraphRect.top, menuRect.top);
@@ -559,6 +562,14 @@ void main() {
         expect(paragraphRect.width, menuRect.width);
         expect(h6Rect.bottom, menuRect.bottom);
         expect(h6Rect.width, menuRect.width);
+        expect(
+          tester.widget<Text>(find.text('Paragraph')).textAlign,
+          TextAlign.start,
+        );
+        expect(
+          tester.widget<Text>(find.text('Headline 1')).textAlign,
+          TextAlign.start,
+        );
       });
 
       testWidgets(
@@ -588,13 +599,19 @@ void main() {
             LdSize.xs,
           ];
           for (var level = 1; level <= 6; level++) {
-            final style = tester.widget<Text>(find.text('H$level')).style!;
+            final style = tester
+                .widget<Text>(find.text('Headline $level'))
+                .style!;
             expect(
               style.fontSize,
               theme.headlineSize(sizes[level - 1]),
-              reason: 'H$level',
+              reason: 'Headline $level',
             );
-            expect(style.fontWeight, FontWeight.w700, reason: 'H$level');
+            expect(
+              style.fontWeight,
+              FontWeight.w700,
+              reason: 'Headline $level',
+            );
           }
         },
       );
@@ -635,10 +652,10 @@ void main() {
 
           await tester.tap(_button('Heading'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('H2'));
+          await tester.tap(find.text('Headline 2'));
           await tester.pumpAndSettle();
 
-          expect(find.text('H2'), findsNothing);
+          expect(find.text('Headline 2'), findsNothing);
           expect(fixture.controller.text, '## Title');
           expect(
             fixture.controller.selection,
@@ -692,11 +709,11 @@ void main() {
       for (var level = 1; level <= 6; level++) {
         final button = tester.widget<LdButton>(
           find.ancestor(
-            of: find.text('H$level'),
+            of: find.text('Headline $level'),
             matching: find.byType(LdButton),
           ),
         );
-        expect(button.active, isFalse, reason: 'H$level');
+        expect(button.active, isFalse, reason: 'Headline $level');
       }
     });
 
@@ -718,11 +735,11 @@ void main() {
       await gesture.addPointer(location: Offset.zero);
       addTearDown(gesture.removePointer);
       await tester.pump();
-      await gesture.moveTo(tester.getCenter(find.text('H1')));
+      await gesture.moveTo(tester.getCenter(find.text('Headline 1')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
 
-      expect(find.text('H1 (⌥⌘1)'), findsOneWidget);
+      expect(find.text('Headline 1 (⌥⌘1)'), findsOneWidget);
     });
 
     testWidgets('open heading popover reflects controller updates', (
@@ -740,7 +757,7 @@ void main() {
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.text('H1'),
+            of: find.text('Headline 1'),
             matching: find.byType(LdButton),
           ),
           matching: find.byIcon(LucideIcons.check),
@@ -754,7 +771,7 @@ void main() {
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.text('H3'),
+            of: find.text('Headline 3'),
             matching: find.byType(LdButton),
           ),
           matching: find.byIcon(LucideIcons.check),
@@ -764,7 +781,7 @@ void main() {
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.text('H1'),
+            of: find.text('Headline 1'),
             matching: find.byType(LdButton),
           ),
           matching: find.byIcon(LucideIcons.check),

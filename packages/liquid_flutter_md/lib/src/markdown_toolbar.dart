@@ -433,7 +433,7 @@ class _HeadingControl extends StatelessWidget {
                 ),
                 for (var level = 1; level <= 6; level++)
                   _HeadingMenuItem(
-                    label: 'H$level',
+                    label: 'Headline $level',
                     headingLevel: level,
                     isCurrent: current.level == level,
                     shortcut: _shortcutHint(
@@ -498,7 +498,13 @@ class _HeadingMenuItem extends StatelessWidget {
               return Row(
                 mainAxisSize: MainAxisSize.max,
                 children: [
-                  Expanded(child: Text(label, style: itemStyle)),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: itemStyle,
+                      textAlign: TextAlign.start,
+                    ),
+                  ),
                   if (isCurrent) const Icon(LucideIcons.check),
                 ],
               );
