@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 
 class LdSelectItem<T> with Identifiable<T> {
   @override

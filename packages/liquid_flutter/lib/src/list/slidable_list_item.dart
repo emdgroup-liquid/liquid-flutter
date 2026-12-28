@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 
 /// Post-trigger behavior for a slide action.
 enum LdSlideActionDismissBehavior {

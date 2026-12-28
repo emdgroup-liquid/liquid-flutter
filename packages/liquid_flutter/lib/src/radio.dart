@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
-
 part 'radio.variants.g.dart';
 
 enum LdRadioMode { primary, warning, error }

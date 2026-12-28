@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
-
 class LdSwitch<T> extends StatelessWidget {
   final Function(T)? onChanged;
   final LdSize size;

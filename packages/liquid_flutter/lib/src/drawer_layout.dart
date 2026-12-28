@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/monkey/intents.dart';
 import 'package:provider/provider.dart';
 

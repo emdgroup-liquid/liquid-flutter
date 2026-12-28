@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/submit/model/devtools.dart';
 
 /// Handles the lifecyle of a submit action. Pass a [LdSubmitConfig] to the

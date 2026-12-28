@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
 class LdNotification {
