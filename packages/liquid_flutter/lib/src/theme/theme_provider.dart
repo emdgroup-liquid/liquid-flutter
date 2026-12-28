@@ -41,6 +41,18 @@ class LdThemeProvider extends StatefulWidget {
   /// Applies a window decoration to the theme if the platform is macOS
   final bool applyWindowDecoration;
 
+  /// Optional feedback configuration applied to the provided [LdTheme].
+  ///
+  /// Feedback configuration is not a visual concern, so updating it does not
+  /// notify theme listeners or trigger widget rebuilds.
+  final LdFeedbackConfig? feedbackConfig;
+
+  /// Optional feedback backend provided to the subtree.
+  ///
+  /// Defaults to [HapticFeedbackBackend] gated by the effective platform when
+  /// omitted.
+  final LdFeedbackBackend? feedbackBackend;
+
   const LdThemeProvider({
     required this.child,
     super.key,
@@ -53,6 +65,8 @@ class LdThemeProvider extends StatefulWidget {
     this.applyWindowDecoration = true,
     this.size,
     this.platform,
+    this.feedbackConfig,
+    this.feedbackBackend,
   });
 
   @override
@@ -72,6 +86,8 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   LdPalette get _lightPalette => widget.lightPalette ?? shadDefault;
   LdTheme get _theme => widget.theme ?? _createdTheme!;
 
+  late LdFeedbackBackend _feedbackBackend;
+
   double? _baseScreenRadius;
   bool _isWindowMaximized = false;
   StreamSubscription<bool>? _windowMaximizedSubscription;
@@ -85,6 +101,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     }
     _palette = _theme.palette;
     _themeSize = _theme.themeSize;
+    _feedbackBackend = _resolveFeedbackBackend();
     _theme.addListener(themeChanged);
     WidgetsBinding.instance.addObserver(this);
 
@@ -121,6 +138,30 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     _applyPlatformOverride();
     _applyBrightness();
     _applyThemeSize();
+    _applyFeedbackConfig();
+  }
+
+  LdFeedbackBackend _resolveFeedbackBackend() {
+    return widget.feedbackBackend ?? HapticFeedbackBackend(platform: widget.platform ?? _theme.platform);
+  }
+
+  void _refreshDefaultFeedbackBackend() {
+    if (widget.feedbackBackend != null) {
+      return;
+    }
+    final current = _feedbackBackend;
+    if (current is HapticFeedbackBackend && current.platform == (widget.platform ?? _theme.platform)) {
+      return;
+    }
+    _feedbackBackend = _resolveFeedbackBackend();
+  }
+
+  void _applyFeedbackConfig() {
+    final config = widget.feedbackConfig;
+    if (config == null || _theme.feedbackConfig == config) {
+      return;
+    }
+    _theme.feedbackConfig = config;
   }
 
   void _applyScreenRadius() {
@@ -221,10 +262,17 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
 
     final didThemeInputsChange = oldWidget.brightnessMode != widget.brightnessMode ||
         oldWidget.size != widget.size ||
-        oldWidget.platform != widget.platform;
+        oldWidget.platform != widget.platform ||
+        oldWidget.feedbackConfig != widget.feedbackConfig;
 
     if (didThemeInputsChange) {
       _runAfterFrame(_applyInitialTheme);
+    }
+
+    if (oldWidget.feedbackBackend != widget.feedbackBackend ||
+        oldWidget.platform != widget.platform ||
+        oldWidget.theme != widget.theme) {
+      _feedbackBackend = _resolveFeedbackBackend();
     }
 
     if (oldWidget.screenRadius != widget.screenRadius) {
@@ -252,6 +300,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   void themeChanged() async {
+    _refreshDefaultFeedbackBackend();
     final paletteChanged = _palette != _theme.palette;
     final sizeChanged = _themeSize != _theme.themeSize;
 
@@ -288,33 +337,36 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final windowDecoration = _windowDecoration;
-    return ChangeNotifierProvider<LdLocationLockRegistry>.value(
-      value: _locationLockRegistry,
-      child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
-        value: _tooltipWarmthRegistry,
-        child: Container(
-          decoration: windowDecoration,
-          clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
-          child: Provider.value(
-            value: LdSurfaceInfo(isSurface: false),
+    return Provider<LdFeedbackBackend>.value(
+      value: _feedbackBackend,
+      child: ChangeNotifierProvider<LdLocationLockRegistry>.value(
+        value: _locationLockRegistry,
+        child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+          value: _tooltipWarmthRegistry,
+          child: Container(
+            decoration: windowDecoration,
+            clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
             child: Provider.value(
-              value: LdAdaptiveRadius.fromTheme(_theme, context),
-              child: ChangeNotifierProvider.value(
-                value: _theme,
-                builder: (context, child) {
-                  return Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: DefaultTextStyle.merge(
-                      style: ldBuildTextStyle(
-                        _theme,
-                        LdTextType.paragraph,
-                        LdSize.m,
+              value: LdSurfaceInfo(isSurface: false),
+              child: Provider.value(
+                value: LdAdaptiveRadius.fromTheme(_theme, context),
+                child: ChangeNotifierProvider.value(
+                  value: _theme,
+                  builder: (context, child) {
+                    return Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: DefaultTextStyle.merge(
+                        style: ldBuildTextStyle(
+                          _theme,
+                          LdTextType.paragraph,
+                          LdSize.m,
+                        ),
+                        child: child!,
                       ),
-                      child: child!,
-                    ),
-                  );
-                },
-                child: widget.child,
+                    );
+                  },
+                  child: widget.child,
+                ),
               ),
             ),
           ),
