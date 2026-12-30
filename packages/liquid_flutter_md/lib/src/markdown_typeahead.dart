@@ -495,6 +495,22 @@ class LdMarkdownTriggerSession {
     _syncOverlay();
   }
 
+  /// Handles a text-input submit action from the editor.
+  ///
+  /// When the Suggestion Menu is visible this accepts the highlighted
+  /// Suggestion, or retries a failed async request when the menu only shows an
+  /// error, and returns `true` so the host does not treat the action as a
+  /// submission. Returns `false` when the menu is closed so the host can submit.
+  bool handleSubmitted() {
+    if (!_isMenuVisible) return false;
+    if (ldFlattenTypeaheadSuggestions(_groups).isNotEmpty) {
+      _acceptHighlighted();
+    } else if (_usesAsyncSuggestions && _asyncError != null) {
+      _retryAsyncSuggestions();
+    }
+    return true;
+  }
+
   /// Handles menu keyboard interaction before Markdown editor shortcuts.
   KeyEventResult handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {

@@ -758,6 +758,7 @@ void main() {
       String? loadingLabel,
       String? retryLabel,
       String? errorMessage,
+      ValueChanged<String>? onSubmitted,
     }) async {
       final resolvedTriggers =
           triggers ??
@@ -784,6 +785,7 @@ void main() {
             focusNode: focusNode,
             triggers: resolvedTriggers,
             onChanged: changes.add,
+            onSubmitted: onSubmitted,
             disabled: disabled,
             loadingLabel: loadingLabel,
             retryLabel: retryLabel,
@@ -1031,6 +1033,121 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(LdTypeaheadMenu), findsNothing);
         expect(fixture.controller.text, '@row');
+      },
+    );
+
+    testWidgets(
+      'soft-keyboard submit while the menu is open accepts the highlighted Suggestion instead of submitting',
+      (tester) async {
+        final submissions = <String>[];
+        final fixture = await pumpEditor(
+          tester,
+          text: 'Hello @ali',
+          formatter: (suggestion) => '@${suggestion.value}',
+          onSubmitted: submissions.add,
+        );
+
+        await tester.enterText(find.byType(TextField), 'Hello @ali');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.text('Alice'), findsOneWidget);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(fixture.controller.text, 'Hello @alice ');
+        expect(
+          fixture.controller.query.tokens.last.kind,
+          LdQueryTokenKind.triggerMention,
+        );
+        expect(fixture.controller.query.tokens.last.raw, '@alice');
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+        expect(submissions, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'soft-keyboard submit while the menu is closed submits to the host',
+      (tester) async {
+        final submissions = <String>[];
+        await pumpEditor(
+          tester,
+          text: 'Hello @alice ',
+          formatter: (suggestion) => '@${suggestion.value}',
+          onSubmitted: submissions.add,
+        );
+
+        await tester.enterText(find.byType(TextField), 'Hello @alice ');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(submissions, ['Hello @alice ']);
+      },
+    );
+
+    testWidgets(
+      'soft-keyboard submit is consumed while async menu shows loading',
+      (tester) async {
+        final calls = <String>[];
+        final loadingCompleter = Completer<List<LdTypeaheadSuggestionGroup>>();
+        final submissions = <String>[];
+        await pumpEditor(
+          tester,
+          text: '@sam',
+          formatter: (suggestion) => '@${suggestion.value}',
+          asyncGroups: (fragment) {
+            calls.add(fragment);
+            return loadingCompleter.future;
+          },
+          onSubmitted: submissions.add,
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam');
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(calls, ['sam']);
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.byType(LdLoader), findsOneWidget);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(submissions, isEmpty);
+
+        loadingCompleter.complete(const []);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'soft-keyboard submit retries while async menu shows an error',
+      (tester) async {
+        final calls = <String>[];
+        final submissions = <String>[];
+        await pumpEditor(
+          tester,
+          text: '@sam',
+          formatter: (suggestion) => '@${suggestion.value}',
+          asyncGroups: (fragment) {
+            calls.add(fragment);
+            return Future<List<LdTypeaheadSuggestionGroup>>.error(
+              StateError('offline'),
+            );
+          },
+          onSubmitted: submissions.add,
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(calls, ['sam']);
+        expect(find.text('Could not load suggestions'), findsOneWidget);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(submissions, isEmpty);
+        expect(calls, ['sam', 'sam']);
       },
     );
 

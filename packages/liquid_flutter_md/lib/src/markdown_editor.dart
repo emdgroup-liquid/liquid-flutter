@@ -842,7 +842,10 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
         strutStyle: StrutStyle(forceStrutHeight: false),
         readOnly: !_focusNode.hasFocus,
         onChanged: _handleTextFieldChanged,
-        onSubmitted: widget.onSubmitted,
+        onSubmitted: (value) {
+          if (_triggerSession?.handleSubmitted() ?? false) return;
+          widget.onSubmitted?.call(value);
+        },
         cursorColor: theme.primaryColor,
         contextMenuBuilder: !widget.disabled
             ? (context, editableTextState) {
