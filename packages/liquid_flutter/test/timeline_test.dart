@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -75,6 +77,20 @@ void main() {
 
       expect(find.byIcon(LucideIcons.check), findsOneWidget);
       expect(find.byIcon(LucideIcons.circleDot), findsNothing);
+
+      final theme = LdTheme.of(tester.element(find.byType(LdTimeline)));
+      final expectedDotColor = theme.isDark ? theme.neutralShade(5) : theme.neutralShade(7);
+      final dotFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).shape == BoxShape.circle &&
+            (widget.decoration! as BoxDecoration).color == expectedDotColor,
+      );
+      expect(dotFinder, findsOneWidget);
+      final dotSize = tester.getSize(dotFinder);
+      expect(dotSize.width, dotSize.height);
+      expect(dotSize.width, greaterThan(4));
     });
 
     testWidgets('connector labels align with the node column and do not widen the rail', (tester) async {
@@ -98,13 +114,65 @@ void main() {
 
       final firstLeft = tester.getTopLeft(find.text('First')).dx;
       final secondLeft = tester.getTopLeft(find.text('Second')).dx;
+      final tableLeft = tester.getTopLeft(find.byType(Table)).dx;
       final connector = find.text('A very long connector label that should not widen the rail column');
       expect(firstLeft, secondLeft);
-      expect(firstLeft, lessThan(60));
+      expect(firstLeft, greaterThan(tableLeft));
       expect(connector, findsOneWidget);
-      expect(tester.getTopLeft(connector).dx, lessThan(firstLeft));
+      expect(tester.getTopLeft(connector).dx, tableLeft);
       expect(tester.getTopLeft(connector).dy, greaterThan(tester.getBottomLeft(find.text('First')).dy));
       expect(tester.getBottomLeft(connector).dy, lessThan(tester.getTopLeft(find.text('Second')).dy));
+    });
+
+    testWidgets('keeps icon nodes unclipped for title-only connector entries', (tester) async {
+      await tester.pumpWidget(
+        _wrapTimeline(
+          const LdTimeline(
+            items: [
+              LdTimelineItem(
+                title: Text('Compact'),
+                time: Text('09:00'),
+                icon: LucideIcons.check,
+                connectorLabel: Text('Next'),
+              ),
+              LdTimelineItem(
+                title: Text('After'),
+                time: Text('10:00'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final theme = LdTheme.of(tester.element(find.byType(LdTimeline)));
+      final expectedNodeSize = math.max(20.0, theme.paragraphSize(LdSize.m) * 1.5);
+      final rail = find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter.runtimeType.toString() == '_LdTimelineRailPainter',
+      );
+      expect(tester.getSize(rail.first).height, greaterThanOrEqualTo(expectedNodeSize));
+    });
+
+    testWidgets('keeps title and time aligned when text scale changes', (tester) async {
+      await tester.pumpWidget(
+        _wrapTimeline(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: const LdTimeline(
+              items: [
+                LdTimelineItem(
+                  title: Text('Scaled entry'),
+                  time: Text('09:00'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final titleCenter = tester.getCenter(find.text('Scaled entry'));
+      final timeCenter = tester.getCenter(find.text('09:00'));
+      expect((titleCenter.dy - timeCenter.dy).abs(), lessThan(1));
+      expect(timeCenter.dx, greaterThan(titleCenter.dx));
     });
 
     testWidgets('renders a connector label after the final item when provided', (tester) async {

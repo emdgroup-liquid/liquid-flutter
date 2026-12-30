@@ -276,11 +276,17 @@ class LdTimelineItem {
     );
     final connectorStyle = _connectorTextStyle(theme);
 
-    final titleLineHeight = _lineHeight(titleStyle);
-    final timeLineHeight = _lineHeight(timeStyle);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final titleLineHeight = _lineHeight(textScaler, titleStyle);
+    final timeLineHeight = _lineHeight(textScaler, timeStyle);
     final firstLineHeight = title != null ? titleLineHeight : timeLineHeight;
     final contentTop = topInset + math.max(0.0, (nodeSize - firstLineHeight) / 2);
     final timeTop = math.max(0.0, (titleLineHeight - timeLineHeight) / 2);
+    final separateConnectorRow = _hasSeparateConnectorRow(includeConnectorLabel);
+    final hasInlineContent =
+        subtitle != null || subContent != null || (includeConnectorLabel && connectorLabel != null);
+    final minNodeBottomPadding =
+        hasInlineContent ? 0.0 : math.max(0.0, topInset + nodeSize - contentTop - firstLineHeight);
 
     final timeWidget = DefaultTextStyle(
       style: timeStyle,
@@ -295,10 +301,6 @@ class LdTimelineItem {
             Expanded(
               child: DefaultTextStyle(
                 style: titleStyle,
-                textHeightBehavior: const TextHeightBehavior(
-                  applyHeightToFirstAscent: false,
-                  applyHeightToLastDescent: false,
-                ),
                 child: title!,
               ),
             ),
@@ -376,7 +378,9 @@ class LdTimelineItem {
           child: Padding(
             padding: EdgeInsets.only(
               top: contentTop,
-              bottom: _hasSeparateConnectorRow(includeConnectorLabel) ? 0 : theme.paddingSize(size: LdSize.s),
+              bottom: separateConnectorRow
+                  ? minNodeBottomPadding
+                  : math.max(theme.paddingSize(size: LdSize.s), minNodeBottomPadding),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,7 +394,8 @@ class LdTimelineItem {
 
   bool _hasSeparateConnectorRow(bool includeConnectorLabel) => connectorLabel != null && !includeConnectorLabel;
 
-  static double _lineHeight(TextStyle style) => (style.fontSize ?? 0) * (style.height ?? 1);
+  static double _lineHeight(TextScaler textScaler, TextStyle style) =>
+      textScaler.scale(style.fontSize ?? 0) * (style.height ?? 1);
 
   static TextStyle _connectorTextStyle(LdTheme theme) => ldBuildTextStyle(
         theme,
@@ -442,7 +447,7 @@ class _LdTimelineRailPainter extends CustomPainter {
         assert(nodeCenterY >= 0),
         assert(exclusionRadius >= 0);
 
-  static const double _fadeInStop = 0.35;
+  static const double _fadeInStop = 0.2;
   static const double _fadeOutStop = 0.2;
 
   final Color color;
@@ -474,7 +479,6 @@ class _LdTimelineRailPainter extends CustomPainter {
     if (_hasTopLine && topEnd > 0) {
       _paintSegment(
         canvas,
-        size,
         Rect.fromLTWH(left, 0, thickness, topEnd),
         fadeIn: lineType == LdTimelineLineType.fadeStart,
       );
@@ -484,7 +488,6 @@ class _LdTimelineRailPainter extends CustomPainter {
     if (_hasBottomLine && bottomStart < size.height) {
       _paintSegment(
         canvas,
-        size,
         Rect.fromLTWH(left, bottomStart, thickness, size.height - bottomStart),
         fadeOut: lineType == LdTimelineLineType.fadeEnd,
       );
@@ -493,7 +496,6 @@ class _LdTimelineRailPainter extends CustomPainter {
 
   void _paintSegment(
     Canvas canvas,
-    Size size,
     Rect segment, {
     bool fadeIn = false,
     bool fadeOut = false,
@@ -505,7 +507,7 @@ class _LdTimelineRailPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: fadeIn ? [color.withAlpha(0), color] : [color, color.withAlpha(0)],
         stops: fadeIn ? const [0.0, _fadeInStop] : const [_fadeOutStop, 1.0],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+      ).createShader(segment);
     }
     canvas.drawRect(segment, paint);
   }
