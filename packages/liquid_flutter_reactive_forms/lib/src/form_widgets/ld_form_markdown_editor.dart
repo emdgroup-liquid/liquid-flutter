@@ -25,6 +25,7 @@ class LdFormMarkdownEditor extends StatelessWidget {
   final bool autofocus;
   final bool autocorrect;
   final bool enableSuggestions;
+  final bool enableSwipeToIndent;
   final TextInputAction textInputAction;
   final List<TextInputFormatter>? inputFormatters;
 
@@ -45,7 +46,8 @@ class LdFormMarkdownEditor extends StatelessWidget {
     this.expands = false,
     this.autofocus = false,
     this.autocorrect = false,
-    this.enableSuggestions = false,
+    this.enableSuggestions = true,
+    this.enableSwipeToIndent = true,
     this.textInputAction = TextInputAction.newline,
     this.inputFormatters,
     this.onLinkTap,
@@ -77,6 +79,7 @@ class LdFormMarkdownEditor extends StatelessWidget {
           autofocus: autofocus,
           autocorrect: autocorrect,
           enableSuggestions: enableSuggestions,
+          enableSwipeToIndent: enableSwipeToIndent,
           textInputAction: textInputAction,
           inputFormatters: inputFormatters,
           onLinkTap: onLinkTap,
@@ -100,6 +103,7 @@ class _LdFormMarkdownEditorField extends StatefulWidget {
   final bool autofocus;
   final bool autocorrect;
   final bool enableSuggestions;
+  final bool enableSwipeToIndent;
   final TextInputAction textInputAction;
   final List<TextInputFormatter>? inputFormatters;
   final void Function(String url, String title)? onLinkTap;
@@ -117,7 +121,8 @@ class _LdFormMarkdownEditorField extends StatefulWidget {
     this.disabled,
     this.autofocus = false,
     this.autocorrect = false,
-    this.enableSuggestions = false,
+    this.enableSuggestions = true,
+    this.enableSwipeToIndent = true,
     this.textInputAction = TextInputAction.newline,
     this.inputFormatters,
     this.onLinkTap,
@@ -183,6 +188,7 @@ class _LdFormMarkdownEditorFieldState
       autofocus: widget.autofocus,
       autocorrect: widget.autocorrect,
       enableSuggestions: widget.enableSuggestions,
+      enableSwipeToIndent: widget.enableSwipeToIndent,
       textInputAction: widget.textInputAction,
       inputFormatters: widget.inputFormatters,
       onLinkTap: widget.onLinkTap,

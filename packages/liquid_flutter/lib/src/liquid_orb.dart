@@ -51,7 +51,9 @@ class _LdOrbState extends State<LdOrb> with TickerProviderStateMixin {
         child: Stack(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(widget.size / 2),
+              borderRadius: BorderRadius.circular(
+                theme.radiusSize(LdSize.l) > 0 ? widget.size / 2 : 0,
+              ),
               child: LdSpring(
                 position: _fill,
                 initialPosition: 0,

@@ -476,6 +476,25 @@ class _LdSpeedReaderState extends State<LdSpeedReader> {
     super.dispose();
   }
 
+  /// Reveals a control together with its [LdTooltip].
+  ///
+  /// [IgnorePointer] keeps a control that is collapsing from receiving hover
+  /// events while it still occupies space, so a disappearing control can never
+  /// warm the shared tooltip registry or flash a tooltip.
+  Widget _revealedTooltip({
+    required bool revealed,
+    required String message,
+    required Widget child,
+  }) {
+    return LdReveal.quick(
+      revealed: revealed,
+      child: IgnorePointer(
+        ignoring: !revealed,
+        child: LdTooltip(message: message, child: child),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<LdSpeedReaderState>(
@@ -541,71 +560,61 @@ class _LdSpeedReaderState extends State<LdSpeedReader> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                LdReveal.quick(
+                _revealedTooltip(
                   revealed: !state.isPlaying && state.currentParagraphIndex > 0,
-                  child: Tooltip(
-                    message: 'Jump Back Paragraph',
-                    child: LdButton.outline(
-                      child: const Icon(LucideIcons.arrowBigLeftDash),
-                      onPressed: () {
-                        _controller.jumpBackParagraph();
-                      },
-                    ),
+                  message: 'Jump Back Paragraph',
+                  child: LdButton.outline(
+                    child: const Icon(LucideIcons.arrowBigLeftDash),
+                    onPressed: () {
+                      _controller.jumpBackParagraph();
+                    },
                   ),
                 ),
-                LdReveal.quick(
+                _revealedTooltip(
                   revealed: !state.isPlaying && (state.currentSentenceIndex > 0 || state.currentParagraphIndex > 0),
-                  child: Tooltip(
-                    message: 'Jump Back Sentence',
-                    child: LdButton.outline(
-                      child: const Icon(LucideIcons.arrowBigLeft),
-                      onPressed: () {
-                        _controller.jumpBackSentence();
-                      },
-                    ),
+                  message: 'Jump Back Sentence',
+                  child: LdButton.outline(
+                    child: const Icon(LucideIcons.arrowBigLeft),
+                    onPressed: () {
+                      _controller.jumpBackSentence();
+                    },
                   ),
                 ),
                 // Restart button
-                LdReveal.quick(
+                _revealedTooltip(
                   revealed: !state.isPlaying,
-                  child: Tooltip(
-                    message: 'Restart',
-                    child: LdButton.outline(
-                      onPressed: () {
-                        _controller.restart();
-                      },
-                      disabled: state.isPlaying,
-                      child: const Icon(LucideIcons.rotateCcw),
-                    ),
+                  message: 'Restart',
+                  child: LdButton.outline(
+                    onPressed: () {
+                      _controller.restart();
+                    },
+                    disabled: state.isPlaying,
+                    child: const Icon(LucideIcons.rotateCcw),
                   ),
                 ),
-                LdReveal.quick(
+                _revealedTooltip(
                   revealed: state.isPlaying,
-                  child: Tooltip(
-                    message: 'Pause',
-                    child: LdButton(
-                      active: state.isPlaying,
-                      onPressed: () {
-                        _controller.pause();
-                      },
-                      child: const Icon(
-                        LucideIcons.pause,
-                      ),
+                  message: 'Pause',
+                  child: LdButton(
+                    active: state.isPlaying,
+                    onPressed: () {
+                      _controller.pause();
+                    },
+                    child: const Icon(
+                      LucideIcons.pause,
                     ),
                   ),
                 ),
-                LdReveal.quick(
+                _revealedTooltip(
                   revealed: !state.isPlaying,
-                  child: Tooltip(
-                    message: 'Start',
-                    child: LdButton(
-                      onPressed: () {
-                        _controller.start();
-                      },
-                      active: state.isPlaying,
-                      child: const Icon(
-                        LucideIcons.play,
-                      ),
+                  message: 'Start',
+                  child: LdButton(
+                    onPressed: () {
+                      _controller.start();
+                    },
+                    active: state.isPlaying,
+                    child: const Icon(
+                      LucideIcons.play,
                     ),
                   ),
                 ),

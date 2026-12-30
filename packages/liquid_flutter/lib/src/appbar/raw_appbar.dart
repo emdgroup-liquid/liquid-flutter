@@ -65,9 +65,6 @@ class LdRawAppBar extends StatelessWidget {
   /// Whether the bar fills the width or hugs and centers its children.
   final LdRawAppBarLayout layout;
 
-  /// Inner padding of the bar surface. Defaults to [LdTheme.pad].
-  final EdgeInsets? padding;
-
   /// Decoration for the inner bar surface. Overridden by [insideDecorationBuilder]
   /// when that is non-null.
   final BoxDecoration? insideDecoration;
@@ -102,7 +99,6 @@ class LdRawAppBar extends StatelessWidget {
     this.scrollBehavior = LdAppBarScrollBehavior.static,
     this.positionMode = LdAppBarPositionMode.top,
     this.layout = LdRawAppBarLayout.expand,
-    this.padding,
     this.insideDecoration,
     this.outsideDecoration,
     this.insideDecorationBuilder,
@@ -123,7 +119,6 @@ class LdRawAppBar extends StatelessWidget {
     Widget? trailing,
     LdAppBarScrollBehavior scrollBehavior = LdAppBarScrollBehavior.static,
     LdRawAppBarLayout layout = LdRawAppBarLayout.expand,
-    EdgeInsets? padding,
     BoxDecoration? insideDecoration,
     BoxDecoration? outsideDecoration,
     BoxDecoration? Function(bool isScrolledUnder)? insideDecorationBuilder,
@@ -141,7 +136,6 @@ class LdRawAppBar extends StatelessWidget {
       scrollBehavior: scrollBehavior,
       positionMode: LdAppBarPositionMode.top,
       layout: layout,
-      padding: padding,
       insideDecoration: insideDecoration,
       outsideDecoration: outsideDecoration,
       insideDecorationBuilder: insideDecorationBuilder,
@@ -162,7 +156,6 @@ class LdRawAppBar extends StatelessWidget {
     Widget? trailing,
     LdAppBarScrollBehavior scrollBehavior = LdAppBarScrollBehavior.static,
     LdRawAppBarLayout layout = LdRawAppBarLayout.expand,
-    EdgeInsets? padding,
     BoxDecoration? insideDecoration,
     BoxDecoration? outsideDecoration,
     BoxDecoration? Function(bool isScrolledUnder)? insideDecorationBuilder,
@@ -180,7 +173,6 @@ class LdRawAppBar extends StatelessWidget {
       scrollBehavior: scrollBehavior,
       positionMode: LdAppBarPositionMode.bottom,
       layout: layout,
-      padding: padding,
       insideDecoration: insideDecoration,
       outsideDecoration: outsideDecoration,
       insideDecorationBuilder: insideDecorationBuilder,

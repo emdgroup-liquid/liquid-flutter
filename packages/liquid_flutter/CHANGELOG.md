@@ -29,6 +29,540 @@ previous behaviour.
 - Migrated the task demo to `LdMonkeyActionPaletteScope`; both task app bars
   now expose an Actions button that opens the palette without a keyboard.
 
+## 23.0.0-29
+Released on: 12/28/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** use page scroll for markdown editor demo ([d387f9e](commit/d387f9e))
+- **example:** bound markdown editor height so mobile toolbar is visible ([fb578e3](commit/fb578e3))
+- **liquid_flutter_md:** label heading menu items and left-align them ([b457d71](commit/b457d71))
+- **liquid_flutter_md:** polish heading menu chrome and preview styles ([5aed48d](commit/5aed48d))
+- **liquid_flutter_md:** keep heading menu clear of keyboard insets ([256750b](commit/256750b))
+- **liquid_flutter_md:** polish toolbar fade, list numbering, and table caret ([8d11a14](commit/8d11a14))
+- **liquid_flutter_md:** pin mobile toolbar to viewport above keyboard ([2f8d54f](commit/2f8d54f))
+- **liquid_flutter_md:** ignore code spans in footnote label checks ([6c87235](commit/6c87235))
+- **liquid_flutter_md:** clarify footnote inserts and reject duplicate labels ([c9b81bf](commit/c9b81bf))
+- **liquid_flutter_md:** fix controller callback leaks and fence overlap ([97f947a](commit/97f947a))
+- **liquid_flutter_md:** fix fenced inline toggles and controller swap listeners ([9b7f6f1](commit/9b7f6f1))
+- **liquid_flutter_md:** fix command undo boundaries and fence parsing ([9ca54b1](commit/9ca54b1))
+- **liquid_flutter_md:** parse inline spans across line breaks ([13e708b](commit/13e708b))
+### Features
+
+- **liquid_flutter_md:** integrate opt-in adaptive toolbar into LdMarkdownEditor ([d8305c5](commit/d8305c5))
+- **liquid_flutter_md:** expand markdown editor keyboard shortcuts through commands ([cc2dbd2](commit/cc2dbd2))
+- **liquid_flutter_md:** add parameterized insert dialogs ([0b76e32](commit/0b76e32))
+- **liquid_flutter_md:** add markdown formatting toolbar and toolbar button ([6efcbf4](commit/6efcbf4))
+- **liquid_flutter_md:** add block and insert commands with block format state ([5c50d50](commit/5c50d50))
+- **liquid_flutter_md:** add shared inline formatting commands and format state ([1361639](commit/1361639))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdContextMenu** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-28..liquid_flutter/v23.0.0-29#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `preserveTextFieldFocus` (named, optional, default: false)
+- ❇️ Property added: `preserveTextFieldFocus`
+
+**`class` LdContextMenuRoute** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-28..liquid_flutter/v23.0.0-29#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `preserveTextFieldFocus` (named, optional, default: false)
+- ❇️ Property added: `preserveTextFieldFocus`
+
+## 23.0.0-28
+Released on: 12/28/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** remove closed panel border and damp panel spring ([6d7f581](commit/6d7f581))
+
+## 23.0.0-27
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **monkey:** detect side-by-side chrome from rendered master app bar ([40a6831](commit/40a6831))
+- **md:** continue task lists when pressing Enter ([0927bea](commit/0927bea))
+- handle optimistic updates for detached list items ([#243](issues/243)) ([f01d681](commit/f01d681))
+- size app bar container to multi-panel panel bounds ([#246](issues/246)) ([dddb9f3](commit/dddb9f3))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Param added in default constructor: `masterAppBarOwnership` (named, required)
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ➕ Methods annotation added: `rollbackItemUpdate` (@override), `scheduleItemUpdate` (@override)
+
+**`class` _AppBarFrameState** ([lib/src/appbar/appbar_frame.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f5dae86f88f57d7eacd239b0beba44a7a95e301f01ff1dd11b53d1ec43864c92))
+- ❇️ Param added in method `_containerPadding`: `parentMetrics` (positional, required)
+
+**`class` _LdAppBarWidgetState** ([lib/src/appbar/appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-3fa4ae735c9f6ca4c26ac958e08eaa30e2da735b6e0f0ed00665eb6c2b2bb49f))
+- ❇️ Property added: `_ownershipReporter`
+
+**`class` _LdMonkeyShellState<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Property added: `_masterAppBarOwnership`
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-26..liquid_flutter/v23.0.0-27#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Property added: `masterAppBarOwnership`
+- ❌ Method removed: `_masterOwnsDrawerToggle`
+
+## 23.0.0-26
+Released on: 12/26/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **list:** distinguish empty placeholders from missing items ([117e940](commit/117e940))
+- **list:** handle placeholders with null values ([26945cd](commit/26945cd))
+- **monkey:** scope drawer toggle ownership to its drawer ([dd4b5d7](commit/dd4b5d7))
+- **monkey:** keep detail focus across shell rebuilds ([#236](issues/236)) ([a9e4ad7](commit/a9e4ad7))
+- **monkey:** show one drawer toggle in side-by-side layout ([799af11](commit/799af11))
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`class` _LdListState<T extends Identifiable<IdType>, IdType>** ([lib/src/list/list.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-25..liquid_flutter/v23.0.0-26#diff-888f80c71ddeacb424418138bd38d5900a4ffe694069cba2af68eb89e66a4a41))
+- ❇️ Method added: `_buildNullValuedItem`
+
+**`class` _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/monkey_shell.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-25..liquid_flutter/v23.0.0-26#diff-f58e8426a3074373d1a4d8d50d0d7467233933c3ceffe3098ffc530558a3aa9b))
+- ❇️ Methods added: `_masterOwnsDrawerToggle`, `_buildDetailPanel`
+
+## 23.0.0-25
+Released on: 12/25/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **monkey:** wait for list idle before applying filter refresh ([d34a764](commit/d34a764))
+- **monkey:** apply choose filter refresh from provider context ([b0dd136](commit/b0dd136))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `refreshInProgress`
+- ❇️ Method added: `waitForRefreshIdle`
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `_refreshIdleWaiters`
+- ➖ Methods annotation removed: `notifyListeners` (@protected), `notifyListeners` (@visibleForTesting), `notifyListeners` (@pragma('vm:notify-debugger-on-exception'))
+- ➕ Method annotation added: `notifyListeners` (@override)
+- ❇️ Method added: `_completeRefreshIdleWaitersIfReady`
+
+**`class` _LdEphemeralMonkeyAdapterState<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/ld_ephemeral_monkey_adapter.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-24..liquid_flutter/v23.0.0-25#diff-5bc2f29115e8df6e7ff5964052ca3f6b655851599b23e6e19d443d5bf442afc7))
+- ❌ Properties removed: `_lastFilterSignature`, `_lastSortSignature`
+- ➖ Methods annotation removed: `initState` (@override), `didUpdateWidget` (@override), `dispose` (@override)
+- ➕ Methods annotation added: `initState` (@protected), `initState` (@mustCallSuper), `didUpdateWidget` (@mustCallSuper), `didUpdateWidget` (@protected), `dispose` (@protected), `dispose` (@mustCallSuper)
+- ❌ Methods removed: `_filterSignature`, `_sortSignature`, `_onControllerChanged`
+
+## 23.0.0-24
+Released on: 12/21/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **markdown:** remove inline span recognizers that crash iOS semantics ([5e65e1f](commit/5e65e1f))
+- **choose:** respect single-select mode and expose picker dismissal ([e5bd995](commit/e5bd995))
+- **monkey:** animate nested detail routes and support iOS back swipe ([e2f968c](commit/e2f968c))
+### Features
+
+- **liquid_flutter_md:** improve mobile markdown editor ergonomics ([54afbff](commit/54afbff))
+
+## 23.0.0-23
+Released on: 12/18/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- address PR [#158](issues/158) open-point decisions ([616bd35](commit/616bd35))
+- **liquid_flutter_ai:** float new-messages indicator above wrapping bottom app bars ([#229](issues/229)) ([c3ace48](commit/c3ace48))
+- **liquid_flutter_ai:** clear pending new-messages count when the indicator is disabled ([#229](issues/229)) ([afd62d5](commit/afd62d5))
+### Features
+
+- **liquid_flutter_ai:** animate the new-messages pill count with LdCounter ([#229](issues/229)) ([8633644](commit/8633644))
+- **liquid_flutter_ai:** allow customizing and opting out of the new messages indicator ([#231](issues/231)) ([ee77d54](commit/ee77d54))
+- **liquid_flutter_ai:** add default new messages indicator ([#230](issues/230)) ([b169e0f](commit/b169e0f))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` LdRawAppBar** ([lib/src/appbar/raw_appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-ac463f9d06464e197d8e52173fb23271ba390a387227668510800da28c657f0d))
+- ❌ Property removed: `padding`
+
+#### ✨ Minor changes
+
+**`enum` LdListMutationKind** ([lib/src/monkey/data/ld_list_cache_key.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-c2dd9b794bf55e14f63062a0c1baeb9f502d36d666a1f9ecda1d0dc871c374f4))
+- ❇️ Property added: `reorder`
+
+**`class` LdRawAppBar** ([lib/src/appbar/raw_appbar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-22..liquid_flutter/v23.0.0-23#diff-ac463f9d06464e197d8e52173fb23271ba390a387227668510800da28c657f0d))
+- ❌ Param removed in default constructor: `padding` (named, optional)
+- ❌ Param removed in constructor `top`: `padding` (named, optional)
+- ❌ Param removed in constructor `bottom`: `padding` (named, optional)
+
+## 23.0.0-22
+Released on: 12/16/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** honor stop button in conversation demo ([13bcbca](commit/13bcbca))
+- **liquid_flutter:** harden LdAccordion open state handling ([4c0f0b1](commit/4c0f0b1))
+### Features
+
+- **liquid_flutter:** expose open state on LdAccordion ([bbcea17](commit/bbcea17))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdAccordion** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ❇️ Params added in default constructor: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Params added in constructor `single`: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Params added in constructor `fromList`: `openIndex` (named, optional), `onOpenIndexChanged` (named, optional)
+- ❇️ Properties added: `openIndex`, `onOpenIndexChanged`
+
+#### 👀 Patch changes
+
+**`class` LdAccordion** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ➕ Param annotation added: `` (@Deprecated("Use openIndex instead. This still works as an initial value when openIndex is not provided."))
+- ➕ Param annotation added: `` (@Deprecated("Use openIndex together with onOpenIndexChanged instead. " "This still works as an initial value when openIndex is not provided."))
+- ➕ Property annotation added: `initialOpenIndex` (@Deprecated("Use openIndex together with onOpenIndexChanged instead. " "This still works as an initial value when openIndex is not provided."))
+
+**`class` _LdAccordionState** ([lib/src/accordion.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-21..liquid_flutter/v23.0.0-22#diff-d258daf61538439919df0bdb2434133a11f77b8b917079c64ecce8c56883d1d0))
+- ❇️ Method added: `_applyOpenIndex`
+
+## 23.0.0-21
+Released on: 12/16/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** ignore late paginator results after disposal ([91d9c15](commit/91d9c15))
+
+### API Changes
+
+#### 👀 Patch changes
+
+**`class` LdListController<T extends Identifiable<IdType>, IdType>** ([lib/src/monkey/data/list_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-2bd19515e63ce2d64323e30fa8b37fd3ca7fac879e8a0089508961972dcadd7c))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
+**`class` LdPaginator<T extends Identifiable<IdType>, IdType>** ([lib/src/list/list_paginator.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-20..liquid_flutter/v23.0.0-21#diff-c279977c526f2e1ad42c33e9e9f5451f323d228e7974b6ae305a16daa9ff8dc8))
+- ❇️ Property added: `_disposed`
+- ❇️ Param added in method `_revertControlledRefresh`: `notify` (named, optional, default: true)
+
+## 23.0.0-20
+Released on: 12/9/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter:** keep tooltip timings live and cover warm knobs ([6d20564](commit/6d20564))
+### Features
+
+- **liquid_flutter:** migrate tooltips to LdTooltip ([#167](issues/167)) ([6fdaa6e](commit/6fdaa6e))
+- **liquid_flutter:** add LdTooltip with warm-up hover delays ([#166](issues/166)) ([9296699](commit/9296699))
+- **liquid_flutter:** add tooltip warmth registry and theme timings ([#165](issues/165)) ([80ddd48](commit/80ddd48))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Properties added: `tooltipInitialDelay`, `tooltipWarmDelay`, `tooltipWarmWindow`
+- ❇️ Method added: `maybeOf`
+
+**`class` LdTooltip** ([lib/src/tooltip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-53c14dc4d178c362331c052c7bbcf21a520bebc1f54dc0c708e1796736973adf))
+- ❇️ Class added: `LdTooltip`
+
+**`class` LdTooltipWarmthRegistry** ([lib/src/tooltip_warmth.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-ba6e0633989e84b94c440cb7194678e022c8e485971773a99111bf691be02569))
+- ❇️ Class added: `LdTooltipWarmthRegistry`
+
+#### 👀 Patch changes
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Properties added: `_tooltipInitialDelay`, `_tooltipWarmDelay`, `_tooltipWarmWindow`
+
+**`class` _LdSpeedReaderState** ([lib/src/speed_reader.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-98a3cffa784a371ca850e8838ab43d691a0cda4d0e96f5129839c1b777cd73e9))
+- ❇️ Method added: `_revealedTooltip`
+
+**`class` _LdThemeProviderState** ([lib/src/theme/theme_provider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-bb56e3df14103825a8edc59aa7689986b2bface5596870727b1ab28297f86e57))
+- ❇️ Property added: `_tooltipWarmthRegistry`
+
+**`class` _LdTooltipState** ([lib/src/tooltip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-19..liquid_flutter/v23.0.0-20#diff-53c14dc4d178c362331c052c7bbcf21a520bebc1f54dc0c708e1796736973adf))
+- ❇️ Class added: `_LdTooltipState`
+
+## 23.0.0-19
+Released on: 12/9/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- address Liquid Log code review findings ([#188](issues/188)) ([21cf14a](commit/21cf14a))
+- **liquid_flutter:** honor a zero theme radius everywhere ([f491782](commit/f491782))
+- **liquid_flutter_log:** keep the console filter bar clear of the app bar ([#188](issues/188)) ([3791e7d](commit/3791e7d))
+- **liquid_flutter_log:** keep console controls out of interaction logs ([#199](issues/199)) ([7b1ef5d](commit/7b1ef5d))
+### Features
+
+- **liquid_log:** humanize checkbox, radio, switch and toggle interactions ([#193](issues/193)) ([bfed563](commit/bfed563))
+- **liquid_log:** log navigation selections and route transitions ([#194](issues/194)) ([1e98fd8](commit/1e98fd8))
+- **liquid_log:** add pure-Dart logging core ([#189](issues/189)) ([2916adc](commit/2916adc))
+- **liquid_flutter:** log modal and master-detail navigation ([#195](issues/195)) ([c751112](commit/c751112))
+- **liquid_flutter:** log keyed list items and context menus ([#197](issues/197)) ([ad1f0b0](commit/ad1f0b0))
+- **liquid_flutter:** log input commits and toggle changes with privacy controls ([#193](issues/193)) ([90dec08](commit/90dec08))
+- **liquid_flutter:** log select and choose changes with safe values ([#192](issues/192)) ([e7995b0](commit/e7995b0))
+- **liquid_flutter:** log submit lifecycles ([#196](issues/196)) ([d1e051d](commit/d1e051d))
+- **liquid_flutter_log:** export filtered logs as JSON or text ([#200](issues/200)) ([9bcb824](commit/9bcb824))
+- **liquid_flutter_log:** add console filtering, search, and details ([#199](issues/199)) ([05515a5](commit/05515a5))
+- **liquid_flutter_log:** add bounded JSONL file persistence ([#201](issues/201)) ([1a6ffea](commit/1a6ffea))
+- **liquid_flutter_log:** capture uncaught errors without breaking handlers ([#198](issues/198)) ([7944253](commit/7944253))
+- **liquid_flutter_log:** add the Log Console MVP ([#191](issues/191)) ([cb3c6d9](commit/cb3c6d9))
+- **liquid_flutter_log:** activate Liquid Log and capture keyed actions ([#190](issues/190)) ([2efb42a](commit/2efb42a))
+- **example:** integrate Liquid Log and validate packages ([#202](issues/202)) ([e823e12](commit/e823e12))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdAdaptiveRadius** ([lib/src/theme/adaptive_radius.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-706e354ff68acf035dbf6735a630ba540cc1d11f41d3e2732198d245c4483c45))
+- ❇️ Param added in default constructor: `floor` (named, optional, default: minRadius)
+- ❇️ Modifier `const` added to property: `minRadius`
+- ❇️ Property added: `floor`
+
+**`class` LdAppBarAction** ([lib/src/appbar/appbar_action.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-794db106d4f7693d7c1084b7103a07eaab28bb6e2ae95034930d7d423bc07135))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`
+
+**`class` LdButton** ([lib/src/button.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ff5af0a48673590388fb412e3ae360f4d302beeea64e1280f57ea1b097e23697))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in constructor `fromConfig`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in constructor `ghost`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in constructor `vague`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in constructor `outline`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in constructor `filled`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`
+- ❇️ Params added in method `warning`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in method `error`: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Params added in method `success`: `eventKey` (named, optional), `logEvents` (named, optional)
+
+**`class` LdCheckbox** ([lib/src/checkbox.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-212494581d361b843cfc944c41577dc67246a6cfcd3adcc6c8732ec7791c2599))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Params added in method `success`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in method `warning`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in method `error`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` LdCheckboxConfig** ([lib/src/checkbox.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-212494581d361b843cfc944c41577dc67246a6cfcd3adcc6c8732ec7791c2599))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Params added in method `copyWith`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` LdChoose<T extends Identifiable<IdType>, IdType>** ([lib/src/choose/choose.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-6ce965d70e5a38c7bb7d300718c981f5dd5c18807dcaf9b633cdc74c1d5c5c74))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Params added in method `fromList`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in method `fromSelectItems`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` LdContextMenu** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Method added: `isMenuContext`
+
+**`class` LdEventEmitter** ([lib/src/log/ld_event_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-9a588dd0e82921a0aad4f559e52bacb0ed5ee1ff5a5ff5e700da05384e6036ba))
+- ❇️ Class added: `LdEventEmitter`
+
+**`class` LdEventIdentityScope** ([lib/src/log/ld_event_identity_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-cd863cf07484a3f9eeeed38454e28b6120a878fd3d1b8bb8d29313c2572aa580))
+- ❇️ Class added: `LdEventIdentityScope`
+
+**`class` LdEventScope** ([lib/src/log/ld_event_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-9a588dd0e82921a0aad4f559e52bacb0ed5ee1ff5a5ff5e700da05384e6036ba))
+- ❇️ Class added: `LdEventScope`
+
+**`class` LdInput** ([lib/src/input.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2ffc2d5e6008b31f35c68f6ed0d27138168bf19c95df7c0aab8349787a9a5ef6))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional), `textInputCapture` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`, `textInputCapture`
+
+**`class` LdInteractionEvent** ([lib/src/log/ld_interaction_event.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-34e4d9db4aefa9cd0584055f1e4cffbea7d84a70203e243790ec42ee39171d9d))
+- ❇️ Class added: `LdInteractionEvent`
+
+**`class` LdListItem** ([lib/src/list/list_item.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-78298edd98f67013b7aac32bb2d42bcfc7aac8ca48eadd30199b423dbceca120))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in constructor `trailingForward`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` LdListItemConfig** ([lib/src/list/list_item.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-78298edd98f67013b7aac32bb2d42bcfc7aac8ca48eadd30199b423dbceca120))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Params added in method `copyWith`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` LdListItemWidget** ([lib/src/list/list_item.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-78298edd98f67013b7aac32bb2d42bcfc7aac8ca48eadd30199b423dbceca120))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` LdLog** ([lib/src/log/ld_log.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-0b2bdb63eb149ea2daa69a07b40c163a5d0f9c6bc1fbaf63a5f956cf487530f8))
+- ❇️ Class added: `LdLog`
+
+**`class` LdLogConfig** ([lib/src/log/ld_log_config.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-9918618e8422bd1fa8be5989fe6cb3a7c831102e222405d0831a7901cf02d0ec))
+- ❇️ Class added: `LdLogConfig`
+
+**`class` LdModalRoute<T>** ([lib/src/modal/modal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2d55c400b021d628a7e92bc6d07673f3775bac69b40c544c8332ae622d0f715d))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`
+
+**`class` LdNavigationRail** ([lib/src/drawer/navigation_rail.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ae15dbf15eda67eeb99ea919631bf112402b32bb38f056e675abfe15ef628ae3))
+- ❇️ Param added in default constructor: `logEvents` (named, optional)
+- ❇️ Property added: `logEvents`
+
+**`class` LdNavigationTab** ([lib/src/navigation/navigation_tab.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-1124dd22eb8d2fd60da94a631835fa608f0a560ef0334aa3c4663d228c8776dc))
+- ❇️ Param added in default constructor: `eventKey` (named, optional)
+- ❇️ Properties added: `eventKey`, `resolvedEventKey`
+
+**`class` LdRadio** ([lib/src/radio.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2c308573693eef4e4cf15c26891a5c684215e4725c9a28a038491f334e59b8d9))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Params added in method `success`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in method `warning`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Params added in method `error`: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` LdRedactionScope** ([lib/src/log/ld_redaction_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ab592cd295a83463f14986ba63a97737e6fc1983f317cb1dcf4247bcf3bf8d1c))
+- ❇️ Class added: `LdRedactionScope`
+
+**`class` LdSelect<T>** ([lib/src/select.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-bc5dd59ffff566f496d4463c5136fdcba05247739d6102d1b7578f12d41e30ac))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` LdSubmit<T, Arg>** ([lib/src/submit/submit.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-90dec5a624a3cd55bf16ed8f4d39486f0ad3f7b8e1ff081a9177aedac7ea2802))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`
+
+**`class` LdSubmitState<T>** ([lib/src/submit/model/submit_state.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-188417709c090e33b3c84d2fd1a9f6ef5839640f1d0f34fff3b795c227a0b1e5))
+- ❇️ Param added in default constructor: `cancelled` (named, optional, default: false)
+- ❇️ Property added: `cancelled`
+- ❇️ Param added in method `copyWith`: `cancelled` (named, optional)
+
+**`class` LdSwitch<T>** ([lib/src/switch.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-d8b30ecf078361f71ed29b6fb0755c25a0bb96217a1fbb7ba1593d825db75278))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` LdTabNavigation** ([lib/src/appbar/tab_navigation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-52bf35196752849d0d45f783bb5b24e4217e93ef2ae5ff75caafe39bc5b551fc))
+- ❇️ Param added in default constructor: `logEvents` (named, optional)
+- ❇️ Property added: `logEvents`
+
+**`enum` LdTextInputCapture** ([lib/src/log/ld_log_config.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-9918618e8422bd1fa8be5989fe6cb3a7c831102e222405d0831a7901cf02d0ec))
+- ❇️ Enum added: `LdTextInputCapture`
+
+**`class` LdToggle** ([lib/src/toggle.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-3be9fabf9ea8105794cfaa3898af4f8abed89551a1e963a7ee9183a05649ce25))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` LiquidLocalizations** ([lib/src/l10n/generated/liquid_localizations.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-355d12226806e42fbe28958594669ec350c927c0fc7c9226bf2b78c89f288995))
+- ❇️ Properties added: `logConsoleTitle`, `logConsoleEmptyTitle`, `logConsoleEmptyBody`, `logConsoleFilteredEmptyTitle`, `logConsoleFilteredEmptyBody`, `logConsoleClear`, `logConsoleClearConfirmTitle`, `logConsoleClearConfirmBody`, `logConsoleLevelTrace`, `logConsoleLevelDebug`, `logConsoleLevelInfo`, `logConsoleLevelWarning`, `logConsoleLevelError`, `logConsoleLevelFatal`, `logConsoleSearchHint`, `logConsoleLevelFilterLabel`, `logConsoleAllLevels`, `logConsoleSourceFilterLabel`, `logConsoleAllSources`, `logConsoleRouteFilterLabel`, `logConsoleAllRoutes`, `logConsoleComponentFilterLabel`, `logConsoleAllComponents`, `logConsoleDetailsTitle`, `logConsoleDetailMessage`, `logConsoleDetailTimestamp`, `logConsoleDetailLevel`, `logConsoleDetailSource`, `logConsoleDetailCategory`, `logConsoleDetailAction`, `logConsoleDetailComponentType`, `logConsoleDetailComponentId`, `logConsoleDetailRoute`, `logConsoleDetailValue`, `logConsoleDetailAttributes`, `logConsoleDetailError`, `logConsoleDetailStackTrace`, `logConsoleExport`, `logConsoleExportTitle`, `logConsoleExportWarning`, `logConsoleExportScope`, `logConsoleExportFormatLabel`, `logConsoleExportFormatJson`, `logConsoleExportFormatText`, `logConsoleExportConfirm`
+
+**`class` _LdButtonWidget** ([lib/src/button.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ff5af0a48673590388fb412e3ae360f4d302beeea64e1280f57ea1b097e23697))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional)
+
+**`class` _LdCheckboxWidget** ([lib/src/checkbox.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-212494581d361b843cfc944c41577dc67246a6cfcd3adcc6c8732ec7791c2599))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+**`class` _LdRadioWidget** ([lib/src/radio.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2c308573693eef4e4cf15c26891a5c684215e4725c9a28a038491f334e59b8d9))
+- ❇️ Params added in default constructor: `eventKey` (named, optional), `logEvents` (named, optional), `captureValue` (named, optional)
+
+#### 👀 Patch changes
+
+**`class` LdAppBarAction** ([lib/src/appbar/appbar_action.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-794db106d4f7693d7c1084b7103a07eaab28bb6e2ae95034930d7d423bc07135))
+- ❇️ Param added in method `_buildButton`: `identity` (positional, required)
+- ❇️ Method added: `_handlePressed`
+
+**`class` LdModalRoute<T>** ([lib/src/modal/modal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2d55c400b021d628a7e92bc6d07673f3775bac69b40c544c8332ae622d0f715d))
+- ❇️ Properties added: `_logIdentity`, `_logRoute`, `_logOpenedEmitted`, `_logClosedEmitted`, `_logRouteName`
+- ➖ Methods annotation removed: `didPush` (@protected), `didPush` (@mustCallSuper), `didAdd` (@protected), `didAdd` (@mustCallSuper), `didReplace` (@protected), `didReplace` (@mustCallSuper), `didComplete` (@protected), `didComplete` (@mustCallSuper)
+- ➕ Methods annotation added: `didPush` (@override), `didAdd` (@override), `didReplace` (@override), `didComplete` (@override)
+- ❇️ Methods added: `_resolveLogRoute`, `_resolveLogIdentity`, `_resolveLogContext`, `_logLifecycle`, `_emitOpened`, `_emitClosed`
+
+**`class` LdSwitch<T>** ([lib/src/switch.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-d8b30ecf078361f71ed29b6fb0755c25a0bb96217a1fbb7ba1593d825db75278))
+- 🔢 Params reordered in method `_buildItem`: `theme` (positional, required), `key` (positional, required), `child` (positional, required), `size` (positional, required)
+- ❇️ Param added in method `_buildItem`: `context` (positional, required)
+- 🔢 Param reordered in method `_onTap`: `key` (positional, required)
+- ❇️ Param added in method `_onTap`: `context` (positional, required)
+
+**`class` _LdButtonState** ([lib/src/button.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ff5af0a48673590388fb412e3ae360f4d302beeea64e1280f57ea1b097e23697))
+- ❇️ Property added: `_loggingKey`
+
+**`class` _LdButtonWidget** ([lib/src/button.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ff5af0a48673590388fb412e3ae360f4d302beeea64e1280f57ea1b097e23697))
+- ❇️ Properties added: `eventKey`, `logEvents`
+
+**`class` _LdCheckboxState** ([lib/src/checkbox.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-212494581d361b843cfc944c41577dc67246a6cfcd3adcc6c8732ec7791c2599))
+- ❇️ Property added: `_loggingKey`
+
+**`class` _LdCheckboxWidget** ([lib/src/checkbox.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-212494581d361b843cfc944c41577dc67246a6cfcd3adcc6c8732ec7791c2599))
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+
+**`class` _LdChooseState<T extends Identifiable<IdType>, IdType>** ([lib/src/choose/choose.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-6ce965d70e5a38c7bb7d300718c981f5dd5c18807dcaf9b633cdc74c1d5c5c74))
+- ❇️ Method added: `_commitSelection`
+
+**`class` _LdContextMenuScope** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Class added: `_LdContextMenuScope`
+
+**`class` _LdEventIdentityScopeInherited** ([lib/src/log/ld_event_identity_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-cd863cf07484a3f9eeeed38454e28b6120a878fd3d1b8bb8d29313c2572aa580))
+- ❇️ Class added: `_LdEventIdentityScopeInherited`
+
+**`class` _LdInputState** ([lib/src/input.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2ffc2d5e6008b31f35c68f6ed0d27138168bf19c95df7c0aab8349787a9a5ef6))
+- ❇️ Properties added: `_passwordAutofillHints`, `_lastCommittedText`, `_lastChangedText`, `_capturePolicy`, `_isSensitive`
+- ❇️ Methods added: `_handleSubmitted`, `_logChange`, `_commitValue`
+
+**`class` _LdListItemWidgetState** ([lib/src/list/list_item.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-78298edd98f67013b7aac32bb2d42bcfc7aac8ca48eadd30199b423dbceca120))
+- ❇️ Properties added: `_isDragging`, `_identityKey`
+- ❇️ Method added: `_logActivation`
+
+**`class` _LdRadioWidget** ([lib/src/radio.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-2c308573693eef4e4cf15c26891a5c684215e4725c9a28a038491f334e59b8d9))
+- ❇️ Properties added: `eventKey`, `logEvents`, `captureValue`
+- ❇️ Param added in method `_onTap`: `context` (positional, required)
+- ❇️ Method added: `_loggingKey`
+
+**`class` _LdRedactionScopeInherited** ([lib/src/log/ld_redaction_scope.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-ab592cd295a83463f14986ba63a97737e6fc1983f317cb1dcf4247bcf3bf8d1c))
+- ❇️ Class added: `_LdRedactionScopeInherited`
+
+**`class` _LdSelectState<T>** ([lib/src/select.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-bc5dd59ffff566f496d4463c5136fdcba05247739d6102d1b7578f12d41e30ac))
+- ❇️ Method added: `_logSelection`
+
+**`class` _LdSubmitState<T, Arg>** ([lib/src/submit/submit.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-90dec5a624a3cd55bf16ed8f4d39486f0ad3f7b8e1ff081a9177aedac7ea2802))
+- ❇️ Properties added: `_stateSubscription`, `_lastStateType`
+- ❇️ Methods added: `_subscribeToController`, `_detachController`, `_onSubmitState`, `_logLifecycle`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 Added `liquid_log`: with version `^0.1.0`
+
+**`function` _logMonkeyNavigation** ([lib/src/monkey/monkey_router_adapter.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-18..liquid_flutter/v23.0.0-19#diff-38733ea6a1cce5fbf22de0240816bf176f58d0e504bf36a2b06519fe5f9a108d))
+- ❇️ Function added: `_logMonkeyNavigation`
+
+## 23.0.0-18
+Released on: 12/9/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **example:** repair drawer links and dark theme descriptions ([fa3bfa8](commit/fa3bfa8))
+### Features
+
+- **liquid_flutter_ai:** steer turns, queued messages, new-piece animations ([1657280](commit/1657280))
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdContextMenu** ([lib/src/context_menu.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-17..liquid_flutter/v23.0.0-18#diff-bd031ede2f184bbdb13c86e7300dc3ab6f62af650bf3cc1bd5c74ad2fe3e824e))
+- ❇️ Param added in default constructor: `longPressOnDesktop` (named, optional, default: false)
+- ❇️ Property added: `longPressOnDesktop`
+
 ## 23.0.0-17
 Released on: 11/25/2026, changelog automatically generated.
 

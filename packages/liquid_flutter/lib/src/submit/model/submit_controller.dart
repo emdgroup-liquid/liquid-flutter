@@ -131,7 +131,7 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
 
     _invalidateInFlight(reason: 'cancel');
     _retryController.reset();
-    _setState(LdSubmitState<T>(type: LdSubmitStateType.idle));
+    _setState(LdSubmitState<T>(type: LdSubmitStateType.idle, cancelled: true));
   }
 
   Future<void> _trigger() async {

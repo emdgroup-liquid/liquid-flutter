@@ -61,6 +61,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<LdAppBarAction>(find.byKey(const Key('ldChoose_done'))).disabled, isFalse);
+    expect(find.byKey(const Key('ldChoose_dismiss')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('ldChoose_done')));
     await tester.pumpAndSettle();
@@ -187,6 +188,79 @@ void main() {
       tester.widget<LdAppBarAction>(find.byKey(const Key('ldChoose_done'))).disabled,
       isTrue,
     );
+  });
+
+  testWidgets('shows dismiss button when an existing selection allows dismissal', (tester) async {
+    Set<String>? result;
+
+    await tester.pumpWidget(
+      LdThemeProvider(
+        child: MaterialApp(
+          localizationsDelegates: liquidLocalizationsDelegates,
+          home: Scaffold(
+            body: LdChoose.fromSelectItems<String>(
+              label: 'Pie',
+              mode: LdChooseMode.modal,
+              placeholder: const Text('Choose a pie'),
+              allowEmpty: false,
+              value: {'a'},
+              items: const [
+                LdSelectItem(value: 'a', child: Text('Apple pie'), searchString: 'Apple pie'),
+                LdSelectItem(value: 'b', child: Text('Banana bread'), searchString: 'Banana bread'),
+              ],
+              onChanged: (next) => result = next,
+              searchText: (item) => item.searchString ?? '',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('ldChoose_trigger')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ldChoose_dismiss')), findsOneWidget);
+    expect(
+      tester.element(find.byKey(const Key('ldChoose_dismiss'))).findAncestorWidgetOfExactType<LdAppBar>()?.positionMode,
+      LdAppBarPositionMode.top,
+    );
+
+    await tester.tap(find.byKey(const Key('ldChoose_dismiss')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ldChoose_dismiss')), findsNothing);
+    expect(result, isNull);
+  });
+
+  testWidgets('does not show dismiss button when dismissal is not allowed', (tester) async {
+    await tester.pumpWidget(
+      LdThemeProvider(
+        child: MaterialApp(
+          localizationsDelegates: liquidLocalizationsDelegates,
+          home: Scaffold(
+            body: LdChoose.fromSelectItems<String>(
+              label: 'Pie',
+              mode: LdChooseMode.modal,
+              placeholder: const Text('Choose a pie'),
+              allowEmpty: false,
+              items: const [
+                LdSelectItem(value: 'a', child: Text('Apple pie'), searchString: 'Apple pie'),
+              ],
+              onChanged: (_) {},
+              searchText: (item) => item.searchString ?? '',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('ldChoose_trigger')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ldChoose_done')), findsOneWidget);
+    expect(find.byKey(const Key('ldChoose_dismiss')), findsNothing);
   });
 
   testWidgets('required modal picker does not dismiss from backdrop tap', (tester) async {

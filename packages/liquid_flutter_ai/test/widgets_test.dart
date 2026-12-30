@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 Widget _wrap(Widget child) {
   return LdThemeProvider(
@@ -333,6 +334,73 @@ void main() {
     expect(sent, 'hello');
   });
 
+  testWidgets(
+      'LdComposeBar in a narrow right panel uses the panel width for container sizing',
+      (tester) async {
+    const layoutWidth = 969.0;
+    const panelWidth = 439.0;
+    const containerMaxWidth = 768.0;
+    LdAppBarMetrics? metrics;
+
+    final theme = LdTheme()
+      ..sizingConfig = LdSizingConfig(containerMaxWidth: containerMaxWidth);
+
+    await tester.binding.setSurfaceSize(const Size(layoutWidth, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      LdThemeProvider(
+        theme: theme,
+        child: MaterialApp(
+          localizationsDelegates: const [LiquidLocalizations.delegate],
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(size: Size(layoutWidth, 800)),
+              child: SizedBox(
+                width: layoutWidth,
+                height: 800,
+                child: LdMultiPanelLayout(
+                  mode: LdMultiPanelLayoutMode.sideBySide,
+                  panelPosition: LdPanelPosition.right,
+                  panelWidth: panelWidth,
+                  initialPanelVisible: true,
+                  body: const SizedBox.expand(),
+                  panel: LdComposeBar(
+                    child: Builder(
+                      builder: (context) {
+                        metrics = context.watch<LdAppBarMetrics?>();
+                        return const SizedBox.expand();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(metrics, isNotNull);
+
+    final normalPadding =
+        LdTheme.of(tester.element(find.byType(LdComposeBar))).pad(size: LdSize.m);
+
+    // Only the normal bar padding may be applied as own margin; the old bug
+    // added (layoutWidth - containerMaxWidth) / 2 of centering on top.
+    expect(metrics!.configuredInsets.left, closeTo(normalPadding.left, 0.5));
+    expect(metrics!.configuredInsets.right, closeTo(normalPadding.right, 0.5));
+
+    // The panel offset must still be applied as a system inset so the bar is
+    // positioned inside the visible panel strip.
+    expect(
+      metrics!.systemInsets.left,
+      closeTo(layoutWidth - panelWidth, 0.5),
+    );
+    expect(metrics!.systemInsets.right, closeTo(0, 0.5));
+  });
+
   testWidgets('LdComposeBar keeps input focus after tapping send', (
     tester,
   ) async {
@@ -362,6 +430,311 @@ void main() {
 
     expect(sent, 'hello');
     expect(inputFocusNode!.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('LdComposeBar swaps to send while busy once text is entered', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            isBusy: true,
+            onStop: () {},
+            onSend: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('ld-compose-stop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ld-compose-send')), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'steer this');
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('ld-compose-stop')), findsNothing);
+    expect(find.byKey(const ValueKey('ld-compose-send')), findsOneWidget);
+  });
+
+  testWidgets('LdComposeBar tap send while busy steers without stopping', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    var stopCalls = 0;
+    String? sent;
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            isBusy: true,
+            onStop: () => stopCalls++,
+            onSend: (value) => sent = value,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'steer this');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pump();
+
+    expect(sent, 'steer this');
+    expect(stopCalls, 0);
+  });
+
+  testWidgets('LdComposeBar hold send while busy offers Stop and Send now', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    var stopCalls = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            isBusy: true,
+            onStop: () => stopCalls++,
+            onSend: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'steer this');
+    await tester.pump();
+    await tester.longPress(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('Send now'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-stop')));
+    await tester.pumpAndSettle();
+
+    expect(stopCalls, 1);
+    expect(controller.text, 'steer this');
+  });
+
+  testWidgets('LdComposeBar hold send on desktop opens the busy menu', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            isBusy: true,
+            onStop: () {},
+            onSend: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    LdTheme.of(tester.element(find.byType(LdComposeBar))).platform =
+        LdPlatform.macos;
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField), 'steer this');
+    await tester.pump();
+    await tester.longPress(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('Send now'), findsOneWidget);
+  });
+
+  testWidgets('LdComposeBar Send now stops the turn and sends immediately', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    var stopCalls = 0;
+    String? sent;
+
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: controller,
+            isBusy: true,
+            onStop: () => stopCalls++,
+            onSend: (value) => sent = value,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'send now');
+    await tester.pump();
+    await tester.longPress(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-send-now')));
+    await tester.pumpAndSettle();
+
+    expect(stopCalls, 1);
+    expect(sent, 'send now');
+  });
+
+  testWidgets('LdComposeBar forwards steer and sendNow intents to the host', (
+    tester,
+  ) async {
+    final sent = <LdOutgoingMessage>[];
+    var stopCalls = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        _OutgoingHarness(
+          persistWhen: LdAttachmentPersistWhen.submit,
+          isBusy: true,
+          onStop: () => stopCalls++,
+          send: (message) async => sent.add(message),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'steer');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(sent, hasLength(1));
+    expect(sent.single.intent, LdSendIntent.steer);
+    expect(stopCalls, 0);
+
+    await tester.enterText(find.byType(TextField), 'now');
+    await tester.pump();
+    await tester.longPress(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-send-now')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(sent, hasLength(2));
+    expect(sent.last.text, 'now');
+    expect(sent.last.intent, LdSendIntent.sendNow);
+    expect(stopCalls, 1);
+  });
+
+  testWidgets('LdUserBubble shows Pending and force-send for queued messages', (
+    tester,
+  ) async {
+    var sendNowCalls = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        LdUserBubble(
+          text: 'queued',
+          delivery: LdMessageDelivery.queued,
+          onSendNow: () => sendNowCalls++,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.byTooltip('Send now'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ld-queued-send-now')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('ld-queued-send-now')));
+    await tester.pump();
+
+    expect(sendNowCalls, 1);
+  });
+
+  testWidgets('LdConversation pins queued messages below streamed items', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          height: 600,
+          child: LdConversation(
+            items: const [
+              LdUserMessageItem(id: 'u1', text: 'first'),
+              LdAgentMarkdownItem(
+                id: 'a1',
+                markdown: 'streamed reply',
+                isStreaming: true,
+              ),
+              LdUserMessageItem(
+                id: 'q1',
+                text: 'queued text',
+                delivery: LdMessageDelivery.queued,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final agentY = tester.getTopLeft(find.byKey(const ValueKey('a1'))).dy;
+    final queuedY = tester.getTopLeft(find.byKey(const ValueKey('q1'))).dy;
+
+    expect(queuedY, greaterThan(agentY));
+  });
+
+  testWidgets('LdOutgoingScope keeps steered messages queued until forced', (
+    tester,
+  ) async {
+    final sent = <LdOutgoingMessage>[];
+    final sentNow = <LdOutgoingMessage>[];
+
+    await tester.pumpWidget(
+      _wrap(
+        _OutgoingHarness(
+          persistWhen: LdAttachmentPersistWhen.submit,
+          isBusy: true,
+          send: (message) async => sent.add(message),
+          sendNow: (message) async => sentNow.add(message),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'queued');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-send')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(sent, hasLength(1));
+    expect(sent.single.intent, LdSendIntent.steer);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ld-queued-send-now')),
+      findsOneWidget,
+    );
+    expect(sentNow, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('ld-queued-send-now')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(sentNow, hasLength(1));
+    expect(sentNow.single.text, 'queued');
+    expect(sentNow.single.intent, LdSendIntent.sendNow);
+    expect(find.text('Pending'), findsNothing);
   });
 
   testWidgets('LdUserBubble uses a pin icon for location attachments', (
@@ -526,6 +899,275 @@ void main() {
     expect(find.text('Search docs'), findsOneWidget);
     expect(find.text('conversation'), findsOneWidget);
     expect(find.byType(AppBarFrame), findsOneWidget);
+  });
+
+  testWidgets('LdConversation seeds initial pieces without entrance animation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: LdConversation(
+            items: const [
+              LdUserMessageItem(id: 'u1', text: 'hello'),
+              LdToolCallItem(
+                id: 't1',
+                name: 'bash',
+                toolCallId: 'tc1',
+                status: LdToolCallStatus.done,
+              ),
+              LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
+              LdApprovalItem(id: 'p1', title: 'Allow?'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    LdReveal firstRevealIn(Finder owner) => tester.widget<LdReveal>(
+      find
+          .descendant(of: owner, matching: find.byType(LdReveal))
+          .first,
+    );
+
+    final replyReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+
+    expect(firstRevealIn(find.byType(LdToolCallCard)).initialRevealed, isTrue);
+    expect(firstRevealIn(find.byType(LdApprovalCard)).initialRevealed, isTrue);
+    expect(replyReveals.last.initialRevealed, isTrue);
+  });
+
+  testWidgets('LdConversation animates pieces appended by a running turn', (
+    tester,
+  ) async {
+    var items = <LdConversationItem>[
+      const LdUserMessageItem(id: 'u1', text: 'hello'),
+    ];
+    late StateSetter setItems;
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              setItems = setState;
+              return LdConversation(items: items);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    setItems(() {
+      items = [
+        ...items,
+        const LdAgentMarkdownItem(
+          id: 'a1',
+          markdown: 'streaming reply',
+          isStreaming: true,
+        ),
+        const LdToolCallItem(
+          id: 't1',
+          name: 'bash',
+          toolCallId: 'tc1',
+          status: LdToolCallStatus.running,
+        ),
+      ];
+    });
+    await tester.pump();
+
+    final replyReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+    final toolReveal = tester.widget<LdReveal>(
+      find
+          .descendant(
+            of: find.byType(LdToolCallCard),
+            matching: find.byType(LdReveal),
+          )
+          .first,
+    );
+
+    expect(replyReveals.last.initialRevealed, isFalse);
+    expect(toolReveal.initialRevealed, isFalse);
+  });
+
+  testWidgets('LdConversation renders seeded pieces fully on the first frame', (
+    tester,
+  ) async {
+    ldDisableAnimations = false;
+    addTearDown(() => ldDisableAnimations = true);
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 400,
+          child: LdConversation(
+            items: const [
+              LdUserMessageItem(id: 'u1', text: 'hello'),
+              LdAgentMarkdownItem(id: 'a1', markdown: 'existing reply'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final firstFrame = tester.getSize(find.byType(LdAgentMarkdownReply));
+    await tester.pump(const Duration(milliseconds: 600));
+    final later = tester.getSize(find.byType(LdAgentMarkdownReply));
+
+    expect(firstFrame, later);
+  });
+
+  testWidgets('LdConversation grows appended pieces from zero', (tester) async {
+    ldDisableAnimations = false;
+    addTearDown(() => ldDisableAnimations = true);
+
+    var items = <LdConversationItem>[
+      const LdUserMessageItem(id: 'u1', text: 'hello'),
+    ];
+    late StateSetter setItems;
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 400,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              setItems = setState;
+              return LdConversation(items: items);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    setItems(() {
+      items = [
+        ...items,
+        const LdAgentMarkdownItem(
+          id: 'a1',
+          markdown: 'new streamed reply',
+          isStreaming: true,
+        ),
+      ];
+    });
+    await tester.pump();
+
+    final start = tester.getSize(find.byType(LdAgentMarkdownReply));
+    await tester.pump(const Duration(milliseconds: 1200));
+    final grown = tester.getSize(find.byType(LdAgentMarkdownReply));
+
+    expect(grown.height, greaterThan(start.height));
+  });
+
+  testWidgets('LdConversation renders a transcript loaded after mount', (
+    tester,
+  ) async {
+    var items = <LdConversationItem>[];
+    late StateSetter setItems;
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              setItems = setState;
+              return LdConversation(items: items);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    setItems(() {
+      items = const [
+        LdUserMessageItem(id: 'u1', text: 'hello'),
+        LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
+      ];
+    });
+    await tester.pump();
+
+    final replyReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+
+    expect(replyReveals.last.initialRevealed, isTrue);
+  });
+
+  testWidgets('LdConversation does not animate prepended history', (
+    tester,
+  ) async {
+    var items = <LdConversationItem>[
+      const LdUserMessageItem(id: 'u1', text: 'hello'),
+      const LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
+    ];
+    late StateSetter setItems;
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              setItems = setState;
+              return LdConversation(items: items);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    setItems(() {
+      items = [
+        const LdSystemPromptItem(id: 's0', content: 'older context'),
+        ...items,
+      ];
+    });
+    await tester.pump();
+
+    final promptReveal = tester.widget<LdReveal>(
+      find
+          .descendant(
+            of: find.byType(LdSystemPromptCard),
+            matching: find.byType(LdReveal),
+          )
+          .first,
+    );
+
+    expect(promptReveal.initialRevealed, isTrue);
   });
 
   testWidgets('LdConversationAppear shows child when animations disabled', (
@@ -1899,6 +2541,281 @@ void main() {
       expect(sendAttempts, 2);
     });
   });
+
+  group('transcript reference chips', () {
+    testWidgets('user message renders a chip for a file token', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(text: 'check @lib/src/event.tl:19 now'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      expect(find.text('event.tl (19)'), findsOneWidget);
+      expect(find.textContaining('@lib/src/event.tl:19'), findsNothing);
+      final chipRight = tester.getTopRight(find.byType(LdReferenceChip)).dx;
+      expect(chipRight, greaterThan(210));
+    });
+
+    testWidgets('user message renders a chip for a quoted-text token', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'see [quoted line](#ld-ref:msg-1) here',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      expect(find.text('quoted line'), findsOneWidget);
+    });
+
+    testWidgets('agent markdown renders a file chip and fires onReferenceTap', (
+      tester,
+    ) async {
+      LdReference? tapped;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            child: LdAgentMarkdownReply(
+              markdown: 'check @lib/src/event.tl:19 now',
+              onReferenceTap: (reference) => tapped = reference,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      final chip = find.byType(LdReferenceChip);
+      await tester.tap(chip);
+      await tester.pump();
+      expect(tapped, const LdFileReference(path: 'lib/src/event.tl', line: 19));
+    });
+
+    testWidgets('custom referenceBuilder overrides the default chip', (
+      tester,
+    ) async {
+      Widget builder(BuildContext context, LdReference reference) =>
+          Text('custom:${reference.toToken()}');
+
+      await tester.pumpWidget(
+        _wrap(
+          Column(
+            children: [
+              SizedBox(
+                width: 420,
+                child: LdUserBubble(
+                  text: 'user @lib/a.dart:19',
+                  referenceBuilder: builder,
+                ),
+              ),
+              SizedBox(
+                width: 420,
+                child: LdAgentMarkdownReply(
+                  markdown: 'agent @lib/b.dart:24',
+                  referenceBuilder: builder,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsNothing);
+      expect(find.text('custom:@lib/a.dart:19'), findsOneWidget);
+      expect(find.text('custom:@lib/b.dart:24'), findsOneWidget);
+    });
+
+    testWidgets('LdConversation forwards reference hooks to default items', (
+      tester,
+    ) async {
+      final tapped = <LdReference>[];
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            height: 600,
+            child: LdConversation(
+              items: const [
+                LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
+                LdAgentMarkdownItem(id: 'a1', markdown: 'agent @lib/b.dart:24'),
+              ],
+              referenceBuilder: (context, reference) =>
+                  Text('host:${reference.toToken()}'),
+              onReferenceTap: tapped.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdReferenceChip), findsNothing);
+      expect(find.text('host:@lib/a.dart:19'), findsOneWidget);
+      expect(find.text('host:@lib/b.dart:24'), findsOneWidget);
+      await tester.tap(find.text('host:@lib/b.dart:24'));
+      await tester.pump();
+      expect(tapped, [const LdFileReference(path: 'lib/b.dart', line: 24)]);
+    });
+
+    testWidgets(
+      'host groupBuilder delegating to defaultItemBuilder keeps references',
+      (tester) async {
+        final tapped = <LdReference>[];
+        Widget builder(BuildContext context, LdReference reference) =>
+            Text('host:${reference.toToken()}');
+
+        await tester.pumpWidget(
+          _wrap(
+            SizedBox(
+              width: 420,
+              height: 600,
+              child: LdConversation(
+                items: const [
+                  LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
+                  LdAgentMarkdownItem(
+                    id: 'a1',
+                    markdown: 'agent @lib/b.dart:24',
+                  ),
+                ],
+                referenceBuilder: builder,
+                onReferenceTap: tapped.add,
+                groupBuilder: (context, group, itemBuilder) {
+                  if (group is LdConversationSingletonGroup) {
+                    return LdConversation.defaultItemBuilder(
+                      context,
+                      group.item,
+                      true,
+                      referenceBuilder: builder,
+                      onReferenceTap: tapped.add,
+                    );
+                  }
+                  return LdConversation.defaultGroupBuilder(
+                    context,
+                    group,
+                    itemBuilder,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(LdReferenceChip), findsNothing);
+        expect(find.text('host:@lib/a.dart:19'), findsOneWidget);
+        expect(find.text('host:@lib/b.dart:24'), findsOneWidget);
+        await tester.tap(find.text('host:@lib/b.dart:24'));
+        await tester.pump();
+        expect(tapped, [const LdFileReference(path: 'lib/b.dart', line: 24)]);
+      },
+    );
+
+    testWidgets('user typed markdown renders without errors', (tester) async {
+      const text =
+          '# heading\n'
+          '- item\n'
+          '**bold**\n'
+          '1. x\n'
+          'https://example.com\n'
+          'second line';
+      await tester.pumpWidget(
+        _wrap(const SizedBox(width: 420, child: LdUserBubble(text: text))),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LdUserBubble), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsNothing);
+    });
+
+    testWidgets('user bubble keeps attachments alongside reference chips', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'see @lib/a.dart:19',
+              attachments: [
+                LdComposeAttachment(
+                  id: 'f1',
+                  name: 'notes.md',
+                  kind: LdAttachmentKind.file,
+                  size: 2048,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('notes.md'), findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+    });
+
+    testWidgets('user bubble keeps delivery error and retry chrome', (
+      tester,
+    ) async {
+      var retries = 0;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 420,
+            child: LdUserBubble(
+              text: 'failed @lib/a.dart:19',
+              delivery: LdMessageDelivery.error,
+              deliveryError: LdException(exception: Exception('offline')),
+              onRetry: () => retries++,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('ld-send-error')), findsOneWidget);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ld-send-retry')));
+      await tester.pump();
+      expect(retries, 1);
+    });
+
+    testWidgets('user bubble keeps fill layout with references', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const SizedBox(
+            width: 360,
+            height: 120,
+            child: LdUserBubble(fill: true, text: 'fill @lib/a.dart:19'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final size = tester.getSize(find.byType(LdUserBubble));
+      expect(size.width, 360);
+      expect(size.height, 120);
+      expect(find.byType(LdReferenceChip), findsOneWidget);
+    });
+  });
 }
 
 class _OutgoingHarness extends StatefulWidget {
@@ -1907,13 +2824,19 @@ class _OutgoingHarness extends StatefulWidget {
     required this.persistWhen,
     this.persist,
     this.send,
+    this.sendNow,
     this.initialAttachments = const [],
+    this.isBusy = false,
+    this.onStop,
   });
 
   final LdAttachmentPersistWhen persistWhen;
   final LdAttachmentPersister? persist;
   final LdSendMessage? send;
+  final LdSendMessage? sendNow;
   final List<LdComposeAttachment> initialAttachments;
+  final bool isBusy;
+  final VoidCallback? onStop;
 
   @override
   State<_OutgoingHarness> createState() => _OutgoingHarnessState();
@@ -1939,6 +2862,7 @@ class _OutgoingHarnessState extends State<_OutgoingHarness> {
       persistWhen: widget.persistWhen,
       persistAttachment: widget.persist,
       send: widget.send,
+      sendNow: widget.sendNow,
       onMessage: (item) {
         setState(() {
           final index = items.indexWhere((existing) => existing.id == item.id);
@@ -1967,6 +2891,8 @@ class _OutgoingHarnessState extends State<_OutgoingHarness> {
           return LdScaffold(
             body: LdComposeBar(
               attachments: attachments,
+              isBusy: widget.isBusy,
+              onStop: widget.onStop,
               onRemoveAttachment: (attachment) {
                 setState(() {
                   attachments.removeWhere(

@@ -1,0 +1,19 @@
+name: liquid_log
+description: >-
+  Pure-Dart structured logging core for Liquid applications: named loggers, six
+  levels, bounded history, live streams, sinks, JSON serialization, and plain
+  Dart helpers.
+version: 0.1.0
+repository: https://github.com/emdgroup-liquid/liquid-flutter
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  meta: ^1.16.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.31.0

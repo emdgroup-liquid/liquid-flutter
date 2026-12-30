@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_log/liquid_log.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -61,6 +62,29 @@ class LdInput extends StatefulWidget {
   final TextStyle? style;
   final BorderRadius? borderRadius;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Inputs without identity are not logged.
+  final String? eventKey;
+
+  /// Whether this input emits interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the committed or changed value is captured.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting. When
+  /// `false`, events are still emitted but without a value.
+  final bool? captureValue;
+
+  /// Overrides when this input emits its value.
+  ///
+  /// `null` inherits the global `LdLogConfig.textInputCapture` setting, which
+  /// defaults to [LdTextInputCapture.committed].
+  final LdTextInputCapture? textInputCapture;
+
   const LdInput({
     required this.hint,
     this.controller,
@@ -92,6 +116,10 @@ class LdInput extends StatefulWidget {
     this.onCleared,
     this.onCustomPaste,
     this.clipboardHasData,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
+    this.textInputCapture,
     super.key,
   });
 
@@ -107,6 +135,21 @@ class _LdInputState extends State<LdInput> {
   late final TextEditingController _controller;
   bool _createdController = false;
 
+  /// Autofill hints that mark a field as holding a credential.
+  static const Set<String> _passwordAutofillHints = {
+    AutofillHints.password,
+    AutofillHints.newPassword,
+    'currentPassword',
+  };
+
+  /// The text of the last committed event, used to avoid submit+blur
+  /// duplicates and to skip committing unchanged values.
+  String _lastCommittedText = '';
+
+  /// The text of the last on-change event, used to ignore notifications that
+  /// only moved the cursor or selection.
+  String _lastChangedText = '';
+
   @override
   void initState() {
     _createdController = widget.controller == null;
@@ -114,6 +157,8 @@ class _LdInputState extends State<LdInput> {
     _controller = widget.controller ?? TextEditingController();
     _focusNode = widget.focusNode ?? FocusNode();
     _createdFocusNode = widget.focusNode == null;
+    _lastCommittedText = _controller.text;
+    _lastChangedText = _controller.text;
     _focusScopeNode.addListener(_onFocusChange);
     _controller.addListener(_onTextChange);
     super.initState();
@@ -139,7 +184,13 @@ class _LdInputState extends State<LdInput> {
   }
 
   void _submitFromKeyboard() {
+    _commitValue();
     widget.onSubmitted?.call(_controller.text);
+  }
+
+  void _handleSubmitted(String value) {
+    _commitValue();
+    widget.onSubmitted?.call(value);
   }
 
   void _insertNewline() {
@@ -208,16 +259,81 @@ class _LdInputState extends State<LdInput> {
   }
 
   void _onTextChange() {
+    if (mounted) {
+      _logChange();
+    }
     widget.onChanged?.call(_controller.text);
     setState(() {});
   }
 
   void _onFocusChange() {
     if (!_focusScopeNode.hasFocus) {
+      _commitValue();
       widget.onBlurred?.call(widget.controller?.text ?? '');
     }
 
     setState(() {});
+  }
+
+  /// The effective text capture policy, honouring per-component overrides.
+  LdTextInputCapture get _capturePolicy => widget.textInputCapture ?? LdLog.configOf(context).textInputCapture;
+
+  /// Whether the current value must be redacted automatically.
+  bool get _isSensitive {
+    if (widget.obscureText) {
+      return true;
+    }
+    final hints = widget.autofillHints;
+    return hints != null && hints.any(_passwordAutofillHints.contains);
+  }
+
+  /// Emits a trace-level `changed` event when the policy captures every change.
+  void _logChange() {
+    if (widget.disabled || _capturePolicy != LdTextInputCapture.onChange) {
+      return;
+    }
+    final text = _controller.text;
+    if (text == _lastChangedText) {
+      return;
+    }
+    _lastChangedText = text;
+    LdLog.interaction(
+      context,
+      action: 'changed',
+      componentType: 'input',
+      eventKey: widget.eventKey,
+      widgetKey: widget.key,
+      value: text,
+      logEvents: widget.logEvents,
+      captureValue: widget.captureValue,
+      sensitive: _isSensitive,
+      level: LiquidLogLevel.trace,
+    );
+  }
+
+  /// Emits a debug-level `committed` event when the value changed since the
+  /// last committed event.
+  void _commitValue() {
+    if (!mounted || widget.disabled || _capturePolicy != LdTextInputCapture.committed) {
+      return;
+    }
+    final text = _controller.text;
+    if (text == _lastCommittedText) {
+      return;
+    }
+    _lastCommittedText = text;
+    LdLog.interaction(
+      context,
+      action: 'committed',
+      componentType: 'input',
+      eventKey: widget.eventKey,
+      widgetKey: widget.key,
+      value: text,
+      logEvents: widget.logEvents,
+      captureValue: widget.captureValue,
+      sensitive: _isSensitive,
+      level: LiquidLogLevel.debug,
+    );
   }
 
   Widget _defaultContextMenuBuilder(
@@ -427,7 +543,7 @@ class _LdInputState extends State<LdInput> {
                                       autofocus: widget.autofocus,
                                       textInputAction: widget.textInputAction,
                                       scrollPadding: theme.pad() * 5,
-                                      onSubmitted: widget.onSubmitted,
+                                      onSubmitted: _handleSubmitted,
                                       cursorWidth: 1,
                                       style: widget.style ??
                                           labelStyle.copyWith(

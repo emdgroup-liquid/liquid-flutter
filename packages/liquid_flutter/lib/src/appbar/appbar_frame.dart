@@ -190,7 +190,7 @@ class _AppBarFrameState extends State<AppBarFrame> {
 
     if (widget.addContainer) {
       // The container padding is basically applying a maximum width to the app bar insetting it left/right
-      configuredInsets = _containerPadding(constraints);
+      configuredInsets = _containerPadding(constraints, parentMetrics);
     }
 
     if (widget.outsideMinPadding != null) {
@@ -221,10 +221,16 @@ class _AppBarFrameState extends State<AppBarFrame> {
     return parentMetrics.level + 1;
   }
 
-  EdgeInsets _containerPadding(BoxConstraints constraints) {
+  EdgeInsets _containerPadding(BoxConstraints constraints, LdAppBarMetrics? parentMetrics) {
     if (widget.addContainer) {
       final maxWidth = LdTheme.of(context).sizingConfig.containerMaxWidth;
-      return EdgeInsets.symmetric(horizontal: ((constraints.maxWidth - maxWidth) / 2).clamp(0.0, double.infinity));
+      // The child of a side-by-side LdMultiPanelLayout is laid out at the full
+      // layout width and the panel offset is exposed through horizontal
+      // MediaQuery.padding. Center against the panel's available width, not
+      // the full layout width, so a narrow panel does not get extra centering.
+      final inheritedPadding = parentMetrics?.appbarLayerMediaQuery.padding ?? MediaQuery.of(context).padding;
+      final availableWidth = constraints.maxWidth - inheritedPadding.horizontal;
+      return EdgeInsets.symmetric(horizontal: ((availableWidth - maxWidth) / 2).clamp(0.0, double.infinity));
     }
     return EdgeInsets.zero;
   }

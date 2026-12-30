@@ -210,6 +210,9 @@ void main() {
           active.copyWith(isOn: false),
         );
         await tester.pumpAndSettle();
+        // Filter changes are applied through zero-duration timers, which
+        // pumpAndSettle does not flush on its own.
+        await tester.pump(Duration.zero);
 
         final afterClear = ctx
             .read<LdMonkeySortAndFilterState<TestItem, int>>()

@@ -74,7 +74,7 @@ class LdFormEmojiPicker extends StatelessWidget {
           formKey: formKey,
           hintBuilder: hintBuilder,
           context: context,
-          field: Tooltip(
+          field: LdTooltip(
             message: label ?? '',
             child: LdButton.outline(
               size: size,

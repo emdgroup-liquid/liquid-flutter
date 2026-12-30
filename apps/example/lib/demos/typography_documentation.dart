@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:liquid/code_block.dart';
 import 'package:liquid/components/component_page.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 
 class TypographyDocumentation extends StatelessWidget {
   const TypographyDocumentation({
@@ -20,7 +20,7 @@ class TypographyDocumentation extends StatelessWidget {
       demo: LdAutoSpace(children: [
         Text(
             "Liquid uses a set of predefined text styles that can be used to create consistent typography across the app."),
-        MarkdownBody(
+        LdMarkdown(
             data:
                 "The LdText widget allows you to create a text with a predefined style."),
         CodeBlock(

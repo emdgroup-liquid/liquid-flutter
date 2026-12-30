@@ -143,6 +143,42 @@ class LdTheme extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Hover delay before the first tooltip appears while the app is cold.
+  ///
+  /// Consumed through `TooltipThemeData.waitDuration`, so raw [Tooltip]s
+  /// become polite as well.
+  Duration _tooltipInitialDelay = const Duration(milliseconds: 500);
+
+  Duration get tooltipInitialDelay => _tooltipInitialDelay;
+
+  set tooltipInitialDelay(Duration delay) {
+    _tooltipInitialDelay = delay;
+    notifyListeners();
+  }
+
+  /// Hover delay for tooltips shown while the app is warm.
+  ///
+  /// Defaults to [Duration.zero]: once a tooltip has been shown, neighbouring
+  /// tooltips appear immediately.
+  Duration _tooltipWarmDelay = Duration.zero;
+
+  Duration get tooltipWarmDelay => _tooltipWarmDelay;
+
+  set tooltipWarmDelay(Duration delay) {
+    _tooltipWarmDelay = delay;
+    notifyListeners();
+  }
+
+  /// How long the app stays warm after a tooltip was dismissed.
+  Duration _tooltipWarmWindow = const Duration(milliseconds: 500);
+
+  Duration get tooltipWarmWindow => _tooltipWarmWindow;
+
+  set tooltipWarmWindow(Duration window) {
+    _tooltipWarmWindow = window;
+    notifyListeners();
+  }
+
   /// Set the default size for the theme
   void setThemeSize(LdThemeSize size) {
     _defaultSize = size;
@@ -238,6 +274,21 @@ class LdTheme extends ChangeNotifier {
   /// Get the theme from the context. Requires a provider above the widget tree
   static LdTheme of(BuildContext context, {bool listen = false}) {
     return Provider.of<LdTheme>(context, listen: listen);
+  }
+
+  /// Returns the theme above [context], or `null` when there is no provider.
+  ///
+  /// Unlike [of], this never throws, so widgets can fall back to their defaults
+  /// under a bare `MaterialApp`.
+  ///
+  /// Set [listen] to true to rebuild [context] when the theme notifies or when
+  /// the provider is given a new [LdTheme] instance.
+  static LdTheme? maybeOf(BuildContext context, {bool listen = false}) {
+    try {
+      return Provider.of<LdTheme>(context, listen: listen);
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   /// Whether the theme is dark or not

@@ -10,10 +10,15 @@ class LdSystemPromptCard extends StatefulWidget {
   /// When true, content is visible on first mount. Defaults to false.
   final bool initiallyExpanded;
 
+  /// Whether the summary row reveals on mount. [LdConversation] enables it
+  /// only for prompts inserted after the transcript was first shown.
+  final bool animateAppear;
+
   const LdSystemPromptCard({
     super.key,
     required this.item,
     this.initiallyExpanded = false,
+    this.animateAppear = true,
   });
 
   @override
@@ -56,7 +61,9 @@ class _LdSystemPromptCardState extends State<LdSystemPromptCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        LdReveal.quick(revealed: true,
+        LdReveal.quick(
+          revealed: true,
+          initialRevealed: !widget.animateAppear,
           child: LdTouchableSurface(
             onPressed: _toggle,
             active: _expanded,

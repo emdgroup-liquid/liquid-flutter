@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/appbar/implied/appbar_ownership.dart';
+import 'package:liquid_flutter/src/appbar/implied/drawer_toggle_scope.dart';
 import 'package:liquid_flutter/src/monkey/intents.dart';
 
 import 'package:provider/provider.dart';
@@ -73,6 +75,7 @@ class LdMonkeySearchFocusNode {
 
 class _LdMonkeyShellState<T extends Identifiable<IdType>, IdType> extends State<LdMonkeyShell<T, IdType>> {
   final LdMonkeySearchFocusNode _searchFocusNode = LdMonkeySearchFocusNode(focusNode: FocusNode());
+  final LdAppBarOwnershipReporter _masterAppBarOwnership = LdAppBarOwnershipReporter();
   @override
   void initState() {
     super.initState();
@@ -82,6 +85,7 @@ class _LdMonkeyShellState<T extends Identifiable<IdType>, IdType> extends State<
   void dispose() {
     super.dispose();
     _searchFocusNode.focusNode.dispose();
+    _masterAppBarOwnership.dispose();
   }
 
   @override
@@ -97,6 +101,7 @@ class _LdMonkeyShellState<T extends Identifiable<IdType>, IdType> extends State<
         reflowBreakpoint: widget.reflowBreakpoint,
         detailPanelFraction: widget.detailPanelFraction,
         masterPage: widget.masterPage,
+        masterAppBarOwnership: _masterAppBarOwnership,
         child: widget.child,
       ),
     );
@@ -109,12 +114,14 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
   final double detailPanelFraction;
   final Widget masterPage;
   final Widget child;
+  final LdAppBarOwnershipReporter masterAppBarOwnership;
 
   const _MonkeyShellLayoutBuilder({
     required this.layoutMode,
     required this.reflowBreakpoint,
     required this.detailPanelFraction,
     required this.masterPage,
+    required this.masterAppBarOwnership,
     required this.child,
   });
 
@@ -163,6 +170,43 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
     );
   }
 
+  Widget _buildDetailPanel(BuildContext context, Widget child) {
+    final drawerScope = switch (context.read<LdDrawerState?>()) {
+      LdScopedDrawerState(scope: final scope) => scope,
+      _ => null,
+    };
+
+    final masterFeatures = masterAppBarOwnership.features;
+    final suppressDrawerToggle = drawerScope != null && masterFeatures.contains(LdAppBarImpliedFeature.drawerToggle);
+    final suppressWindowControls = masterFeatures.contains(LdAppBarImpliedFeature.windowControls);
+
+    if (!suppressDrawerToggle && !suppressWindowControls) {
+      return child;
+    }
+
+    final inherited = context.watch<LdAppBarImpliedFeatures?>();
+    final inheritedFeatures = inherited?.features ?? const <LdAppBarImpliedFeature>{};
+    final inheritedDrawerScope = switch (inherited) {
+      LdScopedAppBarImpliedFeatures(drawerToggleScope: final scope) => scope,
+      _ => null,
+    };
+
+    return Provider<LdAppBarImpliedFeatures>.value(
+      // The visible master app bar owns these features while both panels are
+      // shown. Suppress the detail app bar's duplicates without affecting
+      // stacked layouts or nested drawers.
+      value: LdScopedAppBarImpliedFeatures(
+        features: {
+          ...inheritedFeatures,
+          if (suppressDrawerToggle) LdAppBarImpliedFeature.drawerToggle,
+          if (suppressWindowControls) LdAppBarImpliedFeature.windowControls,
+        },
+        drawerToggleScope: suppressDrawerToggle ? drawerScope : inheritedDrawerScope,
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -174,9 +218,15 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
 
         final routeConfig = context.watch<LdMonkeyRouteConfig<T, IdType>>();
 
-        final location = GoRouter.of(context).routerDelegate.state.name;
+        final routerState = GoRouter.of(context).routerDelegate.state;
+        final location = routerState.name;
 
         final showingNew = routeConfig.createRouteName == location;
+
+        // Identity of the detail content. It must stay stable across shell
+        // rebuilds (e.g. filter changes) so PreventAutoFocus does not exclude
+        // focus, but change when the detail route changes.
+        final panelContentKey = ValueKey('${routerState.uri.path}|${showingDetail || showingNew}');
 
         final wrappedChild = Provider.value(
           value: LdListItemConfig(
@@ -224,21 +274,31 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                         allowResize: true,
                         panelPosition: LdPanelPosition.right,
                         initialPanelFraction: detailPanelFraction,
-                        body: masterPage,
-                        panel: PreventAutoFocus(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                left: BorderSide(
-                                  color: LdTheme.of(context).border,
-                                  width: LdTheme.of(context).borderWidth,
+                        body: ChangeNotifierProvider<LdAppBarOwnershipReporter>.value(
+                          value: masterAppBarOwnership,
+                          child: masterPage,
+                        ),
+                        panel: ListenableBuilder(
+                          listenable: masterAppBarOwnership,
+                          builder: (context, _) => _buildDetailPanel(
+                            context,
+                            PreventAutoFocus(
+                              child: DecoratedBox(
+                                key: panelContentKey,
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: LdTheme.of(context).border,
+                                      width: LdTheme.of(context).borderWidth,
+                                    ),
+                                  ),
                                 ),
+                                child: switch (showingDetail || showingNew) {
+                                  true => wrappedChild,
+                                  false => SizedBox.shrink(),
+                                },
                               ),
                             ),
-                            child: switch (showingDetail || showingNew) {
-                              true => wrappedChild,
-                              false => SizedBox.shrink(),
-                            },
                           ),
                         ),
                       ),
@@ -270,6 +330,14 @@ extension SortEqals<T extends Identifiable<IdType>, IdType> on List<LdSortOption
   bool equals(List<LdSortOption<T, IdType>> other) => ListEquality<LdSortOption<T, IdType>>().equals(this, other);
 }
 
+/// Prevents a newly inserted [child] from stealing focus through autofocus.
+///
+/// When the child is replaced (see [Widget.canUpdate]), focus is excluded
+/// from the child for one frame. Rebuilds that reuse the same child do not
+/// affect focus, so a focused descendant keeps focus across rebuilds.
+///
+/// If distinct children of the same type need to be distinguished, give them
+/// different keys.
 class PreventAutoFocus extends StatefulWidget {
   final Widget child;
 
@@ -285,7 +353,7 @@ class _PreventAutoFocusState extends State<PreventAutoFocus> {
   @override
   void didUpdateWidget(covariant PreventAutoFocus oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.child != widget.child) {
+    if (!Widget.canUpdate(oldWidget.child, widget.child)) {
       _excluding = true;
     }
   }

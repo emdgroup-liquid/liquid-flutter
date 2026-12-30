@@ -229,7 +229,6 @@ class _LdToolAllowRulePickerSheetState
                       'No arguments to pin — rule will require no arguments.',
                 ).padL(),
               LdAccordion.single(
-                initialOpen: false,
                 size: LdSize.s,
                 header: LdText.l('Rule preview'),
                 child: Container(

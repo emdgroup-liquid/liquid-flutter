@@ -36,6 +36,43 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
   /// racing to commit its own refresh results on top of the first.
   bool _refreshInProgress = false;
 
+  final List<Completer<void>> _refreshIdleWaiters = [];
+
+  /// Whether [refreshList] is resolving an anchor offset, running a controlled
+  /// refresh, or the paginator is fetching pages.
+  bool get refreshInProgress => _refreshInProgress || isControlledRefresh || busy;
+
+  /// Completes once no refresh or fetch is in progress.
+  ///
+  /// Returns immediately when the controller is already idle.
+  Future<void> waitForRefreshIdle() {
+    if (!refreshInProgress) {
+      return Future.value();
+    }
+    final waiter = Completer<void>();
+    _refreshIdleWaiters.add(waiter);
+    return waiter.future;
+  }
+
+  void _completeRefreshIdleWaitersIfReady() {
+    if (refreshInProgress || _refreshIdleWaiters.isEmpty) {
+      return;
+    }
+    final waiters = List<Completer<void>>.of(_refreshIdleWaiters);
+    _refreshIdleWaiters.clear();
+    for (final waiter in waiters) {
+      if (!waiter.isCompleted) {
+        waiter.complete();
+      }
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _completeRefreshIdleWaitersIfReady();
+  }
+
   LdListController(
     LdModel<T, IdType, Object?, Object?> model, {
     List<T>? initialItems,
@@ -120,6 +157,39 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
   }
 
   @override
+  void scheduleItemUpdate(IdType id, T? newValue) {
+    if (_isDetached(id)) {
+      final item = _detachedItemsById[id]!;
+      final updated = LdPaginatorItem<T>(
+        value: newValue ?? item.value,
+        state: LdPaginatorItemState.updating,
+        previousValue: item.previousValue ?? item.value,
+      );
+      _detachedItemsById[id] = updated;
+      notifyItemUpdated(updated);
+      return;
+    }
+    super.scheduleItemUpdate(id, newValue);
+  }
+
+  @override
+  Future<void> rollbackItemUpdate(IdType id, {T? newValue}) async {
+    final detachedItem = _detachedItemsById[id];
+    if (detachedItem != null && super.getItemById(id) == null) {
+      if (detachedItem.state == LdPaginatorItemState.updating) {
+        final restored = LdPaginatorItem<T>(
+          value: newValue ?? detachedItem.previousValue ?? detachedItem.value,
+          state: LdPaginatorItemState.loaded,
+        );
+        _detachedItemsById[id] = restored;
+        notifyItemUpdated(restored);
+      }
+      return;
+    }
+    await super.rollbackItemUpdate(id, newValue: newValue);
+  }
+
+  @override
   void confirmItemUpdate(IdType id, T? newValue) {
     final detachedItem = _detachedItemsById[id];
     if (detachedItem != null) {
@@ -143,11 +213,19 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
         super.confirmItemUpdate(id, newValue);
       } else {
         // Sub-case A: item is only in the detached map.
-        _detachedItemsById[id] = LdPaginatorItem<T>(
+        final confirmed = LdPaginatorItem<T>(
           value: newValue ?? detachedItem.value,
           state: LdPaginatorItemState.loaded,
         );
+        _detachedItemsById[id] = confirmed;
+        notifyItemUpdated(confirmed);
       }
+      return;
+    }
+    if (super.getItemById(id) == null) {
+      // The item is not known to this controller anymore (for example a
+      // refresh cleared the detached map while the update was in flight).
+      // The persist already succeeded, so there is nothing left to confirm.
       return;
     }
     super.confirmItemUpdate(id, newValue);
@@ -368,63 +446,63 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
     // to call super.refreshList which sets _isControlledRefresh).
     // _refreshInProgress is set synchronously (before any await) so it is
     // visible to any second call that enters on the same microtask turn.
-    if (_refreshInProgress || isControlledRefresh || busy) {
+    if (refreshInProgress) {
       return;
     }
     _refreshInProgress = true;
 
-    if (reason == LdFetchReason.refresh) {
-      _detachedItemsById.clear();
-    }
-
-    if (reason == LdFetchReason.filter || reason == LdFetchReason.sort) {
-      initialOffset = 0;
-    } else if (reason == LdFetchReason.invalidate) {
-      final effectiveAnchorId = anchorId ?? _resolveDefaultRefreshAnchorId();
-
-      if (effectiveAnchorId != null && _getOffsetById != null) {
-        final anchorOffset = await _getOffsetById(
-          FetchOffsetParameters(
-            context: context,
-            id: effectiveAnchorId,
-            reason: reason,
-            cache: cache,
-          ),
-        );
-        initialOffset = anchorOffset != null && anchorOffset >= 0 ? anchorOffset : 0;
-      } else {
-        initialOffset = 0;
+    try {
+      if (reason == LdFetchReason.refresh) {
+        _detachedItemsById.clear();
       }
-    } else if (reason == LdFetchReason.refresh) {
-      final effectiveAnchorId = anchorId ?? _resolveDefaultRefreshAnchorId();
 
-      if (effectiveAnchorId != null && _getOffsetById != null) {
-        final anchorOffset = await _getOffsetById(
-          FetchOffsetParameters(
-            context: context,
-            id: effectiveAnchorId,
-            reason: reason,
-            cache: cache,
-          ),
-        );
-        if (anchorOffset != null) {
-          initialOffset = anchorOffset;
+      if (reason == LdFetchReason.filter || reason == LdFetchReason.sort) {
+        initialOffset = 0;
+      } else if (reason == LdFetchReason.invalidate) {
+        final effectiveAnchorId = anchorId ?? _resolveDefaultRefreshAnchorId();
+
+        if (effectiveAnchorId != null && _getOffsetById != null) {
+          final anchorOffset = await _getOffsetById(
+            FetchOffsetParameters(
+              context: context,
+              id: effectiveAnchorId,
+              reason: reason,
+              cache: cache,
+            ),
+          );
+          initialOffset = anchorOffset != null && anchorOffset >= 0 ? anchorOffset : 0;
+        } else {
+          initialOffset = 0;
+        }
+      } else if (reason == LdFetchReason.refresh) {
+        final effectiveAnchorId = anchorId ?? _resolveDefaultRefreshAnchorId();
+
+        if (effectiveAnchorId != null && _getOffsetById != null) {
+          final anchorOffset = await _getOffsetById(
+            FetchOffsetParameters(
+              context: context,
+              id: effectiveAnchorId,
+              reason: reason,
+              cache: cache,
+            ),
+          );
+          if (anchorOffset != null) {
+            initialOffset = anchorOffset;
+          }
         }
       }
-    }
 
-    if (!context.mounted) {
-      _refreshInProgress = false;
-      return;
-    }
+      if (!context.mounted) {
+        return;
+      }
 
-    try {
       await super.refreshList(
         context: context,
         reason: reason,
       );
     } finally {
       _refreshInProgress = false;
+      _completeRefreshIdleWaitersIfReady();
     }
   }
 
@@ -452,6 +530,12 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
     }
 
     final updated = await _attachedModel.persistReorder(context, item, fromIndex, toIndex, activeSortOption);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    _attachedModel.invalidateCacheOnMutation(context, kind: LdListMutationKind.reorder);
 
     // The hook returns the item as persisted. Apply it in place; the row keeps
     // whatever reveal state it is in, and nothing is written a second time.
@@ -484,6 +568,12 @@ class LdListController<T extends Identifiable<IdType>, IdType> extends LdPaginat
       timer.cancel();
     }
     _revealTimers.clear();
+    for (final waiter in _refreshIdleWaiters) {
+      if (!waiter.isCompleted) {
+        waiter.complete();
+      }
+    }
+    _refreshIdleWaiters.clear();
     super.dispose();
   }
 

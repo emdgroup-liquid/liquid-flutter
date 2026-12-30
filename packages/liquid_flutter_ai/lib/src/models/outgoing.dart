@@ -11,7 +11,28 @@ enum LdAttachmentPersistWhen {
 }
 
 /// Delivery state of an outgoing [LdUserMessageItem].
-enum LdMessageDelivery { local, persisting, sending, sent, error }
+enum LdMessageDelivery {
+  local,
+  persisting,
+  sending,
+  sent,
+  error,
+
+  /// Submitted while the agent was running and waiting for the next turn.
+  /// The host owns the transition out of this state.
+  queued,
+}
+
+/// How a host should handle a user message that is submitted while the agent
+/// is still running.
+enum LdSendIntent {
+  /// Steer the running agent: queue the message and deliver it on the next
+  /// turn without interrupting the current one.
+  steer,
+
+  /// Interrupt the current turn and deliver the message immediately.
+  sendNow,
+}
 
 /// Progress or completion event from [LdAttachmentPersister].
 @immutable
@@ -57,10 +78,15 @@ class LdOutgoingMessage {
   final String text;
   final List<LdPersistedAttachment> attachments;
 
+  /// Whether the host should queue this message for the next turn ([steer])
+  /// or interrupt the running turn and deliver it immediately ([sendNow]).
+  final LdSendIntent intent;
+
   const LdOutgoingMessage({
     required this.id,
     required this.text,
     this.attachments = const [],
+    this.intent = LdSendIntent.steer,
   });
 }
 

@@ -1,6 +1,6 @@
 name: liquid_flutter_md
 description: "Markdown rendering and editing for Liquid Flutter"
-version: 0.0.1-6
+version: 0.0.1-11
 repository: https://github.com/emdgroup-liquid/liquid-flutter
 
 environment:
@@ -12,8 +12,11 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.11.0
+  characters: ^1.4.1
   collection: ^1.19.1
-  liquid_flutter: ^23.0.0-8
+  liquid_flutter: ^23.0.0-29
+  lucide_icons_flutter: ^3.1.9
+  provider: ^6.0.2
   flutter_highlight: ^0.7.0
 
 dev_dependencies:

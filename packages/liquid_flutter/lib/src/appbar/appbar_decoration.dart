@@ -430,6 +430,7 @@ class AppbarInsideContainer extends StatelessWidget {
           value: LdAdaptiveRadius(
             ownRadius: ownRadius,
             insets: padding,
+            floor: context.adaptiveRadius.floor,
           ).collapseToSide(metrics.position),
           child: child,
         ),

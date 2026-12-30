@@ -61,6 +61,33 @@ class LdMonkeyRouterAdapter<T extends Identifiable<IdType>, IdType>
 
 typedef LdMonkeyShowingDetail<T extends Identifiable<IdType>, IdType> = bool;
 
+/// Emits a master-detail navigation event with a stable route or scope
+/// identity.
+///
+/// The GoRoute name is preferred because it is already URL-safe and contains no
+/// query values. When routes are unnamed, the nearest [LdEventIdentityScope] is
+/// used; without either, no event is emitted. Item ids and arbitrary payloads
+/// are never captured.
+void _logMonkeyNavigation(
+  BuildContext context, {
+  required String action,
+  required String routeName,
+}) {
+  final identity = routeName.isNotEmpty ? routeName : LdEventIdentityScope.maybeIdOf(context);
+  if (identity == null) {
+    return;
+  }
+
+  LdLog.interaction(
+    context,
+    action: action,
+    componentType: 'monkey',
+    category: 'navigation',
+    eventKey: identity,
+    route: routeName.isEmpty ? null : routeName,
+  );
+}
+
 class LdMonkeyRouterAdapterState<T extends Identifiable<IdType>, IdType>
     extends State<LdMonkeyRouterAdapter<T, IdType>>
     implements LdMonkeyRouterController<T, IdType> {
@@ -192,6 +219,12 @@ class LdMonkeyRouterAdapterState<T extends Identifiable<IdType>, IdType>
     final router = GoRouter.of(context);
     final routeConfig = context.read<LdMonkeyRouteConfig<T, IdType>>();
 
+    _logMonkeyNavigation(
+      context,
+      action: 'selected',
+      routeName: routeConfig.masterRouteName,
+    );
+
     final baseUri = _baseUri ?? router.state.uri;
     final queryParameters = {
       ...baseUri.queryParameters,
@@ -239,6 +272,11 @@ class LdMonkeyRouterAdapterState<T extends Identifiable<IdType>, IdType>
     // detail route instead of stacking on top of it.
     if (onCreateRoute) {
       if (viewingItems.isNotEmpty) {
+        _logMonkeyNavigation(
+          context,
+          action: 'opened',
+          routeName: routeConfig.detailRouteName,
+        );
         final uri = router.namedLocation(
           routeConfig.detailRouteName,
           pathParameters: pathParameters,
@@ -253,6 +291,11 @@ class LdMonkeyRouterAdapterState<T extends Identifiable<IdType>, IdType>
 
     if (showingDetail) {
       if (viewingItems.isEmpty) {
+        _logMonkeyNavigation(
+          context,
+          action: 'closed',
+          routeName: routeConfig.detailRouteName,
+        );
         router.pop();
         _baseUri = router.state.uri;
       } else {
@@ -267,6 +310,11 @@ class LdMonkeyRouterAdapterState<T extends Identifiable<IdType>, IdType>
       }
     } else {
       if (viewingItems.isNotEmpty) {
+        _logMonkeyNavigation(
+          context,
+          action: 'opened',
+          routeName: routeConfig.detailRouteName,
+        );
         final uri = router.namedLocation(
           routeConfig.detailRouteName,
           pathParameters: pathParameters,

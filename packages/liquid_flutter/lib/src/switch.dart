@@ -13,6 +13,22 @@ class LdSwitch<T> extends StatelessWidget {
   final T value;
   final bool expand;
 
+  /// Stable Component Identity for interaction logging.
+  ///
+  /// Falls back to a public `ValueKey<String>` and then to the nearest
+  /// `LdEventIdentityScope`. Switches without identity are not logged.
+  final String? eventKey;
+
+  /// Whether this switch emits interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the selected option is captured.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting.
+  final bool? captureValue;
+
   const LdSwitch({
     super.key,
     required this.children,
@@ -23,6 +39,9 @@ class LdSwitch<T> extends StatelessWidget {
     this.color,
     this.onChanged,
     this.expand = false,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
   @override
@@ -60,7 +79,8 @@ class LdSwitch<T> extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var entry in children.entries) ..._buildItem(theme, entry.key, entry.value, effectiveSize)
+                  for (var entry in children.entries)
+                    ..._buildItem(context, theme, entry.key, entry.value, effectiveSize)
                 ],
               ),
             ),
@@ -72,7 +92,7 @@ class LdSwitch<T> extends StatelessWidget {
 
   int get activeIndex => children.keys.toList().indexOf(value);
 
-  List<Widget> _buildItem(LdTheme theme, T key, Widget child, LdSize size) {
+  List<Widget> _buildItem(BuildContext context, LdTheme theme, T key, Widget child, LdSize size) {
     var isSelected = key == value;
 
     var index = children.keys.toList().indexOf(key);
@@ -84,7 +104,7 @@ class LdSwitch<T> extends StatelessWidget {
           active: isSelected,
           onPressed: () {
             LdHaptics.vibrate(HapticsType.selection);
-            _onTap(key);
+            _onTap(context, key);
           },
           child: child,
           builder: (context, state, child) {
@@ -111,7 +131,19 @@ class LdSwitch<T> extends StatelessWidget {
     ];
   }
 
-  void _onTap(T key) {
+  void _onTap(BuildContext context, T key) {
+    if (!disabled) {
+      LdLog.interaction(
+        context,
+        action: 'changed',
+        componentType: 'switch',
+        eventKey: eventKey,
+        widgetKey: this.key,
+        value: key.toString(),
+        logEvents: logEvents,
+        captureValue: captureValue,
+      );
+    }
     if (onChanged != null) {
       onChanged!(key);
     }

@@ -3,7 +3,9 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/attachments/widgets/attachment_chip.dart';
 import 'package:liquid_flutter_ai/src/models/compose_attachment.dart';
 import 'package:liquid_flutter_ai/src/models/outgoing.dart';
+import 'package:liquid_flutter_ai/src/references/ld_reference_chip.dart';
 import 'package:liquid_flutter_ai/src/send/send_fly_scope.dart';
+import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// End-aligned bubble for user messages.
@@ -14,7 +16,20 @@ class LdUserBubble extends StatelessWidget {
   final LdException? deliveryError;
   final VoidCallback? onRetry;
   final ValueChanged<String>? onRetryAttachment;
+
+  /// Promotes a queued message to immediate delivery.
+  final VoidCallback? onSendNow;
+
   final Widget? trailing;
+
+  /// Builds a widget for parsed references in [text].
+  ///
+  /// Defaults to [LdReferenceChip] when null.
+  final Widget? Function(BuildContext context, LdReference reference)?
+  referenceBuilder;
+
+  /// Called when a rendered reference in [text] is tapped.
+  final void Function(LdReference reference)? onReferenceTap;
 
   /// When true, expands to fill parent constraints (used by send-fly).
   final bool fill;
@@ -27,7 +42,10 @@ class LdUserBubble extends StatelessWidget {
     this.deliveryError,
     this.onRetry,
     this.onRetryAttachment,
+    this.onSendNow,
     this.trailing,
+    this.referenceBuilder,
+    this.onReferenceTap,
     this.fill = false,
   });
 
@@ -36,7 +54,6 @@ class LdUserBubble extends StatelessWidget {
     final theme = LdTheme.of(context);
     final hasAttachments = attachments.isNotEmpty;
     final hasText = text.isNotEmpty;
-    final textStyle = ldBuildTextStyle(theme, LdTextType.paragraph, LdSize.m);
 
     final measureKey = LdSendFlyMeasureKey.maybeOf(context);
     final content = LdAutoSpace(
@@ -46,12 +63,20 @@ class LdUserBubble extends StatelessWidget {
       children: [
         if (hasAttachments) _buildAttachments(),
         if (hasText)
-          SelectableText(
-            text,
-            style: textStyle,
-            textHeightBehavior: TextHeightBehavior(
-              applyHeightToFirstAscent: false,
-              applyHeightToLastDescent: false,
+          // Keeps the lazy transcript list's estimated scroll extent in sync
+          // when rows are appended; static markdown text alone does not
+          // invalidate the sliver's layout on rebuild.
+          LayoutBuilder(
+            builder: (context, constraints) => SelectionArea(
+              child: LdMarkdown(
+                data: text,
+                parseReferences: true,
+                referenceBuilder:
+                    referenceBuilder ??
+                    (context, reference) =>
+                        LdReferenceChip(reference: reference),
+                onReferenceTap: onReferenceTap,
+              ),
             ),
           ),
       ],
@@ -104,6 +129,9 @@ class LdUserBubble extends StatelessWidget {
   }
 
   Widget? _buildDelivery(BuildContext context) {
+    if (delivery == LdMessageDelivery.queued) {
+      return _buildQueued(context);
+    }
     final persistFailed = attachments.any(
       (attachment) => attachment.hasPersistError,
     );
@@ -113,6 +141,30 @@ class LdUserBubble extends StatelessWidget {
       return null;
     }
     return _buildSendError(context);
+  }
+
+  Widget _buildQueued(BuildContext context) {
+    final theme = LdTheme.of(context);
+    final sendNow = onSendNow;
+    return Row(
+      key: const ValueKey('ld-queued-message'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LdText.ls('Pending', color: theme.textMuted),
+        if (sendNow != null) ...[
+          ldHSpacerXS,
+          Tooltip(
+            message: 'Send now',
+            child: LdButton.ghost(
+              key: const ValueKey('ld-queued-send-now'),
+              size: LdSize.xs,
+              onPressed: sendNow,
+              child: const Icon(LucideIcons.arrowUp),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _buildSendError(BuildContext context) {

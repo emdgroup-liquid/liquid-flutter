@@ -34,6 +34,25 @@ class LdSelect<T> extends StatefulWidget {
   final FocusNode? focusNode;
   final bool valid;
   final Function(T)? onChanged;
+
+  /// An explicit Component Identity for interaction events.
+  ///
+  /// Falls back to a public `ValueKey<String>`, then the nearest
+  /// [LdEventIdentityScope]. Item keys are never used as the identity. Without
+  /// a stable identity no event is emitted.
+  final String? eventKey;
+
+  /// Whether selection changes emit interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.logEvents` setting.
+  final bool? logEvents;
+
+  /// Whether the selected value is captured in interaction events.
+  ///
+  /// `null` inherits the global `LdLogConfig.captureValues` setting. When
+  /// capture is disabled the event carries no value.
+  final bool? captureValue;
+
   const LdSelect({
     required this.items,
     this.label,
@@ -45,6 +64,9 @@ class LdSelect<T> extends StatefulWidget {
     this.value,
     this.valid = true,
     this.onSurface = false,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
     super.key,
   });
 
@@ -126,6 +148,7 @@ class _LdSelectState<T> extends State<LdSelect<T>> {
           Navigator.of(context).pop();
           LdHaptics.vibrate(HapticsType.selection);
           _focusNode?.requestFocus();
+          _logSelection(item);
           widget.onChanged?.call(item.value);
         },
         builder: (contxt, status, _) => Builder(builder: (context) {
@@ -160,6 +183,23 @@ class _LdSelectState<T> extends State<LdSelect<T>> {
           );
         }),
       ),
+    );
+  }
+
+  /// Emits the semantic selection change for [item].
+  ///
+  /// Identity comes from the [LdSelect] widget itself, never from the item's
+  /// key, and the value is its string form; the raw item value is not retained.
+  void _logSelection(LdSelectItem<T> item) {
+    LdLog.interaction(
+      context,
+      action: 'changed',
+      componentType: 'select',
+      eventKey: widget.eventKey,
+      widgetKey: widget.key,
+      value: item.value?.toString(),
+      logEvents: widget.logEvents,
+      captureValue: widget.captureValue,
     );
   }
 

@@ -18,6 +18,10 @@ class LdApprovalCard extends StatelessWidget {
   /// When false, hides the "Approve & allow" button even if [item.toolName] is set.
   final bool showAllowRule;
 
+  /// Whether the card reveals on mount. [LdConversation] disables it for
+  /// approvals restored from history and animates only new pieces.
+  final bool animateAppear;
+
   const LdApprovalCard({
     super.key,
     required this.item,
@@ -27,6 +31,7 @@ class LdApprovalCard extends StatelessWidget {
     this.trailingBuilder,
     this.seedRule,
     this.showAllowRule = true,
+    this.animateAppear = true,
   });
 
   bool get _canAllowRule =>
@@ -57,7 +62,7 @@ class LdApprovalCard extends StatelessWidget {
     final hasDescription = item.description?.isNotEmpty ?? false;
 
     return LdReveal.quick(
-      initialRevealed: false,
+      initialRevealed: !animateAppear,
       revealed: true,
       child: LdCard(
         padding: theme.pad(size: LdSize.m),

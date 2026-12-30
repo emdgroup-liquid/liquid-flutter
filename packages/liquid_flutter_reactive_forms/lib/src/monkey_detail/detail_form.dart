@@ -523,10 +523,7 @@ class _LdFormState<
 
     final showInlineControls = switch (widget.controls) {
       LdFormControls.inline => isManualSubmit,
-      LdFormControls.adaptive => switch (theme.platform.isMobile) {
-          true => false,
-          false => true,
-        },
+      LdFormControls.adaptive => isManualSubmit && !theme.platform.isMobile,
       _ => false,
     };
 

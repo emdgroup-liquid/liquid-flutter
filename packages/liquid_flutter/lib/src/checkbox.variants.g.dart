@@ -9,6 +9,9 @@ class LdCheckboxConfig {
     this.focusNode,
     this.size,
     this.disabled,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
   });
 
   final String? label;
@@ -25,6 +28,12 @@ class LdCheckboxConfig {
 
   final bool? disabled;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
+  final bool? captureValue;
+
   LdCheckboxConfig copyWith({
     String? label,
     bool? checked,
@@ -33,6 +42,9 @@ class LdCheckboxConfig {
     FocusNode? focusNode,
     LdSize? size,
     bool? disabled,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
   }) {
     return LdCheckboxConfig(
       label: label ?? this.label,
@@ -42,6 +54,9 @@ class LdCheckboxConfig {
       focusNode: focusNode ?? this.focusNode,
       size: size ?? this.size,
       disabled: disabled ?? this.disabled,
+      eventKey: eventKey ?? this.eventKey,
+      logEvents: logEvents ?? this.logEvents,
+      captureValue: captureValue ?? this.captureValue,
     );
   }
 
@@ -55,6 +70,9 @@ class LdCheckboxConfig {
       focusNode: other.focusNode ?? this.focusNode,
       size: other.size ?? this.size,
       disabled: other.disabled ?? this.disabled,
+      eventKey: other.eventKey ?? this.eventKey,
+      logEvents: other.logEvents ?? this.logEvents,
+      captureValue: other.captureValue ?? this.captureValue,
     );
   }
 }
@@ -90,7 +108,10 @@ class LdCheckboxConfigProvider extends StatelessWidget {
             color: config.color ?? parentConfig.color,
             focusNode: config.focusNode ?? parentConfig.focusNode,
             size: config.size ?? parentConfig.size,
-            disabled: config.disabled ?? parentConfig.disabled)
+            disabled: config.disabled ?? parentConfig.disabled,
+            eventKey: config.eventKey ?? parentConfig.eventKey,
+            logEvents: config.logEvents ?? parentConfig.logEvents,
+            captureValue: config.captureValue ?? parentConfig.captureValue)
         : config;
     return Provider<LdCheckboxConfig>.value(
       value: mergedConfig,
@@ -108,6 +129,9 @@ class LdCheckbox extends StatelessWidget {
     this.focusNode,
     this.size,
     this.disabled,
+    this.eventKey,
+    this.logEvents,
+    this.captureValue,
     super.key,
   });
 
@@ -123,6 +147,9 @@ class LdCheckbox extends StatelessWidget {
       focusNode: config.focusNode,
       size: config.size,
       disabled: config.disabled,
+      eventKey: config.eventKey,
+      logEvents: config.logEvents,
+      captureValue: config.captureValue,
       key: key,
     );
   }
@@ -141,6 +168,12 @@ class LdCheckbox extends StatelessWidget {
 
   final LdColor? color;
 
+  final String? eventKey;
+
+  final bool? logEvents;
+
+  final bool? captureValue;
+
   static Widget success({
     String? label,
     bool? checked,
@@ -149,6 +182,9 @@ class LdCheckbox extends StatelessWidget {
     FocusNode? focusNode,
     LdSize? size,
     bool? disabled,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -160,6 +196,9 @@ class LdCheckbox extends StatelessWidget {
         focusNode: focusNode,
         size: size,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -173,6 +212,9 @@ class LdCheckbox extends StatelessWidget {
     FocusNode? focusNode,
     LdSize? size,
     bool? disabled,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -184,6 +226,9 @@ class LdCheckbox extends StatelessWidget {
         focusNode: focusNode,
         size: size,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -197,6 +242,9 @@ class LdCheckbox extends StatelessWidget {
     FocusNode? focusNode,
     LdSize? size,
     bool? disabled,
+    String? eventKey,
+    bool? logEvents,
+    bool? captureValue,
     Key? key,
   }) {
     return Builder(
@@ -208,6 +256,9 @@ class LdCheckbox extends StatelessWidget {
         focusNode: focusNode,
         size: size,
         disabled: disabled,
+        eventKey: eventKey,
+        logEvents: logEvents,
+        captureValue: captureValue,
         key: key,
       ),
     );
@@ -224,6 +275,9 @@ class LdCheckbox extends StatelessWidget {
       focusNode: focusNode ?? config?.focusNode,
       size: size ?? config?.size ?? LdSize.m,
       disabled: disabled ?? config?.disabled ?? false,
+      eventKey: eventKey ?? config?.eventKey,
+      logEvents: logEvents ?? config?.logEvents,
+      captureValue: captureValue ?? config?.captureValue,
     );
   }
 }

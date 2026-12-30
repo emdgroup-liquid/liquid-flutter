@@ -410,7 +410,7 @@ class LdSelectableListState<T extends Identifiable<IdType>, IdType> extends Stat
       return Stack(
         children: [
           list,
-          if (widget.showSelectionControls && !widget.disableDragGestures)
+          if (widget.multiSelect && widget.showSelectionControls && !widget.disableDragGestures)
             Positioned(
               left: 0,
               top: 0,

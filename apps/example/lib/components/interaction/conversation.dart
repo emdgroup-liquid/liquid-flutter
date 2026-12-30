@@ -16,16 +16,18 @@ class ConversationDemo extends StatefulWidget {
 enum _SimStreamKind { reasoning, reply }
 
 class _ConversationDemoState extends State<ConversationDemo> {
-  final _controller = TextEditingController();
+  final _controller = LdReferenceEditingController();
   final _focusNode = FocusNode();
   final _attachments = <LdComposeAttachment>[];
   final _random = Random();
   var _isBusy = false;
+  var _runToken = 0;
 
   var _messageSeq = 0;
   var _persistWhen = LdAttachmentPersistWhen.submit;
   final _replied = <String>{};
   final _pendingFly = <String>{};
+  LdOutgoingScopeState? _outgoing;
 
   late List<LdConversationItem> _items = _seedItems();
   var _tasks = <LdAgentTask>[];
@@ -262,6 +264,25 @@ class _ConversationDemoState extends State<ConversationDemo> {
     }
   }
 
+  void _stopRun() {
+    _runToken++;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _isBusy = false;
+      _items = [
+        for (final item in _items)
+          if (item is LdReasoningItem && item.isStreaming)
+            LdReasoningItem(id: item.id, content: item.content, duration: item.duration)
+          else if (item is LdAgentMarkdownItem && item.isStreaming)
+            LdAgentMarkdownItem(id: item.id, markdown: item.markdown)
+          else
+            item,
+      ];
+    });
+  }
+
   void _upsertDraft(LdComposeAttachment attachment) {
     setState(() {
       final index = _attachments.indexWhere((existing) => existing.id == attachment.id);
@@ -298,6 +319,7 @@ class _ConversationDemoState extends State<ConversationDemo> {
   }
 
   Future<void> _simulateAgentReply(String userMessageId, String trimmed) async {
+    final runToken = ++_runToken;
     final seq = _messageSeq;
     final understandId = 'task-$seq-understand';
     final draftId = 'task-$seq-draft';
@@ -359,7 +381,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
 ''';
 
     await Future<void>.delayed(_jitter(520, 920));
-    if (!mounted) {
+    if (!_isRunActive(runToken)) {
       return;
     }
 
@@ -367,6 +389,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
     await _streamText(
       fullReasoning,
+      runToken: runToken,
       kind: _SimStreamKind.reasoning,
       initialDelay: _jitter(450, 1100),
       minChunkSize: 8,
@@ -374,9 +397,13 @@ Call out if you want this expanded into a full changelog entry, a PR description
       minDelayMs: 48,
       maxDelayMs: 92,
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await _streamText(
       "I understand, let me work on it...",
+      runToken: runToken,
       kind: _SimStreamKind.reply,
       initialDelay: _jitter(350, 1200),
       minChunkSize: 10,
@@ -384,23 +411,34 @@ Call out if you want this expanded into a full changelog entry, a PR description
       minDelayMs: 24,
       maxDelayMs: 200,
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     _advanceTask(understandId, toId: draftId);
 
     await Future<void>.delayed(_jitter(950, 1200));
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await _simulateToolCall(
+      runToken: runToken,
       name: 'draft_reply',
       toolCallId: 'tc-$userMessageId-draft',
       argsPreview: '{"prompt": "$trimmed"}',
       resultPreview: 'Draft ready.',
       duration: _jitter(900, 2800),
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     _advanceTask(draftId, toId: checkId);
 
     await _streamText(
       "Draft succeeded.. let me check it",
+      runToken: runToken,
       kind: _SimStreamKind.reasoning,
       initialDelay: _jitter(350, 1200),
       minChunkSize: 10,
@@ -408,21 +446,32 @@ Call out if you want this expanded into a full changelog entry, a PR description
       minDelayMs: 24,
       maxDelayMs: 200,
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await _simulateToolCall(
+      runToken: runToken,
       name: 'draft_check',
       toolCallId: 'tc-$userMessageId-check',
       argsPreview: '{"draft": "Draft ready."}',
       resultPreview: 'Draft checked.',
       duration: _jitter(900, 2800),
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     _advanceTask(checkId, toId: deliverId);
 
     await Future<void>.delayed(_jitter(950, 1200));
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await _streamText(
       "Left me present the final result to the user...",
+      runToken: runToken,
       kind: _SimStreamKind.reasoning,
       initialDelay: _jitter(350, 1200),
       minChunkSize: 10,
@@ -430,11 +479,18 @@ Call out if you want this expanded into a full changelog entry, a PR description
       minDelayMs: 24,
       maxDelayMs: 200,
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await Future<void>.delayed(_jitter(950, 1200));
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     await _streamText(
       fullMarkdown,
+      runToken: runToken,
       kind: _SimStreamKind.reply,
       initialDelay: _jitter(350, 1200),
       minChunkSize: 10,
@@ -442,13 +498,35 @@ Call out if you want this expanded into a full changelog entry, a PR description
       minDelayMs: 24,
       maxDelayMs: 200,
     );
+    if (!_isRunActive(runToken)) {
+      return;
+    }
 
     _finishTasks();
 
     if (mounted) {
       setState(() => _isBusy = false);
     }
+    _releaseNextQueuedMessage();
   }
+
+  /// Demo runtime: when a turn finishes, promote the oldest queued message to
+  /// the next turn. The component exposes the same path for the force button.
+  void _releaseNextQueuedMessage() {
+    final outgoing = _outgoing;
+    if (outgoing == null) {
+      return;
+    }
+    for (final item in _items) {
+      if (item is LdUserMessageItem &&
+          item.delivery == LdMessageDelivery.queued) {
+        unawaited(outgoing.sendQueuedNow(item.id));
+        return;
+      }
+    }
+  }
+
+  bool _isRunActive(int runToken) => mounted && runToken == _runToken;
 
   Duration _jitter(int minMs, int maxMs) {
     return Duration(milliseconds: minMs + _random.nextInt(maxMs - minMs + 1));
@@ -459,6 +537,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
   /// Inserts a streaming [reasoning] or [reply] item, waits [initialDelay], then streams [full].
   Future<void> _streamText(
     String full, {
+    required int runToken,
     required _SimStreamKind kind,
     Duration? initialDelay,
     int minChunkSize = 10,
@@ -466,7 +545,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
     int minDelayMs = 30,
     int maxDelayMs = 70,
   }) async {
-    if (!mounted) {
+    if (!_isRunActive(runToken)) {
       return;
     }
 
@@ -483,12 +562,15 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
     if (initialDelay != null) {
       await Future<void>.delayed(initialDelay);
+      if (!_isRunActive(runToken)) {
+        return;
+      }
     }
 
     var offset = 0;
     while (offset < full.length) {
       await Future<void>.delayed(_jitter(minDelayMs, maxDelayMs));
-      if (!mounted) {
+      if (!_isRunActive(runToken)) {
         return;
       }
       final chunkSize = minChunkSize + _random.nextInt(maxChunkSize - minChunkSize + 1);
@@ -517,13 +599,14 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
   /// Inserts a running tool call, waits [duration], then marks it done.
   Future<void> _simulateToolCall({
+    required int runToken,
     required String name,
     required String toolCallId,
     String? argsPreview,
     String resultPreview = 'Done.',
     Duration? duration,
   }) async {
-    if (!mounted) {
+    if (!_isRunActive(runToken)) {
       return;
     }
 
@@ -542,7 +625,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
     });
 
     await Future<void>.delayed(duration ?? _jitter(900, 2800));
-    if (!mounted) {
+    if (!_isRunActive(runToken)) {
       return;
     }
 
@@ -617,9 +700,16 @@ Call out if you want this expanded into a full changelog entry, a PR description
           onRetry: () => LdOutgoingScope.maybeOf(context, listen: false)?.retry(item.id),
           onRetryAttachment: (attachmentId) =>
               LdOutgoingScope.maybeOf(context, listen: false)?.retryMessageAttachment(item.id, attachmentId),
+          onSendNow: () => LdOutgoingScope.maybeOf(context, listen: false)?.sendQueuedNow(item.id),
         ),
       ),
-      _ => LdConversation.defaultItemBuilder(context, item, isSingleton, approval: _approvalActions),
+      _ => LdConversation.defaultItemBuilder(
+        context,
+        item,
+        isSingleton,
+        approval: _approvalActions,
+        onAddReference: _addTextReference,
+      ),
     };
   }
 
@@ -658,6 +748,16 @@ Call out if you want this expanded into a full changelog entry, a PR description
     setState(() => _hideBeforeIndex = cut > 0 ? cut : null);
   }
 
+  void _insertFileReference() {
+    _controller.insertFileReference('lib/src/event.tl', line: 19);
+    _focusNode.requestFocus();
+  }
+
+  void _addTextReference(LdTextReference reference) {
+    _controller.insertTextReference(reference);
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     return LdSendFlyScope(
@@ -683,6 +783,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
   }
 
   Widget _buildScaffold(BuildContext context) {
+    _outgoing = LdOutgoingScope.of(context, listen: false);
     final conversation = LdAgentTaskPanel(
       tasks: _tasks,
       child: LdConversation(
@@ -691,6 +792,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
         itemBuilder: _buildItem,
         toolCallOverride: _toolCallOverride,
         hideBeforeIndex: _hideBeforeIndex,
+        onAddReference: _addTextReference,
       ),
     );
     final composeBar = LdComposeBar(
@@ -796,7 +898,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
           ).show(context, useRootNavigator: true);
         },
       ),
-      onStop: () => setState(() => _isBusy = false),
+      onStop: _stopRun,
       onAttachmentsPicked: (picked) {
         setState(() {
           _attachments.addAll(picked.map(LdComposeAttachment.fromPicked));
@@ -822,7 +924,18 @@ Call out if you want this expanded into a full changelog entry, a PR description
     return LdScaffold(
       body: LdAppBar.top(
         title: LdText.h('Conversation'),
-        actions: [LdButton.ghost(size: LdSize.s, onPressed: _compactHistory, child: const Text('Compact'))],
+        actions: [
+          Tooltip(
+            message: 'Reference a file',
+            child: LdButton.ghost(
+              key: const ValueKey('conversation-reference-file'),
+              size: LdSize.s,
+              onPressed: _insertFileReference,
+              child: const Text('Reference file'),
+            ),
+          ),
+          LdButton.ghost(size: LdSize.s, onPressed: _compactHistory, child: const Text('Compact')),
+        ],
         child: composeBar,
       ),
     );

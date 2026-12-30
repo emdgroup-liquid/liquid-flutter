@@ -157,7 +157,29 @@ class _LdMonkeyPickerPage<T extends Identifiable<IdType>, IdType> extends Statel
                 debugName: 'LdMonkeyPickerAppBar',
                 title: Text(label),
                 bottom: bottom,
+                // The picker renders its own dismiss action when the
+                // selection is allowed to be dismissed.
+                implyFeatures: const {
+                  LdAppBarImpliedFeature.back,
+                  LdAppBarImpliedFeature.windowControls,
+                  LdAppBarImpliedFeature.drawerToggle,
+                },
               ),
+              additionalActions: [
+                if (canDismiss)
+                  LdAppBarAction(
+                    key: const Key('ldChoose_dismiss'),
+                    buttonMode: LdButtonMode.ghost,
+                    overflowMode: LdAppBarActionOverflowMode.pinned,
+                    tooltip: LiquidLocalizations.of(context).close,
+                    leading: const Icon(LucideIcons.x),
+                    onPressed: () {
+                      maybePopContextMenu(context);
+                      Navigator.of(context).maybePop();
+                    },
+                    child: Text(LiquidLocalizations.of(context).close),
+                  ),
+              ],
             ),
             child: Provider.value(
               value: LdMonkeyMasterSecondaryAppbarConfig(

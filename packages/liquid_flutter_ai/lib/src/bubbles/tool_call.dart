@@ -41,7 +41,7 @@ class _LdToolCallCardState extends State<LdToolCallCard>
 
     return LdReveal(
       revealed: true,
-      initialRevealed: false,
+      initialRevealed: !widget.animateAppear,
       child: LdListItem.trailingForward(
         borderRadius: theme.radius(LdSize.s),
         title: Text(widget.item.name),

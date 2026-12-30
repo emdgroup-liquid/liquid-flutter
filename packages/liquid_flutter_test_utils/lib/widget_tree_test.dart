@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter_test_utils/diff_util.dart';
@@ -22,6 +23,7 @@ const Set<dynamic> defaultIgnoredWidgets = {
   KeyedSubtree,
   MouseRegion,
   Builder,
+  LdTooltip,
 };
 
 enum IncludeWidgetBounds {

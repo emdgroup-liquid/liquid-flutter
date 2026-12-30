@@ -70,6 +70,15 @@ const _components = <String, _ComponentConfig>{
     className: 'LdButtonDocPage',
     path: 'lib/src/button.dart',
   ),
+  'LdTooltip': _ComponentConfig(
+    title: 'LdTooltip',
+    category: 'Interaction',
+    descriptionSource: 'LdTooltip',
+    apiComponents: ['LdTooltip', 'LdTooltipWarmthRegistry'],
+    outputFile: 'tooltip_doc_page.doc.g.dart',
+    className: 'LdTooltipDocPage',
+    path: 'lib/src/tooltip.dart',
+  ),
 
   // ── liquid_flutter_md ──────────────────────────────────────────────────
   'LdMarkdown': _ComponentConfig(

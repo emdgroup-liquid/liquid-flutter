@@ -203,7 +203,7 @@ class _IconDemoState extends State<IconDemo> {
             runSpacing: 8,
             children: iconsFiltered
                 .map(
-                  (e) => Tooltip(
+                  (e) => LdTooltip(
                       message: "LdIcons.${e.key}",
                       child: Container(
                         width: 90,

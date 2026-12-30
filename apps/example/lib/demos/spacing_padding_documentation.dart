@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:liquid/code_block.dart';
 import 'package:liquid/components/layout/components_accordion.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 
 class SpacingPaddingDocumentation extends StatelessWidget {
   const SpacingPaddingDocumentation({
@@ -51,7 +51,7 @@ class SpacingPaddingDocumentation extends StatelessWidget {
               "Spacing",
             ),
             ComponentsAccordion(components: {"LdSpacer"}),
-            MarkdownBody(
+            LdMarkdown(
               data: "To space elements you can use the `LdSpacer` widget.",
             ),
             CodeBlock(code: """
