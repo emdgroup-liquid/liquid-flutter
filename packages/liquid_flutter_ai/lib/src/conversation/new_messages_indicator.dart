@@ -100,8 +100,9 @@ class LdConversationNewMessagesController extends ChangeNotifier {
   /// Maintains the pending new-messages count against the last-seen tail item.
   ///
   /// A [LdConversationItem] appended after the tracked tail counts as a new
-  /// agent item (anything that is neither a user message nor a system prompt)
-  /// when the reader is not pinned to the bottom. Updates to existing items,
+  /// agent item (anything that is neither a user message, a system prompt, nor
+  /// a compaction summary) when the reader is not pinned to the bottom.
+  /// Updates to existing items,
   /// history reveals above the tail, and transcript resets never count.
   ///
   /// While the indicator is disabled the tail still advances, but nothing is
@@ -151,7 +152,9 @@ class LdConversationNewMessagesController extends ChangeNotifier {
     var added = 0;
     for (var i = tailIndex + 1; i < items.length; i++) {
       final item = items[i];
-      if (item is! LdUserMessageItem && item is! LdSystemPromptItem) {
+      if (item is! LdUserMessageItem &&
+          item is! LdSystemPromptItem &&
+          item is! LdCompactionSummaryItem) {
         added++;
       }
     }

@@ -413,5 +413,34 @@ void main() {
       expect(isOnStage(tester, find.byKey(firstCompactKey)), isTrue);
       expect(isOnStage(tester, find.byKey(secondCompactKey)), isTrue);
     });
+
+    testWidgets('shrinks multiple flex children proportionally when minimum widths exceed row', (tester) async {
+      const firstKey = Key('flex-first');
+      const secondKey = Key('flex-second');
+
+      await tester.pumpWidget(
+        _overflowHarness(
+          width: 180,
+          children: const [
+            LdFlexibleChild(
+              child: SizedBox(key: firstKey, width: 120, height: 32),
+            ),
+            LdFlexibleChild(
+              child: SizedBox(key: secondKey, width: 120, height: 32),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(isOnStage(tester, find.byKey(firstKey)), isTrue);
+      expect(isOnStage(tester, find.byKey(secondKey)), isTrue);
+      expect(find.textContaining('+'), findsNothing);
+
+      final firstWidth = tester.getSize(find.byKey(firstKey)).width;
+      final secondWidth = tester.getSize(find.byKey(secondKey)).width;
+      expect(firstWidth + secondWidth + 8, closeTo(180, 0.5));
+      expect(firstWidth, closeTo(secondWidth, 0.5));
+    });
   });
 }

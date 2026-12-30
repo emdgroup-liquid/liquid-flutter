@@ -7,6 +7,14 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+const _compactionSummaryText =
+    'Compacted conversation — You asked for the 23.0.0 release notes. '
+    'search_docs found 3 matching documents; read_file opened CHANGELOG.md with '
+    'conversation UI and send-fly animation; run_subagent is still exploring '
+    'CHANGELOG history; a pull request approval is pending.';
+
+const _compactionTokenLabel = '12.4k › 2.1k tokens';
+
 class ConversationDemo extends StatefulWidget {
   /// Optional host-owned feedback controller; when omitted the demo creates
   /// and disposes its own.
@@ -38,7 +46,12 @@ class _ConversationDemoState extends State<ConversationDemo> {
   LdOutgoingScopeState? _outgoing;
 
   LdToolAllowRule? _seedAllowRule;
-  int? _hideBeforeIndex;
+
+  var _compactionSeq = 0;
+  var _compactionRunning = false;
+
+  var _model = 'smart';
+  var _effort = 'high';
 
   List<LdConversationItem> get _items => _conversationController.items;
 
@@ -754,10 +767,124 @@ Call out if you want this expanded into a full changelog entry, a PR description
     };
   }
 
-  void _compactHistory() {
-    // Hide preparation / older transcript; leave the last few items visible.
-    final cut = (_items.length - 3).clamp(0, _items.length);
-    setState(() => _hideBeforeIndex = cut > 0 ? cut : null);
+  Future<void> _compactHistory() async {
+    if (_compactionRunning) return;
+    final pieces = _items
+        .where((item) => item is! LdCompactionSummaryItem)
+        .toList();
+    if (pieces.isEmpty) return;
+    _compactionRunning = true;
+    final seq = ++_compactionSeq;
+    final summaryId = 'compaction-summary-$seq';
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    final originalItems = List<LdConversationItem>.of(_items);
+    final summary = LdCompactionSummaryItem(
+      id: summaryId,
+      content: '',
+      complete: false,
+      pieceCount: pieces.length,
+      tokenLabel: _compactionTokenLabel,
+    );
+    _conversationController.setItems([...originalItems, summary]);
+    final drive = _driveCompactionStream(seq, summaryId, controller);
+    try {
+      final completed = await showLdCompaction(
+        context,
+        controller.stream,
+        items: pieces,
+      );
+      if (!mounted) return;
+      if (!completed) {
+        _compactionSeq++;
+        _conversationController.setItems(originalItems);
+        return;
+      }
+      await drive;
+      if (!mounted || seq != _compactionSeq) return;
+      LdCompactionSummaryItem? finalSummary;
+      for (final item in _items) {
+        if (item is LdCompactionSummaryItem && item.id == summaryId) {
+          finalSummary = item;
+        }
+      }
+      if (finalSummary != null) {
+        _conversationController.setItems([finalSummary]);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _compactionSeq++;
+      _conversationController.setItems(originalItems);
+      _showCompactionError(error);
+    } finally {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+      _compactionRunning = false;
+    }
+  }
+
+  Future<void> _driveCompactionStream(
+    int seq,
+    String summaryId,
+    StreamController<List<LdConversationItem>> controller,
+  ) async {
+    try {
+      // Simulate the model streaming the summary in word-sized chunks while
+      // the press animation runs (draining starts around 5.2s).
+      await Future<void>.delayed(const Duration(milliseconds: 5200));
+      final words = _compactionSummaryText.split(' ');
+      const streamDurationMs = 4700;
+      final step = Duration(milliseconds: (streamDurationMs / words.length).round());
+      var text = '';
+      for (var i = 0; i < words.length; i++) {
+        if (!mounted || seq != _compactionSeq) return;
+        text = text.isEmpty ? words[i] : '$text ${words[i]}';
+        _updateCompactionSummary(controller, summaryId, content: text);
+        if (i < words.length - 1) {
+          await Future<void>.delayed(step);
+        }
+      }
+      if (!mounted || seq != _compactionSeq) return;
+      _updateCompactionSummary(controller, summaryId, complete: true);
+    } finally {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+    }
+  }
+
+  void _showCompactionError(Object error) {
+    final notifications = LdNotificationsController.maybeOf(context);
+    if (notifications != null) {
+      notifications.addNotification(
+        LdNotification(
+          message: 'Compaction failed: $error',
+          type: LdNotificationType.error,
+        ),
+      );
+      return;
+    }
+    debugPrint('Compaction failed: $error');
+  }
+
+  void _updateCompactionSummary(
+    StreamController<List<LdConversationItem>> controller,
+    String id, {
+    String? content,
+    bool? complete,
+  }) {
+    if (!mounted) return;
+    final updated = [
+      for (final item in _items)
+        if (item is LdCompactionSummaryItem && item.id == id)
+          item.copyWith(content: content, complete: complete)
+        else
+          item,
+    ];
+    _conversationController.setItems(updated);
+    if (!controller.isClosed) {
+      controller.add(List.of(updated));
+    }
   }
 
   void _insertFileReference() {
@@ -806,12 +933,110 @@ Call out if you want this expanded into a full changelog entry, a PR description
         approval: _approvalActions,
         itemBuilder: _buildItem,
         toolCallOverride: _toolCallOverride,
-        hideBeforeIndex: _hideBeforeIndex,
         onAddReference: _addTextReference,
       ),
     );
     final composeBar = LdComposeBar(
       controller: _composeController,
+      options: [
+        LdContextUsageIndicator(
+          contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
+          onTap: () {
+            final pricing = ldModelPricingLookup(const [
+              LdModelPricing(
+                modelId: 'openai/gpt-4o-mini',
+                displayName: 'GPT-4o Mini',
+                promptPricePerToken: 0.00000015,
+                completionPricePerToken: 0.0000006,
+              ),
+            ]);
+            final totals = ldComputeUsage(
+              pricingByModelId: pricing,
+              records: const [
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 2200,
+                  totalTokens: 2200,
+                  kind: LdUsageKind.user,
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 1200,
+                  totalTokens: 1200,
+                  kind: LdUsageKind.tools,
+                  toolName: 'bash',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 450,
+                  totalTokens: 450,
+                  kind: LdUsageKind.tools,
+                  toolName: 'read_file',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 150,
+                  totalTokens: 150,
+                  kind: LdUsageKind.tools,
+                  toolName: 'grep',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 4800,
+                  completionTokens: 900,
+                  totalTokens: 5700,
+                  kind: LdUsageKind.agent,
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 1000,
+                  completionTokens: 300,
+                  totalTokens: 1300,
+                  kind: LdUsageKind.reasoning,
+                ),
+              ],
+            );
+            LdModalRoute(
+              context: context,
+              pageBuilder: (modalContext) => LdUsageCostModal(
+                totals: totals,
+                contextUsage: const LdContextUsage(
+                  estimatedTokens: 12400,
+                  contextLimit: 128000,
+                  lastPromptTokens: 9800,
+                ),
+              ),
+            ).show(context, useRootNavigator: true);
+          },
+        ),
+        LdChoose.fromSelectItems<String>(
+          label: 'Model',
+          value: {_model},
+          items: const [
+            LdSelectItem(value: 'smart', child: Text('Model Super Smart plus')),
+            LdSelectItem(value: 'fast', child: Text('Model Fast and Furious')),
+          ],
+          onChanged: (selection) {
+            if (selection.isEmpty) return;
+            setState(() => _model = selection.first);
+          },
+          triggerBuilder: (context, config) => LdChooseOptionTrigger<LdSelectItem<String>, String>(
+            config: config,
+            leading: const Icon(LucideIcons.cpu),
+            maxWidth: 180,
+          ),
+        ),
+        LdComposeMenuOption<String>(
+          value: _effort,
+          leading: const Icon(LucideIcons.brain),
+          items: const [
+            LdSelectItem(value: 'high', child: Text('Extra high')),
+            LdSelectItem(value: 'normal', child: Text('Normal')),
+            LdSelectItem(value: 'low', child: Text('Low')),
+          ],
+          onChanged: (value) => setState(() => _effort = value),
+        ),
+      ],
       attachmentsExtra: LdAutoSpace(
         children: [
           LdSelect<LdAttachmentPersistWhen>(
@@ -823,92 +1048,7 @@ Call out if you want this expanded into a full changelog entry, a PR description
             ],
             onChanged: (value) => setState(() => _persistWhen = value),
           ),
-          LdSelect(
-            label: 'Model',
-            value: "smart",
-            items: [
-              LdSelectItem(value: 'smart', child: Text('Model Super Smart plus')),
-              LdSelectItem(value: 'fast', child: Text('Model Fast and Furious')),
-            ],
-            onChanged: (value) {},
-          ),
-          LdSelect(
-            label: 'Effort',
-            value: 'high',
-            items: [
-              LdSelectItem(child: Text('Extra high'), value: 'high'),
-              LdSelectItem(child: Text('Normal'), value: 'normal'),
-              LdSelectItem(child: Text('Low'), value: 'low'),
-            ],
-            onChanged: (value) {},
-          ),
         ],
-      ),
-      leading: LdContextUsageIndicator(
-        contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
-        onTap: () {
-          final pricing = ldModelPricingLookup(const [
-            LdModelPricing(
-              modelId: 'openai/gpt-4o-mini',
-              displayName: 'GPT-4o Mini',
-              promptPricePerToken: 0.00000015,
-              completionPricePerToken: 0.0000006,
-            ),
-          ]);
-          final totals = ldComputeUsage(
-            pricingByModelId: pricing,
-            records: const [
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 2200,
-                totalTokens: 2200,
-                kind: LdUsageKind.user,
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 1200,
-                totalTokens: 1200,
-                kind: LdUsageKind.tools,
-                toolName: 'bash',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 450,
-                totalTokens: 450,
-                kind: LdUsageKind.tools,
-                toolName: 'read_file',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 150,
-                totalTokens: 150,
-                kind: LdUsageKind.tools,
-                toolName: 'grep',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 4800,
-                completionTokens: 900,
-                totalTokens: 5700,
-                kind: LdUsageKind.agent,
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 1000,
-                completionTokens: 300,
-                totalTokens: 1300,
-                kind: LdUsageKind.reasoning,
-              ),
-            ],
-          );
-          LdModalRoute(
-            context: context,
-            pageBuilder: (modalContext) => LdUsageCostModal(
-              totals: totals,
-              contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
-            ),
-          ).show(context, useRootNavigator: true);
-        },
       ),
       onAttachmentsPicked: (picked) {
         _composeController.setAttachments([

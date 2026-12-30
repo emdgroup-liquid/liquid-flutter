@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -108,7 +109,13 @@ class _LdNotificationPortalState extends State<LdNotificationPortal> {
           child: Padding(
             padding: EdgeInsets.only(),
             child: LdContainer(
-              maxWidth: theme.sizingConfig.containerMaxWidth / 2,
+              // Notifications keep their historical 600px cap even though the
+              // general page container is narrower; grow the cap for larger
+              // custom container widths.
+              maxWidth: math.max(
+                600.0,
+                theme.sizingConfig.containerMaxWidth / 2,
+              ),
               child: Stack(
                 children: controller.notifications.mapIndexed((
                   index,
