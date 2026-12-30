@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
-
 part 'radio.variants.g.dart';
 
 enum LdRadioMode { primary, warning, error }
@@ -68,7 +66,7 @@ class _LdRadioWidget extends StatelessWidget {
         logEvents: logEvents,
         captureValue: captureValue,
       );
-      LdHaptics.vibrate(HapticsType.selection);
+      LdFeedback.emit(context, LdFeedbackEvent.selection);
       onChanged!(next);
     }
   }

@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'feedback/feedback_dispatch.dart';
 
 class LdConfirmationSlider extends StatefulWidget {
   final VoidCallback onSlideComplete;
@@ -26,6 +25,44 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
   double _max = 0;
   final double _threshold = 0.8;
   bool _sliding = false;
+  bool _wasAboveThreshold = false;
+
+  /// Minimum interval between throttled slider drag haptic emissions.
+  static const Duration _dragHapticInterval = Duration(milliseconds: 40);
+
+  /// Timestamp of the last throttled drag/threshold haptic emission.
+  DateTime? _lastHapticTime;
+
+  void _emitFeedback(LdFeedbackEvent event) {
+    if (!mounted) return;
+    LdFeedback.emit(context, event);
+  }
+
+  /// Drag updates preserve the original soft/rigid intensities through the
+  /// direct haptic primitive; the generic slider drag events map to `selection`
+  /// in the shared backend contract, which would lose that distinction.
+  void _emitDirectHaptic(HapticsType type) {
+    if (!mounted) return;
+    ldDispatchDirectHaptic(context, type);
+  }
+
+  bool _tryEmitDragHaptic(HapticsType type) {
+    final now = DateTime.now();
+    final last = _lastHapticTime;
+    if (last != null && now.difference(last) < _dragHapticInterval) {
+      return false;
+    }
+    _lastHapticTime = now;
+    _emitDirectHaptic(type);
+    return true;
+  }
+
+  /// Threshold crossings fire immediately on state transition (not throttled),
+  /// but reset the drag throttle window so drag motion does not double up.
+  void _emitThresholdHaptic(HapticsType type) {
+    _lastHapticTime = DateTime.now();
+    _emitDirectHaptic(type);
+  }
 
   AnimationController? _controller;
   AnimationController? _opacityController;
@@ -51,10 +88,11 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
     if (widget.disabled) {
       return;
     }
-    HapticFeedback.mediumImpact();
+    _emitFeedback(LdFeedbackEvent.sliderStart);
     setState(() {
       _max = constraints.maxWidth;
       _sliding = true;
+      _wasAboveThreshold = false;
     });
   }
 
@@ -62,18 +100,25 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
     if (widget.disabled) {
       _controller?.value = 0;
       _value = 0;
+      _wasAboveThreshold = false;
       return;
     }
+    final newValue = (details.localPosition.dx - 48 / 2) / _max;
+    final reachedThreshold = newValue > _threshold;
+    final thresholdCrossed = reachedThreshold != _wasAboveThreshold;
+    _wasAboveThreshold = reachedThreshold;
+
+    final dragHaptic = reachedThreshold ? HapticsType.rigid : HapticsType.soft;
+    if (thresholdCrossed) {
+      _emitThresholdHaptic(dragHaptic);
+    } else {
+      _tryEmitDragHaptic(dragHaptic);
+    }
+
     setState(() {
-      _value = (details.localPosition.dx - 48 / 2) / _max;
+      _value = newValue;
 
       _controller?.value = _value;
-
-      if (_value > _threshold) {
-        LdHaptics.vibrate(HapticsType.rigid);
-      } else {
-        LdHaptics.vibrate(HapticsType.soft);
-      }
     });
   }
 
@@ -82,7 +127,7 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
       return;
     }
     if (_value > _threshold) {
-      LdHaptics.vibrate(HapticsType.heavy);
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
       widget.onSlideComplete();
 
       await _controller?.animateTo(1);
@@ -99,6 +144,7 @@ class _LdConfirmationSliderState extends State<LdConfirmationSlider> with Ticker
       setState(() {
         _value = 0;
         _sliding = false;
+        _wasAboveThreshold = false;
       });
     }
   }

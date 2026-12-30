@@ -4,21 +4,24 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid/components/interaction/conversation.dart';
+import 'package:liquid_feedback/liquid_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_feedback.dart';
 
 const _fileActionKey = ValueKey('conversation-reference-file');
 const _dismissKey = ValueKey('ld-reference-chip-dismiss');
 const _seededExcerptStart = 'Version 23.0.0 adds conversation UI pieces';
 
-Widget _app() {
+Widget _app(LdFeedbackController feedbackController) {
   return LdThemeProvider(
     theme: LdTheme(),
     child: MaterialApp(
       localizationsDelegates: liquidLocalizationsDelegates,
       supportedLocales: LiquidLocalizations.supportedLocales,
-      home: const ConversationDemo(),
+      home: ConversationDemo(feedbackController: feedbackController),
     ),
   );
 }
@@ -93,7 +96,9 @@ void main() {
     _setPlatform(TargetPlatform.macOS);
     _setSurface(tester, const Size(1280, 900));
 
-    await tester.pumpWidget(_app());
+    final feedback = createTestFeedbackController();
+    addTearDown(feedback.dispose);
+    await tester.pumpWidget(_app(feedback));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(_fileActionKey));
@@ -128,7 +133,9 @@ void main() {
     _setPlatform(TargetPlatform.android);
     _setSurface(tester, const Size(390, 844));
 
-    await tester.pumpWidget(_app());
+    final feedback = createTestFeedbackController();
+    addTearDown(feedback.dispose);
+    await tester.pumpWidget(_app(feedback));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -151,7 +158,9 @@ void main() {
     _setPlatform(TargetPlatform.macOS);
     _setSurface(tester, const Size(1280, 900));
 
-    await tester.pumpWidget(_app());
+    final feedback = createTestFeedbackController();
+    addTearDown(feedback.dispose);
+    await tester.pumpWidget(_app(feedback));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(_fileActionKey));

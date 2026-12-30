@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
 class LdNotification {
@@ -41,7 +40,9 @@ class LdNotification {
     this.didConfirm = false,
     this.duration = const Duration(seconds: 5),
   }) {
-    if (haptics == null) {
+    if (haptics != null) {
+      this.haptics = haptics;
+    } else {
       switch (type) {
         case LdNotificationType.loading:
           this.haptics = HapticsType.light;

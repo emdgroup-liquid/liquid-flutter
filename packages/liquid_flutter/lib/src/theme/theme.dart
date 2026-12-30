@@ -16,6 +16,19 @@ class LdTheme extends ChangeNotifier {
 
   LdSizingConfig get sizingConfig => _sizingConfig;
 
+  LdFeedbackConfig _feedbackConfig = const LdFeedbackConfig();
+
+  /// Feedback configuration. Not a visual concern, so changes do not notify
+  /// theme listeners or trigger widget rebuilds.
+  LdFeedbackConfig get feedbackConfig => _feedbackConfig;
+
+  set feedbackConfig(LdFeedbackConfig config) {
+    if (_feedbackConfig == config) {
+      return;
+    }
+    _feedbackConfig = config;
+  }
+
   LdTheme() {
     _platform = switch ((kIsWeb || kIsWasm, defaultTargetPlatform)) {
       (false, TargetPlatform.android) => LdPlatform.android,

@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 
 class LdSelectItem<T> with Identifiable<T> {
   @override
@@ -146,7 +145,7 @@ class _LdSelectState<T> extends State<LdSelect<T>> {
         autoFocus: autoFocus,
         onPressed: () async {
           Navigator.of(context).pop();
-          LdHaptics.vibrate(HapticsType.selection);
+          LdFeedback.emit(context, LdFeedbackEvent.selection);
           _focusNode?.requestFocus();
           _logSelection(item);
           widget.onChanged?.call(item.value);

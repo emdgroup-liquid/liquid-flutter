@@ -17,6 +17,40 @@ Widget _wrap(Widget child) {
   );
 }
 
+LdComposeBarController _compose({
+  TextEditingController? textController,
+  FocusNode? focusNode,
+  List<LdComposeAttachment> attachments = const [],
+  bool isBusy = false,
+  ValueChanged<String>? onSend,
+  VoidCallback? onStop,
+}) {
+  final controller = LdComposeBarController(
+    textController: textController,
+    focusNode: focusNode,
+    attachments: attachments,
+    isBusy: isBusy,
+    onSend: onSend,
+    onStop: onStop,
+  );
+  addTearDown(controller.dispose);
+  return controller;
+}
+
+LdConversationController _conversationController(
+  List<LdConversationItem> items,
+) {
+  final controller = LdConversationController(items: items);
+  addTearDown(controller.dispose);
+  return controller;
+}
+
+LdAgentTaskPanelController _taskController(List<LdAgentTask> tasks) {
+  final controller = LdAgentTaskPanelController(tasks: tasks);
+  addTearDown(controller.dispose);
+  return controller;
+}
+
 void main() {
   setUp(() {
     ldDisableAnimations = true;
@@ -311,15 +345,14 @@ void main() {
   });
 
   testWidgets('LdComposeBar shows send when text entered', (tester) async {
-    final controller = TextEditingController();
     String? sent;
+    final controller = _compose(onSend: (value) => sent = value);
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            onSend: (value) => sent = value,
             child: const SizedBox.expand(),
           ),
         ),
@@ -366,6 +399,7 @@ void main() {
                   initialPanelVisible: true,
                   body: const SizedBox.expand(),
                   panel: LdComposeBar(
+                    controller: _compose(),
                     child: Builder(
                       builder: (context) {
                         metrics = context.watch<LdAppBarMetrics?>();
@@ -404,15 +438,14 @@ void main() {
   testWidgets('LdComposeBar keeps input focus after tapping send', (
     tester,
   ) async {
-    final controller = TextEditingController();
     String? sent;
+    final controller = _compose(onSend: (value) => sent = value);
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            onSend: (value) => sent = value,
             child: const SizedBox.expand(),
           ),
         ),
@@ -435,16 +468,17 @@ void main() {
   testWidgets('LdComposeBar swaps to send while busy once text is entered', (
     tester,
   ) async {
-    final controller = TextEditingController();
+    final controller = _compose(
+      isBusy: true,
+      onStop: () {},
+      onSend: (_) {},
+    );
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            isBusy: true,
-            onStop: () {},
-            onSend: (_) {},
             child: const SizedBox.expand(),
           ),
         ),
@@ -464,18 +498,19 @@ void main() {
   testWidgets('LdComposeBar tap send while busy steers without stopping', (
     tester,
   ) async {
-    final controller = TextEditingController();
     var stopCalls = 0;
     String? sent;
+    final controller = _compose(
+      isBusy: true,
+      onStop: () => stopCalls++,
+      onSend: (value) => sent = value,
+    );
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            isBusy: true,
-            onStop: () => stopCalls++,
-            onSend: (value) => sent = value,
             child: const SizedBox.expand(),
           ),
         ),
@@ -494,17 +529,18 @@ void main() {
   testWidgets('LdComposeBar hold send while busy offers Stop and Send now', (
     tester,
   ) async {
-    final controller = TextEditingController();
     var stopCalls = 0;
+    final controller = _compose(
+      isBusy: true,
+      onStop: () => stopCalls++,
+      onSend: (_) {},
+    );
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            isBusy: true,
-            onStop: () => stopCalls++,
-            onSend: (_) {},
             child: const SizedBox.expand(),
           ),
         ),
@@ -529,16 +565,17 @@ void main() {
   testWidgets('LdComposeBar hold send on desktop opens the busy menu', (
     tester,
   ) async {
-    final controller = TextEditingController();
+    final controller = _compose(
+      isBusy: true,
+      onStop: () {},
+      onSend: (_) {},
+    );
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            isBusy: true,
-            onStop: () {},
-            onSend: (_) {},
             child: const SizedBox.expand(),
           ),
         ),
@@ -561,18 +598,19 @@ void main() {
   testWidgets('LdComposeBar Send now stops the turn and sends immediately', (
     tester,
   ) async {
-    final controller = TextEditingController();
     var stopCalls = 0;
     String? sent;
+    final controller = _compose(
+      isBusy: true,
+      onStop: () => stopCalls++,
+      onSend: (value) => sent = value,
+    );
 
     await tester.pumpWidget(
       _wrap(
         LdScaffold(
           body: LdComposeBar(
             controller: controller,
-            isBusy: true,
-            onStop: () => stopCalls++,
-            onSend: (value) => sent = value,
             child: const SizedBox.expand(),
           ),
         ),
@@ -670,7 +708,7 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdUserMessageItem(id: 'u1', text: 'first'),
               LdAgentMarkdownItem(
                 id: 'a1',
@@ -682,7 +720,7 @@ void main() {
                 text: 'queued text',
                 delivery: LdMessageDelivery.queued,
               ),
-            ],
+            ]),
           ),
         ),
       ),
@@ -872,7 +910,12 @@ void main() {
 
   testWidgets('LdAgentTaskPanel hides when empty', (tester) async {
     await tester.pumpWidget(
-      _wrap(const LdAgentTaskPanel(tasks: [], child: Text('conversation'))),
+      _wrap(
+        LdAgentTaskPanel(
+          controller: _taskController(const []),
+          child: const Text('conversation'),
+        ),
+      ),
     );
     expect(find.byType(LdAgentTaskPanel), findsOneWidget);
     expect(find.text('Tasks'), findsNothing);
@@ -882,15 +925,15 @@ void main() {
   testWidgets('LdAgentTaskPanel shows tasks in AppBarFrame', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        const LdAgentTaskPanel(
-          tasks: [
+        LdAgentTaskPanel(
+          controller: _taskController(const [
             LdAgentTask(
               id: 't1',
               label: 'Search docs',
               status: LdAgentTaskStatus.inProgress,
             ),
-          ],
-          child: Text('conversation'),
+          ]),
+          child: const Text('conversation'),
         ),
       ),
     );
@@ -910,7 +953,7 @@ void main() {
           width: 420,
           height: 800,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdUserMessageItem(id: 'u1', text: 'hello'),
               LdToolCallItem(
                 id: 't1',
@@ -920,7 +963,7 @@ void main() {
               ),
               LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
               LdApprovalItem(id: 'p1', title: 'Allow?'),
-            ],
+            ]),
           ),
         ),
       ),
@@ -953,40 +996,34 @@ void main() {
     var items = <LdConversationItem>[
       const LdUserMessageItem(id: 'u1', text: 'hello'),
     ];
-    late StateSetter setItems;
+    final controller = _conversationController(items);
 
     await tester.pumpWidget(
       _wrap(
         SizedBox(
           width: 420,
           height: 800,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              setItems = setState;
-              return LdConversation(items: items);
-            },
-          ),
+          child: LdConversation(controller: controller),
         ),
       ),
     );
     await tester.pump();
 
-    setItems(() {
-      items = [
-        ...items,
-        const LdAgentMarkdownItem(
-          id: 'a1',
-          markdown: 'streaming reply',
-          isStreaming: true,
-        ),
-        const LdToolCallItem(
-          id: 't1',
-          name: 'bash',
-          toolCallId: 'tc1',
-          status: LdToolCallStatus.running,
-        ),
-      ];
-    });
+    items = [
+      ...items,
+      const LdAgentMarkdownItem(
+        id: 'a1',
+        markdown: 'streaming reply',
+        isStreaming: true,
+      ),
+      const LdToolCallItem(
+        id: 't1',
+        name: 'bash',
+        toolCallId: 'tc1',
+        status: LdToolCallStatus.running,
+      ),
+    ];
+    controller.setItems(items);
     await tester.pump();
 
     final replyReveals = tester
@@ -1022,10 +1059,10 @@ void main() {
           width: 420,
           height: 400,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdUserMessageItem(id: 'u1', text: 'hello'),
               LdAgentMarkdownItem(id: 'a1', markdown: 'existing reply'),
-            ],
+            ]),
           ),
         ),
       ),
@@ -1046,34 +1083,28 @@ void main() {
     var items = <LdConversationItem>[
       const LdUserMessageItem(id: 'u1', text: 'hello'),
     ];
-    late StateSetter setItems;
+    final controller = _conversationController(items);
 
     await tester.pumpWidget(
       _wrap(
         SizedBox(
           width: 420,
           height: 400,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              setItems = setState;
-              return LdConversation(items: items);
-            },
-          ),
+          child: LdConversation(controller: controller),
         ),
       ),
     );
     await tester.pump();
 
-    setItems(() {
-      items = [
-        ...items,
-        const LdAgentMarkdownItem(
-          id: 'a1',
-          markdown: 'new streamed reply',
-          isStreaming: true,
-        ),
-      ];
-    });
+    items = [
+      ...items,
+      const LdAgentMarkdownItem(
+        id: 'a1',
+        markdown: 'new streamed reply',
+        isStreaming: true,
+      ),
+    ];
+    controller.setItems(items);
     await tester.pump();
 
     final start = tester.getSize(find.byType(LdAgentMarkdownReply));
@@ -1083,34 +1114,85 @@ void main() {
     expect(grown.height, greaterThan(start.height));
   });
 
-  testWidgets('LdConversation renders a transcript loaded after mount', (
+  testWidgets('LdConversation does not animate pieces appended after a clear', (
     tester,
   ) async {
-    var items = <LdConversationItem>[];
-    late StateSetter setItems;
+    final controller = _conversationController(const [
+      LdUserMessageItem(id: 'u1', text: 'hello'),
+      LdAgentMarkdownItem(id: 'a0', markdown: 'existing reply'),
+    ]);
 
     await tester.pumpWidget(
       _wrap(
         SizedBox(
           width: 420,
           height: 800,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              setItems = setState;
-              return LdConversation(items: items);
-            },
-          ),
+          child: LdConversation(controller: controller),
         ),
       ),
     );
     await tester.pump();
 
-    setItems(() {
-      items = const [
-        LdUserMessageItem(id: 'u1', text: 'hello'),
-        LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
-      ];
-    });
+    controller.setItems(const []);
+    await tester.pump();
+
+    controller.setItems(const [
+      LdUserMessageItem(id: 'u2', text: 'fresh'),
+      LdAgentMarkdownItem(id: 'a1', markdown: 'fresh reply'),
+    ]);
+    await tester.pump();
+
+    final freshReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+    expect(freshReveals.last.initialRevealed, isTrue);
+
+    // A later append after the clear animates normally again.
+    controller.setItems(const [
+      LdUserMessageItem(id: 'u2', text: 'fresh'),
+      LdAgentMarkdownItem(id: 'a1', markdown: 'fresh reply'),
+      LdAgentMarkdownItem(id: 'a2', markdown: 'next reply'),
+    ]);
+    await tester.pump();
+
+    final nextReveals = tester
+        .widgetList<LdReveal>(
+          find.descendant(
+            of: find.byType(LdAgentMarkdownReply),
+            matching: find.byType(LdReveal),
+          ),
+        )
+        .toList();
+    expect(nextReveals.last.initialRevealed, isFalse);
+  });
+
+  testWidgets('LdConversation renders a transcript loaded after mount', (
+    tester,
+  ) async {
+    var items = <LdConversationItem>[];
+    final controller = _conversationController(items);
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          height: 800,
+          child: LdConversation(controller: controller),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    items = const [
+      LdUserMessageItem(id: 'u1', text: 'hello'),
+      LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
+    ];
+    controller.setItems(items);
     await tester.pump();
 
     final replyReveals = tester
@@ -1132,30 +1214,24 @@ void main() {
       const LdUserMessageItem(id: 'u1', text: 'hello'),
       const LdAgentMarkdownItem(id: 'a1', markdown: 'reply'),
     ];
-    late StateSetter setItems;
+    final controller = _conversationController(items);
 
     await tester.pumpWidget(
       _wrap(
         SizedBox(
           width: 420,
           height: 800,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              setItems = setState;
-              return LdConversation(items: items);
-            },
-          ),
+          child: LdConversation(controller: controller),
         ),
       ),
     );
     await tester.pump();
 
-    setItems(() {
-      items = [
-        const LdSystemPromptItem(id: 's0', content: 'older context'),
-        ...items,
-      ];
-    });
+    items = [
+      const LdSystemPromptItem(id: 's0', content: 'older context'),
+      ...items,
+    ];
+    controller.setItems(items);
     await tester.pump();
 
     final promptReveal = tester.widget<LdReveal>(
@@ -1521,7 +1597,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         LdAgentTaskPanel(
-          tasks: const [
+          controller: _taskController(const [
             LdAgentTask(
               id: 'a',
               label: 'Search docs',
@@ -1537,7 +1613,7 @@ void main() {
               label: 'Deliver',
               status: LdAgentTaskStatus.pending,
             ),
-          ],
+          ]),
           child: const SizedBox.expand(),
         ),
       ),
@@ -1564,36 +1640,35 @@ void main() {
     tester,
   ) async {
     ldDisableAnimations = false;
-
-    await tester.pumpWidget(
-      _wrap(const LdAgentTaskPanel(tasks: [], child: SizedBox.expand())),
-    );
-    await tester.pump();
+    final controller = _taskController(const []);
 
     await tester.pumpWidget(
       _wrap(
-        const LdAgentTaskPanel(
-          tasks: [
-            LdAgentTask(
-              id: 'a',
-              label: 'Search docs',
-              status: LdAgentTaskStatus.done,
-            ),
-            LdAgentTask(
-              id: 'b',
-              label: 'Draft reply',
-              status: LdAgentTaskStatus.inProgress,
-            ),
-            LdAgentTask(
-              id: 'c',
-              label: 'Deliver',
-              status: LdAgentTaskStatus.pending,
-            ),
-          ],
-          child: SizedBox.expand(),
+        LdAgentTaskPanel(
+          controller: controller,
+          child: const SizedBox.expand(),
         ),
       ),
     );
+    await tester.pump();
+
+    controller.setTasks(const [
+      LdAgentTask(
+        id: 'a',
+        label: 'Search docs',
+        status: LdAgentTaskStatus.done,
+      ),
+      LdAgentTask(
+        id: 'b',
+        label: 'Draft reply',
+        status: LdAgentTaskStatus.inProgress,
+      ),
+      LdAgentTask(
+        id: 'c',
+        label: 'Deliver',
+        status: LdAgentTaskStatus.pending,
+      ),
+    ]);
     await tester.pump();
     await tester.pump(); // post-frame peek start
 
@@ -1622,13 +1697,13 @@ void main() {
             width: 400,
             height: 600,
             child: LdConversation(
-              items: const [
+              controller: _conversationController(const [
                 LdApprovalItem(
                   id: 'ap1',
                   title: 'Allow shell?',
                   status: LdApprovalStatus.pending,
                 ),
-              ],
+              ]),
               approval: LdConversationApprovalActions(
                 onApprove: (item) => approved = item,
               ),
@@ -1656,9 +1731,9 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdAgentMarkdownItem(id: 'a1', markdown: 'Hello from agent'),
-            ],
+            ]),
             groupBuilder: (context, group, itemBuilder) {
               itemBuilderInvoked = true;
               return LdConversation.defaultGroupBuilder(
@@ -1686,7 +1761,7 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdToolCallItem(
                 id: 't1',
                 name: 'search_docs',
@@ -1701,7 +1776,7 @@ void main() {
                 status: LdToolCallStatus.done,
                 resultPreview: 'chart data',
               ),
-            ],
+            ]),
             toolCallOverride: (item) {
               if (item.name != 'show_chart') {
                 return null;
@@ -1729,12 +1804,12 @@ void main() {
           height: 600,
           child: LdConversation(
             hideBeforeIndex: 2,
-            items: const [
+            controller: _conversationController(const [
               LdUserMessageItem(id: 'u1', text: 'Hidden user message'),
               LdAgentMarkdownItem(id: 'a1', markdown: 'Hidden agent reply'),
               LdUserMessageItem(id: 'u2', text: 'Visible user message'),
               LdAgentMarkdownItem(id: 'a2', markdown: 'Visible agent reply'),
-            ],
+            ]),
           ),
         ),
       ),
@@ -1762,10 +1837,10 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
-            items: [
+            controller: _conversationController([
               for (var i = 0; i < 40; i++)
                 LdUserMessageItem(id: 'u$i', text: 'Message $i'),
-            ],
+            ]),
           ),
         ),
       ),
@@ -1787,10 +1862,10 @@ void main() {
           children: [
             Expanded(
               child: LdConversation(
-                items: [
+                controller: _conversationController([
                   for (var i = 0; i < 40; i++)
                     LdUserMessageItem(id: 'u$i', text: 'Message $i'),
-                ],
+                ]),
               ),
             ),
             TextField(focusNode: composeFocus),
@@ -1830,10 +1905,10 @@ void main() {
               Expanded(
                 child: LdConversation(
                   dismissKeyboardOnFling: false,
-                  items: [
+                  controller: _conversationController([
                     for (var i = 0; i < 40; i++)
                       LdUserMessageItem(id: 'u$i', text: 'Message $i'),
-                  ],
+                  ]),
                 ),
               ),
               TextField(focusNode: composeFocus),
@@ -1873,10 +1948,10 @@ void main() {
             children: [
               Expanded(
                 child: LdConversation(
-                  items: [
+                  controller: _conversationController([
                     for (var i = 0; i < 40; i++)
                       LdUserMessageItem(id: 'u$i', text: 'Message $i'),
-                  ],
+                  ]),
                 ),
               ),
               TextField(focusNode: composeFocus),
@@ -1926,10 +2001,10 @@ void main() {
             children: [
               Expanded(
                 child: LdConversation(
-                  items: [
+                  controller: _conversationController([
                     for (var i = 0; i < 40; i++)
                       LdUserMessageItem(id: 'u$i', text: 'Message $i'),
-                  ],
+                  ]),
                 ),
               ),
               TextField(focusNode: composeFocus),
@@ -1965,7 +2040,7 @@ void main() {
       SizedBox(
         width: 400,
         height: 600,
-        child: LdConversation(scrollController: controller, items: items),
+        child: LdConversation(scrollController: controller, controller: _conversationController(items)),
       ),
     );
 
@@ -2013,11 +2088,11 @@ void main() {
             height: item.id == 'last' ? height : 50,
             child: Text(item.id),
           ),
-          items: [
+          controller: _conversationController([
             for (var i = 0; i < 20; i++)
               LdUserMessageItem(id: 'u$i', text: 'u$i'),
             const LdUserMessageItem(id: 'last', text: 'last'),
-          ],
+          ]),
         ),
       ),
     );
@@ -2049,7 +2124,7 @@ void main() {
       SizedBox(
         width: 400,
         height: 600,
-        child: LdConversation(scrollController: controller, items: items),
+        child: LdConversation(scrollController: controller, controller: _conversationController(items)),
       ),
     );
 
@@ -2160,10 +2235,10 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
-            items: const [
+            controller: _conversationController(const [
               LdUserMessageItem(id: 'u1', text: 'hello'),
               LdTurnErrorItem(id: 'e1', message: 'Gemini returned HTTP 400.'),
-            ],
+            ]),
           ),
         ),
       ),
@@ -2649,10 +2724,10 @@ void main() {
             width: 420,
             height: 600,
             child: LdConversation(
-              items: const [
+              controller: _conversationController(const [
                 LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
                 LdAgentMarkdownItem(id: 'a1', markdown: 'agent @lib/b.dart:24'),
-              ],
+              ]),
               referenceBuilder: (context, reference) =>
                   Text('host:${reference.toToken()}'),
               onReferenceTap: tapped.add,
@@ -2683,13 +2758,13 @@ void main() {
               width: 420,
               height: 600,
               child: LdConversation(
-                items: const [
+                controller: _conversationController(const [
                   LdUserMessageItem(id: 'u1', text: 'user @lib/a.dart:19'),
                   LdAgentMarkdownItem(
                     id: 'a1',
                     markdown: 'agent @lib/b.dart:24',
                   ),
-                ],
+                ]),
                 referenceBuilder: builder,
                 onReferenceTap: tapped.add,
                 groupBuilder: (context, group, itemBuilder) {
@@ -2843,17 +2918,27 @@ class _OutgoingHarness extends StatefulWidget {
 }
 
 class _OutgoingHarnessState extends State<_OutgoingHarness> {
-  late List<LdComposeAttachment> attachments;
   final items = <LdUserMessageItem>[];
+  late final LdComposeBarController compose;
 
   @override
   void initState() {
     super.initState();
-    attachments = List.of(widget.initialAttachments);
+    compose = LdComposeBarController(
+      attachments: widget.initialAttachments,
+      isBusy: widget.isBusy,
+      onStop: widget.onStop,
+    );
+  }
+
+  @override
+  void dispose() {
+    compose.dispose();
+    super.dispose();
   }
 
   void replaceAttachments(List<LdComposeAttachment> next) {
-    setState(() => attachments = List.of(next));
+    compose.setAttachments(next);
   }
 
   @override
@@ -2874,32 +2959,26 @@ class _OutgoingHarnessState extends State<_OutgoingHarness> {
         });
       },
       onDraftAttachment: (attachment) {
-        setState(() {
-          final index = attachments.indexWhere(
-            (existing) => existing.id == attachment.id,
-          );
-          if (index < 0) {
-            attachments.add(attachment);
-          } else {
-            attachments[index] = attachment;
-          }
-        });
+        final current = [...compose.attachments];
+        final index = current.indexWhere(
+          (existing) => existing.id == attachment.id,
+        );
+        if (index < 0) {
+          current.add(attachment);
+        } else {
+          current[index] = attachment;
+        }
+        compose.setAttachments(current);
       },
-      onSubmitted: () => setState(() => attachments = []),
+      onSubmitted: () {
+        compose.clearText();
+        compose.clearAttachments();
+      },
       child: Builder(
         builder: (context) {
           return LdScaffold(
             body: LdComposeBar(
-              attachments: attachments,
-              isBusy: widget.isBusy,
-              onStop: widget.onStop,
-              onRemoveAttachment: (attachment) {
-                setState(() {
-                  attachments.removeWhere(
-                    (existing) => existing.id == attachment.id,
-                  );
-                });
-              },
+              controller: compose,
               child: ListView(
                 children: [
                   for (final item in items)

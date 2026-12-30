@@ -252,18 +252,41 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
       return;
     }
 
+    final hapticsEnabled = _controller?.config.hapticsEnabled ?? true;
+
     switch (state.type) {
       case LdSubmitStateType.idle:
         if (state.cancelled) {
           _logLifecycle('cancelled', LiquidLogLevel.info);
+          unawaited(
+            LdFeedback.emit(
+              context,
+              LdFeedbackEvent.cancel,
+              hapticsEnabled: hapticsEnabled,
+            ),
+          );
         }
         break;
       case LdSubmitStateType.loading:
         _logLifecycle('started', LiquidLogLevel.debug);
+        unawaited(
+          LdFeedback.emit(
+            context,
+            LdFeedbackEvent.tap,
+            hapticsEnabled: hapticsEnabled,
+          ),
+        );
         break;
       case LdSubmitStateType.result:
         if (previous == LdSubmitStateType.loading) {
           _logLifecycle('succeeded', LiquidLogLevel.info);
+          unawaited(
+            LdFeedback.emit(
+              context,
+              LdFeedbackEvent.success,
+              hapticsEnabled: hapticsEnabled,
+            ),
+          );
         }
         break;
       case LdSubmitStateType.error:
@@ -274,6 +297,13 @@ class _LdSubmitState<T, Arg> extends State<LdSubmit<T, Arg>> {
             LiquidLogLevel.error,
             error: error,
             stackTrace: error?.stackTrace,
+          );
+          unawaited(
+            LdFeedback.emit(
+              context,
+              LdFeedbackEvent.error,
+              hapticsEnabled: hapticsEnabled,
+            ),
           );
         }
         break;

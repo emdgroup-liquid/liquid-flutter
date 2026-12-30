@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 import 'package:provider/provider.dart';
 
 enum LdThemeBrightnessMode {
@@ -41,6 +42,18 @@ class LdThemeProvider extends StatefulWidget {
   /// Applies a window decoration to the theme if the platform is macOS
   final bool applyWindowDecoration;
 
+  /// Optional feedback configuration applied to the provided [LdTheme].
+  ///
+  /// Feedback configuration is not a visual concern, so updating it does not
+  /// notify theme listeners or trigger widget rebuilds.
+  final LdFeedbackConfig? feedbackConfig;
+
+  /// Optional feedback backend provided to the subtree.
+  ///
+  /// Defaults to [HapticFeedbackBackend] gated by the effective platform when
+  /// omitted.
+  final LdFeedbackBackend? feedbackBackend;
+
   const LdThemeProvider({
     required this.child,
     super.key,
@@ -53,6 +66,8 @@ class LdThemeProvider extends StatefulWidget {
     this.applyWindowDecoration = true,
     this.size,
     this.platform,
+    this.feedbackConfig,
+    this.feedbackBackend,
   });
 
   @override
@@ -72,6 +87,16 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   LdPalette get _lightPalette => widget.lightPalette ?? shadDefault;
   LdTheme get _theme => widget.theme ?? _createdTheme!;
 
+  late LdFeedbackBackend _feedbackBackend;
+
+  LdNotificationsController? _notificationController;
+  late final LdNotificationHapticDispatcher _notificationDispatcher = _dispatchNotificationHaptic;
+
+  /// Underlying theme feedback config preserved while [widget.feedbackConfig]
+  /// overrides it.
+  LdFeedbackConfig _baseFeedbackConfig = const LdFeedbackConfig();
+  bool _hasFeedbackOverride = false;
+
   double? _baseScreenRadius;
   bool _isWindowMaximized = false;
   StreamSubscription<bool>? _windowMaximizedSubscription;
@@ -85,6 +110,8 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     }
     _palette = _theme.palette;
     _themeSize = _theme.themeSize;
+    _feedbackBackend = _resolveFeedbackBackend();
+    _applyFeedbackConfig();
     _theme.addListener(themeChanged);
     WidgetsBinding.instance.addObserver(this);
 
@@ -121,6 +148,42 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
     _applyPlatformOverride();
     _applyBrightness();
     _applyThemeSize();
+  }
+
+  LdFeedbackBackend _resolveFeedbackBackend() {
+    return widget.feedbackBackend ?? HapticFeedbackBackend(platform: widget.platform ?? _theme.platform);
+  }
+
+  void _refreshDefaultFeedbackBackend() {
+    if (widget.feedbackBackend != null) {
+      return;
+    }
+    final current = _feedbackBackend;
+    if (current is HapticFeedbackBackend && current.platform == (widget.platform ?? _theme.platform)) {
+      return;
+    }
+    _feedbackBackend = _resolveFeedbackBackend();
+  }
+
+  void _applyFeedbackConfig() {
+    final override = widget.feedbackConfig;
+    if (override != null) {
+      if (!_hasFeedbackOverride) {
+        _baseFeedbackConfig = _theme.feedbackConfig;
+        _hasFeedbackOverride = true;
+      }
+      if (_theme.feedbackConfig != override) {
+        _theme.feedbackConfig = override;
+      }
+      return;
+    }
+    if (!_hasFeedbackOverride) {
+      return;
+    }
+    _hasFeedbackOverride = false;
+    if (_theme.feedbackConfig != _baseFeedbackConfig) {
+      _theme.feedbackConfig = _baseFeedbackConfig;
+    }
   }
 
   void _applyScreenRadius() {
@@ -209,14 +272,53 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncNotificationDispatcher();
+  }
+
+  void _syncNotificationDispatcher() {
+    final controller = LdNotificationsController.maybeOf(context);
+    if (identical(controller, _notificationController)) {
+      return;
+    }
+    _notificationController?.detachNotificationHapticDispatcher(_notificationDispatcher);
+    _notificationController = controller;
+    controller?.attachNotificationHapticDispatcher(_notificationDispatcher);
+  }
+
+  void _dispatchNotificationHaptic(HapticsType type, bool foreground) {
+    if (!mounted) {
+      return;
+    }
+    final themeConfig = _theme.feedbackConfig;
+    final effectiveConfig = themeConfig.copyWith(
+      hapticsEnabled: themeConfig.hapticsEnabled && foreground,
+    );
+    unawaited(
+      ldDispatchDirectHapticWithBackend(
+        _feedbackBackend,
+        type,
+        effectiveConfig,
+      ),
+    );
+  }
+
+  @override
   void didUpdateWidget(covariant LdThemeProvider oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncNotificationDispatcher();
 
     if (oldWidget.theme != widget.theme) {
       oldWidget.theme?.removeListener(themeChanged);
       widget.theme?.addListener(themeChanged);
       _palette = _theme.palette;
       _themeSize = _theme.themeSize;
+      _hasFeedbackOverride = false;
+    }
+
+    if (oldWidget.theme != widget.theme || oldWidget.feedbackConfig != widget.feedbackConfig) {
+      _applyFeedbackConfig();
     }
 
     final didThemeInputsChange = oldWidget.brightnessMode != widget.brightnessMode ||
@@ -225,6 +327,12 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
 
     if (didThemeInputsChange) {
       _runAfterFrame(_applyInitialTheme);
+    }
+
+    if (oldWidget.feedbackBackend != widget.feedbackBackend ||
+        oldWidget.platform != widget.platform ||
+        oldWidget.theme != widget.theme) {
+      _feedbackBackend = _resolveFeedbackBackend();
     }
 
     if (oldWidget.screenRadius != widget.screenRadius) {
@@ -242,6 +350,8 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
 
   @override
   void dispose() {
+    _notificationController?.detachNotificationHapticDispatcher(_notificationDispatcher);
+    _notificationController = null;
     _theme.removeListener(themeChanged);
     WidgetsBinding.instance.removeObserver(this);
     _windowMaximizedSubscription?.cancel();
@@ -252,6 +362,7 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   }
 
   void themeChanged() async {
+    _refreshDefaultFeedbackBackend();
     final paletteChanged = _palette != _theme.palette;
     final sizeChanged = _themeSize != _theme.themeSize;
 
@@ -288,33 +399,36 @@ class _LdThemeProviderState extends State<LdThemeProvider> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final windowDecoration = _windowDecoration;
-    return ChangeNotifierProvider<LdLocationLockRegistry>.value(
-      value: _locationLockRegistry,
-      child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
-        value: _tooltipWarmthRegistry,
-        child: Container(
-          decoration: windowDecoration,
-          clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
-          child: Provider.value(
-            value: LdSurfaceInfo(isSurface: false),
+    return Provider<LdFeedbackBackend>.value(
+      value: _feedbackBackend,
+      child: ChangeNotifierProvider<LdLocationLockRegistry>.value(
+        value: _locationLockRegistry,
+        child: ChangeNotifierProvider<LdTooltipWarmthRegistry>.value(
+          value: _tooltipWarmthRegistry,
+          child: Container(
+            decoration: windowDecoration,
+            clipBehavior: windowDecoration != null ? Clip.hardEdge : Clip.none,
             child: Provider.value(
-              value: LdAdaptiveRadius.fromTheme(_theme, context),
-              child: ChangeNotifierProvider.value(
-                value: _theme,
-                builder: (context, child) {
-                  return Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: DefaultTextStyle.merge(
-                      style: ldBuildTextStyle(
-                        _theme,
-                        LdTextType.paragraph,
-                        LdSize.m,
+              value: LdSurfaceInfo(isSurface: false),
+              child: Provider.value(
+                value: LdAdaptiveRadius.fromTheme(_theme, context),
+                child: ChangeNotifierProvider.value(
+                  value: _theme,
+                  builder: (context, child) {
+                    return Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: DefaultTextStyle.merge(
+                        style: ldBuildTextStyle(
+                          _theme,
+                          LdTextType.paragraph,
+                          LdSize.m,
+                        ),
+                        child: child!,
                       ),
-                      child: child!,
-                    ),
-                  );
-                },
-                child: widget.child,
+                    );
+                  },
+                  child: widget.child,
+                ),
               ),
             ),
           ),

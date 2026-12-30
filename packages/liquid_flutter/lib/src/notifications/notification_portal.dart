@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:collection/collection.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/feedback/feedback_dispatch.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -20,8 +23,12 @@ class LdNotificationProvider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (notifier != null) {
-      return ChangeNotifierProvider.value(value: notifier, child: child);
+    final controller = notifier;
+    if (controller != null) {
+      return ChangeNotifierProvider.value(
+        value: controller,
+        child: child,
+      );
     }
     return ChangeNotifierProvider<LdNotificationsController>(
       create: (_) => LdNotificationsController(debugLabel: debugLabel),
@@ -30,20 +37,70 @@ class LdNotificationProvider extends StatelessWidget {
   }
 }
 
-class LdNotificationPortal extends StatelessWidget {
+class LdNotificationPortal extends StatefulWidget {
   final String? debugLabel;
   const LdNotificationPortal({super.key, required this.child, this.debugLabel});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<LdNotificationsController>();
+  State<LdNotificationPortal> createState() => _LdNotificationPortalState();
+}
 
+class _LdNotificationPortalState extends State<LdNotificationPortal> {
+  LdNotificationsController? _controller;
+  late final LdNotificationHapticDispatcher _dispatcher = _dispatchHaptic;
+
+  /// Resolves the active feedback backend and theme configuration from this
+  /// portal's live [BuildContext] at invocation time. The controller invokes
+  /// this synchronously from [LdNotificationsController.addNotification]; no
+  /// haptics are dispatched during build.
+  void _dispatchHaptic(HapticsType type, bool foreground) {
+    if (!mounted) {
+      return;
+    }
+    unawaited(
+      ldDispatchDirectHaptic(
+        context,
+        type,
+        hapticsEnabled: foreground,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = context.watch<LdNotificationsController>();
+    if (identical(controller, _controller)) {
+      return;
+    }
+    _detach();
+    _controller = controller;
+    controller.attachNotificationHapticDispatcher(_dispatcher);
+  }
+
+  void _detach() {
+    final controller = _controller;
+    if (controller != null) {
+      controller.detachNotificationHapticDispatcher(_dispatcher);
+      _controller = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller!;
     final theme = LdTheme.of(context, listen: true);
     return Stack(
       fit: StackFit.loose,
       children: [
-        child,
+        widget.child,
         Positioned(
           left: MediaQuery.paddingOf(context).left + theme.pad(size: LdSize.m).left,
           right: MediaQuery.paddingOf(context).right + theme.pad(size: LdSize.m).right,
