@@ -15,6 +15,8 @@ import 'package:material_ui/material_ui.dart';
 /// [LdCompactionSummaryItem] with the summary-so-far in `content` and a
 /// `complete` flag. The animation completes once both the choreography and the
 /// stream's completed summary have arrived; [onCompleted] is called once.
+/// If the stream emits an error or closes without a summary marked
+/// `complete: true`, [onFailed] is called instead.
 ///
 /// Use [showLdCompaction] to present this inside a standard Liquid modal.
 class LdCompactionView extends StatefulWidget {
@@ -23,6 +25,7 @@ class LdCompactionView extends StatefulWidget {
     required this.stream,
     this.items = const [],
     this.onCompleted,
+    this.onFailed,
   });
 
   /// Stream of conversation snapshots. The latest [LdCompactionSummaryItem]
@@ -37,6 +40,9 @@ class LdCompactionView extends StatefulWidget {
   /// Called once the choreography and the summary stream have both finished.
   final VoidCallback? onCompleted;
 
+  /// Called once when the stream fails or closes without a completed summary.
+  final VoidCallback? onFailed;
+
   @override
   State<LdCompactionView> createState() => _LdCompactionViewState();
 }
@@ -50,6 +56,7 @@ class _LdCompactionViewState extends State<LdCompactionView>
   late bool _itemsCaptured;
   LdCompactionSummaryItem? _summary;
   var _streamDone = false;
+  var _streamFailed = false;
   double? _completedAt;
   var _finishScheduled = false;
 
@@ -61,13 +68,20 @@ class _LdCompactionViewState extends State<LdCompactionView>
     _ticker = createTicker(_onTick)..start();
     _subscription = widget.stream.listen(
       _onData,
-      onError: (_, _) => _onStreamDone(),
+      onError: (Object error, StackTrace stackTrace) {
+        if (!mounted || _streamDone) {
+          return;
+        }
+        _streamFailed = true;
+        _subscription?.cancel();
+        _onStreamDone();
+      },
       onDone: _onStreamDone,
     );
   }
 
   void _onData(List<LdConversationItem> items) {
-    if (!mounted) return;
+    if (!mounted || _streamDone) return;
     LdCompactionSummaryItem? summary;
     for (final item in items) {
       if (item is LdCompactionSummaryItem) {
@@ -116,9 +130,16 @@ class _LdCompactionViewState extends State<LdCompactionView>
     final ready = ldDisableAnimations || seconds >= closeAt;
     if (!ready) return;
     _finishScheduled = true;
+    _ticker.stop();
+    final succeeded = !_streamFailed && _summary?.complete == true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (!mounted) {
+        return;
+      }
+      if (succeeded) {
         widget.onCompleted?.call();
+      } else {
+        widget.onFailed?.call();
       }
     });
   }

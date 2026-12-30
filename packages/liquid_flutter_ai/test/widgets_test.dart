@@ -3055,6 +3055,45 @@ void main() {
 
     expect(labelScrollable().position.pixels, greaterThan(0));
   });
+  testWidgets('LdAgentTaskOption renders nothing when tasks are empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const LdAgentTaskOption(tasks: [])));
+    await tester.pump();
+
+    expect(find.byType(LdComposeOption), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('LdComposeOption supports disabled and active states', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      _wrap(
+        Row(
+          children: [
+            const LdComposeOption(
+              onPressed: null,
+              child: Text('Disabled option'),
+            ),
+            LdComposeOption(
+              active: true,
+              onPressed: () => taps++,
+              child: const Text('Active option'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Disabled option'));
+    await tester.pump();
+    expect(taps, 0);
+
+    await tester.tap(find.text('Active option'));
+    await tester.pump();
+    expect(taps, 1);
+  });
   testWidgets('LdComposeBar renders options above the input row', (
     tester,
   ) async {
@@ -3197,6 +3236,38 @@ void main() {
     expect(value, 'low');
     expect(find.text('Low'), findsOneWidget);
     expect(find.text('Extra high'), findsNothing);
+  });
+  testWidgets('LdComposeMenuOption ignores disabled items', (tester) async {
+    var value = 'high';
+
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return LdComposeMenuOption<String>(
+              value: value,
+              items: const [
+                LdSelectItem(value: 'high', child: Text('Extra high')),
+                LdSelectItem(
+                  value: 'low',
+                  child: Text('Low'),
+                  enabled: false,
+                ),
+              ],
+              onChanged: (next) => setState(() => value = next),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(LdComposeOption));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-item-low')));
+    await tester.pumpAndSettle();
+
+    expect(value, 'high');
   });
   testWidgets('LdCollapsibleSection follows activity group hover and reveal', (
     tester,

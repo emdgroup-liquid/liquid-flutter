@@ -1281,4 +1281,20 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'appending a compaction summary while scrolled up does not count as new',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mountAndUnpin(tester, controller);
+
+      await _appendAndSettle(tester, controller, [
+        ..._seedTranscript(),
+        const LdCompactionSummaryItem(id: 'summary-40', content: 'Summary'),
+      ]);
+
+      expect(_indicator(), findsNothing);
+    },
+  );
 }

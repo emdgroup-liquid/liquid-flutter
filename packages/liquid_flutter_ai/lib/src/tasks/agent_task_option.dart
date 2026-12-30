@@ -30,23 +30,33 @@ class LdAgentTaskOption extends StatefulWidget {
 
 class _LdAgentTaskOptionState extends State<LdAgentTaskOption> {
   final _labelScrollController = ScrollController();
+  var _scrollScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _scrollLabelToFocus(animate: false);
-      }
-    });
+    _scheduleLabelScroll(animate: false);
   }
 
   @override
   void didUpdateWidget(covariant LdAgentTaskOption oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final oldIndex = _focusIndex(oldWidget.tasks);
+    final newIndex = _focusIndex(widget.tasks);
+    final oldFocusId = oldIndex >= 0 ? oldWidget.tasks[oldIndex].id : null;
+    final newFocusId = newIndex >= 0 ? widget.tasks[newIndex].id : null;
+    if (oldFocusId != newFocusId) {
+      _scheduleLabelScroll(animate: true);
+    }
+  }
+
+  void _scheduleLabelScroll({required bool animate}) {
+    if (_scrollScheduled) return;
+    _scrollScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
       if (mounted) {
-        _scrollLabelToFocus(animate: true);
+        _scrollLabelToFocus(animate: animate);
       }
     });
   }
@@ -73,7 +83,11 @@ class _LdAgentTaskOptionState extends State<LdAgentTaskOption> {
       maxLines: 1,
       textDirection: TextDirection.ltr,
     )..layout();
-    return painter.width.ceilToDouble().clamp(0.0, _taskLabelMaxWidth) + 1;
+    try {
+      return painter.width.ceilToDouble().clamp(0.0, _taskLabelMaxWidth) + 1;
+    } finally {
+      painter.dispose();
+    }
   }
 
   void _scrollLabelToFocus({required bool animate}) {
@@ -185,9 +199,11 @@ class _TaskMenu extends StatefulWidget {
 
 class _TaskMenuState extends State<_TaskMenu> {
   static const _menuKey = ValueKey('ld-agent-task-menu');
+  static const _dividerHeight = 1.0;
 
   final _scrollController = ScrollController();
   final _rowKeys = <String, GlobalKey>{};
+  var _scrollGeneration = 0;
 
   @override
   void initState() {
@@ -198,6 +214,8 @@ class _TaskMenuState extends State<_TaskMenu> {
   @override
   void didUpdateWidget(covariant _TaskMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final taskIds = widget.tasks.map((task) => task.id).toSet();
+    _rowKeys.removeWhere((id, _) => !taskIds.contains(id));
     final oldFocusId = oldWidget.focusIndex < oldWidget.tasks.length
         ? oldWidget.tasks[oldWidget.focusIndex].id
         : null;
@@ -218,13 +236,14 @@ class _TaskMenuState extends State<_TaskMenu> {
   GlobalKey _keyFor(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
 
   void _scheduleScrollToFocus({required bool animate}) {
+    final generation = ++_scrollGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || widget.focusIndex < 0) {
+      if (!mounted || widget.focusIndex < 0 || generation != _scrollGeneration) {
         return;
       }
       if (animate && !ldDisableAnimations) {
         await Future<void>.delayed(const Duration(milliseconds: 160));
-        if (!mounted) {
+        if (!mounted || generation != _scrollGeneration) {
           return;
         }
       }
@@ -251,10 +270,10 @@ class _TaskMenuState extends State<_TaskMenu> {
     final padding = theme.paddingSize(size: LdSize.s);
     final rowExtent = rowHeight + padding * 2;
     final count = widget.tasks.length;
-    final dividerCount = math.max(0, count - 1) * 1.0;
+    final dividerCount = math.max(0, count - 1) * _dividerHeight;
     final contentHeight = rowExtent * count + dividerCount;
-    final maxHeight =
-        rowExtent * _taskMenuVisibleRows + (_taskMenuVisibleRows - 1);
+    final maxHeight = rowExtent * _taskMenuVisibleRows +
+        (_taskMenuVisibleRows - 1) * _dividerHeight;
     final viewportHeight = math.min(contentHeight, maxHeight);
 
     return ConstrainedBox(
@@ -279,7 +298,7 @@ class _TaskMenuState extends State<_TaskMenu> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var i = 0; i < widget.tasks.length; i++) ...[
-                    if (i > 0) const LdDivider(height: 1),
+                    if (i > 0) const LdDivider(height: _dividerHeight),
                     KeyedSubtree(
                       key: _keyFor(widget.tasks[i].id),
                       child: SizedBox(

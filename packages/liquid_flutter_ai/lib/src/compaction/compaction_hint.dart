@@ -36,13 +36,10 @@ class LdCompactionSummaryRow extends StatelessWidget {
     final title =
         item.title ??
         (complete ? 'Conversation compacted' : 'Compacting conversation…');
-    final pieces = item.pieceCount;
-    final badge = pieces == null && item.tokenLabel == null
-        ? null
-        : compactionBadgeLabel(
-            pieces: pieces ?? 0,
-            tokenLabel: item.tokenLabel,
-          );
+    final badge = compactionBadgeLabel(
+      pieces: item.pieceCount,
+      tokenLabel: item.tokenLabel,
+    );
     final textStyle = ldBuildTextStyle(
       theme,
       LdTextType.paragraph,

@@ -27,11 +27,16 @@ const double kCompactionModalAspectRatio =
     (kCompactionStageW + 32) / (kCompactionStageH + 26);
 
 /// Badge label shown on the summary card and inline compaction row.
-String compactionBadgeLabel({required int pieces, String? tokenLabel}) {
+///
+/// Returns `null` when neither a piece count nor a token label is available.
+String? compactionBadgeLabel({int? pieces, String? tokenLabel}) {
+  final trimmedTokens = tokenLabel?.trim();
+  final hasTokens = trimmedTokens != null && trimmedTokens.isNotEmpty;
+  if (pieces == null) {
+    return hasTokens ? trimmedTokens : null;
+  }
   final base = '$pieces pieces › 1';
-  return tokenLabel == null || tokenLabel.trim().isEmpty
-      ? base
-      : '$base · $tokenLabel';
+  return hasTokens ? '$base · $trimmedTokens' : base;
 }
 
 double compactionSeg(
@@ -46,14 +51,6 @@ double compactionSeg(
 }
 
 double compactionLerp(double a, double b, double t) => a + (b - a) * t;
-
-Offset compactionQuadPoint(Offset a, Offset control, Offset b, double u) {
-  final v = 1 - u;
-  return Offset(
-    v * v * a.dx + 2 * v * u * control.dx + u * u * b.dx,
-    v * v * a.dy + 2 * v * u * control.dy + u * u * b.dy,
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Conversation pieces

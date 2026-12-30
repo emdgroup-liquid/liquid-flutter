@@ -170,4 +170,15 @@ void main() {
       expected: 'dialog',
     );
   });
+
+  testWidgets('auto modal respects a custom sheet breakpoint', (tester) async {
+    ldDisableAnimations = true;
+    await _expectAutoModalMode(
+      tester,
+      screenSize: const Size(1000, 420),
+      dialogSize: LdSize.s,
+      sheetBreakpoint: 1200,
+      expected: 'sheet',
+    );
+  });
 }

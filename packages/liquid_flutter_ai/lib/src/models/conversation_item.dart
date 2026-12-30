@@ -37,6 +37,8 @@ final class LdSystemPromptItem extends LdConversationItem {
 /// and updates the summary card as new chunks arrive. Once [complete] is true,
 /// the modal finishes and closes itself.
 final class LdCompactionSummaryItem extends LdConversationItem {
+  static const _unset = Object();
+
   /// Summary text (partial while [complete] is false).
   final String content;
 
@@ -67,17 +69,21 @@ final class LdCompactionSummaryItem extends LdConversationItem {
   LdCompactionSummaryItem copyWith({
     String? content,
     bool? complete,
-    int? pieceCount,
-    String? tokenLabel,
-    String? title,
+    Object? pieceCount = _unset,
+    Object? tokenLabel = _unset,
+    Object? title = _unset,
   }) {
     return LdCompactionSummaryItem(
       id: id,
       content: content ?? this.content,
       complete: complete ?? this.complete,
-      pieceCount: pieceCount ?? this.pieceCount,
-      tokenLabel: tokenLabel ?? this.tokenLabel,
-      title: title ?? this.title,
+      pieceCount: identical(pieceCount, _unset)
+          ? this.pieceCount
+          : pieceCount as int?,
+      tokenLabel: identical(tokenLabel, _unset)
+          ? this.tokenLabel
+          : tokenLabel as String?,
+      title: identical(title, _unset) ? this.title : title as String?,
     );
   }
 }

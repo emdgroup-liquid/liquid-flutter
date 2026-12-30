@@ -769,12 +769,15 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
   Future<void> _compactHistory() async {
     if (_compactionRunning) return;
-    final pieces = _items.where((item) => item is! LdCompactionSummaryItem).toList();
+    final pieces = _items
+        .where((item) => item is! LdCompactionSummaryItem)
+        .toList();
     if (pieces.isEmpty) return;
     _compactionRunning = true;
     final seq = ++_compactionSeq;
     final summaryId = 'compaction-summary-$seq';
     final controller = StreamController<List<LdConversationItem>>.broadcast();
+    final originalItems = List<LdConversationItem>.of(_items);
     final summary = LdCompactionSummaryItem(
       id: summaryId,
       content: '',
@@ -782,9 +785,42 @@ Call out if you want this expanded into a full changelog entry, a PR description
       pieceCount: pieces.length,
       tokenLabel: _compactionTokenLabel,
     );
-    _conversationController.setItems([..._items, summary]);
-    unawaited(showLdCompaction(context, controller.stream, items: pieces));
-    unawaited(_driveCompactionStream(seq, summaryId, controller));
+    _conversationController.setItems([...originalItems, summary]);
+    final drive = _driveCompactionStream(seq, summaryId, controller);
+    try {
+      final completed = await showLdCompaction(
+        context,
+        controller.stream,
+        items: pieces,
+      );
+      if (!mounted) return;
+      if (!completed) {
+        _compactionSeq++;
+        _conversationController.setItems(originalItems);
+        return;
+      }
+      await drive;
+      if (!mounted || seq != _compactionSeq) return;
+      LdCompactionSummaryItem? finalSummary;
+      for (final item in _items) {
+        if (item is LdCompactionSummaryItem && item.id == summaryId) {
+          finalSummary = item;
+        }
+      }
+      if (finalSummary != null) {
+        _conversationController.setItems([finalSummary]);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _compactionSeq++;
+      _conversationController.setItems(originalItems);
+      _showCompactionError(error);
+    } finally {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+      _compactionRunning = false;
+    }
   }
 
   Future<void> _driveCompactionStream(
@@ -814,10 +850,21 @@ Call out if you want this expanded into a full changelog entry, a PR description
       if (!controller.isClosed) {
         await controller.close();
       }
-      if (seq == _compactionSeq) {
-        _compactionRunning = false;
-      }
     }
+  }
+
+  void _showCompactionError(Object error) {
+    final notifications = LdNotificationsController.maybeOf(context);
+    if (notifications != null) {
+      notifications.addNotification(
+        LdNotification(
+          message: 'Compaction failed: $error',
+          type: LdNotificationType.error,
+        ),
+      );
+      return;
+    }
+    debugPrint('Compaction failed: $error');
   }
 
   void _updateCompactionSummary(

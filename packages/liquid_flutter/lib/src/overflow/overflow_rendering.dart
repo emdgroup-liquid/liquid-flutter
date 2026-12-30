@@ -1014,7 +1014,7 @@ class LdRenderOverflowView extends RenderBox
         final flexRatio = flex / totalFlex;
         final minFlexExtent = _flexChildMinMainSize(child);
         final double width;
-        if (totalMinFlexExtent > flexBudget && totalMinFlexExtent > 0) {
+        if (totalMinFlexExtent > flexBudget) {
           // Shrink all flexible children proportionally when their minimum
           // widths together exceed the available space.
           width = flexBudget * (minFlexExtent / totalMinFlexExtent);

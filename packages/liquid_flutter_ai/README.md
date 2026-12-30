@@ -110,9 +110,10 @@ Use `LdComposeOption` for custom triggers and `LdChooseOptionTrigger` as the
 
 ```dart
 LdComposeBar(
+  controller: compose,
   options: [
     LdContextUsageIndicator(contextUsage: usage, onTap: showUsage),
-    LdAgentTaskPanel(tasks: agent.tasks),
+    LdAgentTaskOption(tasks: agent.tasks),
     LdChoose.fromSelectItems<Model>(
       label: 'Model',
       value: {agent.model},
@@ -133,7 +134,7 @@ LdComposeBar(
 );
 ```
 
-`LdAgentTaskPanel` shows the focused task with its progress count, sizes its
+`LdAgentTaskOption` shows the focused task with its progress count, sizes its
 label to the focused task, scrolls the label to the active task as the plan
 advances, and opens a popover listing the full plan with edge fades and
 animated scrolling; it renders nothing while there are no tasks. The options

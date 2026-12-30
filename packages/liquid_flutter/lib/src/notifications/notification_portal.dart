@@ -110,7 +110,7 @@ class _LdNotificationPortalState extends State<LdNotificationPortal> {
             padding: EdgeInsets.only(),
             child: LdContainer(
               // Notifications keep their historical 600px cap even though the
-              // general page container is narrower; shrink only for larger
+              // general page container is narrower; grow the cap for larger
               // custom container widths.
               maxWidth: math.max(
                 600.0,

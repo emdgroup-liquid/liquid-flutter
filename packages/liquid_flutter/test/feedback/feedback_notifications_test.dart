@@ -820,6 +820,37 @@ void main() {
     expect(controller.notifications, hasLength(1));
   });
 
+  testWidgets('notification portal keeps the 600px width cap on wide screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final controller = LdNotificationsController(debugLabel: 'wide');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        notifier: controller,
+        builder: (context) => const SizedBox.expand(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.addNotification(
+      LdNotification(
+        message: 'A' * 400,
+        type: LdNotificationType.info,
+        duration: null,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final width = tester.getSize(find.byType(LdNotificationWidget)).width;
+    expect(width, closeTo(600, 1));
+  });
+
   testWidgets('portal dispatcher swallows backend haptic failures', (tester) async {
     final controller = LdNotificationsController(debugLabel: 'throwing-backend');
     addTearDown(controller.dispose);

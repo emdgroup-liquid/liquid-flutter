@@ -525,9 +525,10 @@ class CompactionPress extends StatelessWidget {
                         size: LdSize.xs,
                         child: Text(
                           compactionBadgeLabel(
-                            pieces: pieceCount,
-                            tokenLabel: summary?.tokenLabel,
-                          ),
+                                pieces: pieceCount,
+                                tokenLabel: summary?.tokenLabel,
+                              ) ??
+                              '',
                         ),
                       ),
                     ],
@@ -628,7 +629,11 @@ class CompactionPress extends StatelessWidget {
       textDirection: TextDirection.ltr,
       textScaler: scaler,
     )..layout(maxWidth: maxWidth);
-    return painter.height > maxHeight + 0.5;
+    try {
+      return painter.height > maxHeight + 0.5;
+    } finally {
+      painter.dispose();
+    }
   }
 }
 

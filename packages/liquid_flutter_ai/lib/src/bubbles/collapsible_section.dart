@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 /// Shared collapsible transcript section.
 ///
 /// Follows the [LdAgentActivityGroup] pattern: the collapsed header has no
-/// background, hover/pressed/focus tints the header text and icons with the
-/// primary color, expanding reveals the body inside an animated surface card
-/// with rounded corners and padding, and the chevron rotates smoothly.
+/// background, hover tints the header text and icons with the primary color,
+/// expanding reveals the body inside an animated surface card with rounded
+/// corners and padding, and the chevron rotates smoothly.
 class LdCollapsibleSection extends StatefulWidget {
   const LdCollapsibleSection({
     super.key,

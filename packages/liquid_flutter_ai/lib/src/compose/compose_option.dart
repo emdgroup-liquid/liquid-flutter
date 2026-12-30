@@ -12,7 +12,11 @@ class LdComposeOption extends StatelessWidget {
   /// Label content. When null the option renders [leading] alone as an
   /// icon-only pill.
   final Widget? child;
+
+  /// Optional icon or indicator shown before [child].
   final Widget? leading;
+
+  /// Optional trailing widget, such as a chevron or count.
   final Widget? trailing;
 
   /// When null the option renders disabled.
@@ -21,9 +25,10 @@ class LdComposeOption extends StatelessWidget {
   /// Highlights the option while its menu/picker is open.
   final bool active;
 
+  /// Button size controlling height, padding, and icon metrics.
   final LdSize size;
 
-  /// Optional maximum width for the label before ellipsis.
+  /// Optional maximum width applied to the label content.
   final double? maxWidth;
 
   const LdComposeOption({
@@ -68,13 +73,23 @@ class LdComposeOption extends StatelessWidget {
 /// Compact [LdChoose] trigger for the `LdComposeBar.options` row.
 ///
 /// Renders the first selected item (or the picker hint when empty) in an
-/// [LdComposeOption], with an optional [leading] icon and a chevron.
+/// [LdComposeOption], with an optional [leading] icon and a trailing chevron
+/// unless [trailing] overrides it.
 class LdChooseOptionTrigger<T extends Identifiable<IdType>, IdType>
     extends StatelessWidget {
+  /// Configuration supplied by [LdChoose] to its trigger builder.
   final LdChooseTriggerConfig<T, IdType> config;
+
+  /// Optional icon shown before the selected label.
   final Widget? leading;
+
+  /// Optional trailing widget; defaults to a chevron.
   final Widget? trailing;
+
+  /// Button size for the trigger.
   final LdSize size;
+
+  /// Optional maximum width applied to the label content.
   final double? maxWidth;
 
   const LdChooseOptionTrigger({
@@ -107,13 +122,26 @@ class LdChooseOptionTrigger<T extends Identifiable<IdType>, IdType>
 /// Compact single-select option whose choices open in an [LdContextMenu].
 ///
 /// Useful for small inline choices (such as reasoning effort) where a full
-/// [LdChoose] picker would be heavier than a context menu.
+/// [LdChoose] picker would be heavier than a context menu. [value] must match
+/// one of [items] so the trigger can render its label; mismatches are caught
+/// by an assert in debug builds.
 class LdComposeMenuOption<T> extends StatelessWidget {
+  /// Selectable items shown in the context menu; [value] must match one.
   final List<LdSelectItem<T>> items;
+
+  /// Currently selected value; must equal one item's `value`.
   final T value;
+
+  /// Called with the selected item's value.
   final ValueChanged<T> onChanged;
+
+  /// Optional icon shown before the selected label.
   final Widget? leading;
+
+  /// Button size for the trigger.
   final LdSize size;
+
+  /// Optional maximum width applied to the label content.
   final double? maxWidth;
 
   const LdComposeMenuOption({
@@ -128,6 +156,10 @@ class LdComposeMenuOption<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      items.any((item) => item.value == value),
+      'LdComposeMenuOption.value must match an item in items',
+    );
     LdSelectItem<T>? selected;
     for (final item in items) {
       if (item.value == value) {

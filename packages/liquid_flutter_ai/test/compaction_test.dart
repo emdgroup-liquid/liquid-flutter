@@ -5,6 +5,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 Widget _wrap(Widget child) {
   return LdThemeProvider(
@@ -18,6 +19,7 @@ Widget _wrap(Widget child) {
 Widget _launcher({
   required Stream<List<LdConversationItem>> stream,
   List<LdConversationItem> items = const [],
+  bool barrierDismissible = true,
   required void Function(bool?) onResult,
 }) {
   return _wrap(
@@ -30,6 +32,7 @@ Widget _launcher({
                 context,
                 stream,
                 items: items,
+                barrierDismissible: barrierDismissible,
               );
               onResult(result);
             },
@@ -269,5 +272,308 @@ void main() {
     expect(find.text('Conversation compacted'), findsOneWidget);
     expect(find.byType(LdLoader), findsNothing);
     expect(find.byIcon(LucideIcons.archive), findsOneWidget);
+  });
+
+  test('LdCompactionSummaryItem.copyWith can clear nullable metadata', () {
+    const item = LdCompactionSummaryItem(
+      id: 's1',
+      content: 'Summary',
+      pieceCount: 2,
+      tokenLabel: '10 › 2 tokens',
+      title: 'Custom title',
+    );
+
+    final cleared = item.copyWith(
+      pieceCount: null,
+      tokenLabel: null,
+      title: null,
+    );
+
+    expect(cleared.content, 'Summary');
+    expect(cleared.pieceCount, isNull);
+    expect(cleared.tokenLabel, isNull);
+    expect(cleared.title, isNull);
+  });
+
+  testWidgets('LdCompactionSummaryRow omits pieces when count is unknown', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        Builder(
+          builder: (context) => LdConversation.defaultItemBuilder(
+            context,
+            const LdCompactionSummaryItem(
+              id: 's1',
+              content: 'Summary text',
+              tokenLabel: '10 › 2 tokens',
+            ),
+            true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('10 › 2 tokens'), findsOneWidget);
+    expect(find.textContaining('0 pieces'), findsNothing);
+  });
+
+  testWidgets('stream errors close the compaction modal with false', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    controller.addError(StateError('summary failed'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdCompactionView), findsNothing);
+    expect(result, isFalse);
+  });
+
+  testWidgets('stream closing without a completed summary returns false', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Partial'),
+    ]);
+    await tester.pump();
+    await controller.close();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdCompactionView), findsNothing);
+    expect(result, isFalse);
+  });
+
+  testWidgets('repeated completed summaries report completion once', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    final results = <bool?>[];
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        onResult: results.add,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pump();
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(results, [true]);
+  });
+
+  testWidgets('empty items complete without errors', (tester) async {
+    ldDisableAnimations = true;
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(result, isTrue);
+  });
+
+  testWidgets('showLdCompaction uses a sheet on a narrow screen', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      Provider.of<LdModalRouteInfo?>(
+        tester.element(find.byType(LdCompactionView)),
+        listen: false,
+      )?.isSheet,
+      isTrue,
+    );
+
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(result, isTrue);
+  });
+
+  testWidgets('barrier dismissal returns false to showLdCompaction', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdCompactionView), findsNothing);
+    expect(result, isFalse);
+  });
+
+  testWidgets('barrierDismissible false keeps the modal open', (tester) async {
+    ldDisableAnimations = true;
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    bool? result;
+
+    await tester.pumpWidget(
+      _launcher(
+        stream: controller.stream,
+        items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+        barrierDismissible: false,
+        onResult: (value) => result = value,
+      ),
+    );
+    await tester.tap(find.text('open compaction'));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(LdCompactionView), findsOneWidget);
+    expect(result, isNull);
+
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdCompactionView), findsNothing);
+    expect(result, isTrue);
+  });
+
+  testWidgets('LdCompactionView stops its ticker after completion', (
+    tester,
+  ) async {
+    ldDisableAnimations = true;
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    addTearDown(() async {
+      if (!controller.isClosed) await controller.close();
+    });
+    var completed = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: LdCompactionView(
+            stream: controller.stream,
+            items: const [LdUserMessageItem(id: 'u1', text: 'Hello')],
+            onCompleted: () => completed++,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    controller.add(const [
+      LdCompactionSummaryItem(id: 's1', content: 'Done', complete: true),
+    ]);
+    await tester.pump();
+    await tester.pump();
+
+    expect(completed, 1);
+    expect(tester.binding.transientCallbackCount, 0);
   });
 }
