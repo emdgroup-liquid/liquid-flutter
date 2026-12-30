@@ -61,9 +61,10 @@ class LdSuggestionMenuPosition {
     double gap = 4,
     double maxHeight = LdSuggestionMenu.defaultMaxHeight,
     double? width,
+    double? left,
   }) {
     return LdSuggestionMenuPosition(
-      left: caretRect.left,
+      left: left ?? caretRect.left,
       top: caretRect.bottom + gap,
       width: width,
       height: maxHeight,

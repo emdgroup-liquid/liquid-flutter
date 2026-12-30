@@ -49,6 +49,14 @@ class HomeDemosSection extends StatelessWidget {
               },
               child: const Text('Issue Filter Typeahead'),
             ),
+            LdButton(
+              mode: LdButtonMode.outline,
+              trailing: const Icon(LucideIcons.arrowRight),
+              onPressed: () {
+                context.go('/typeahead/mention');
+              },
+              child: const Text('Mention Typeahead'),
+            ),
           ],
         ),
         const LdDivider(),

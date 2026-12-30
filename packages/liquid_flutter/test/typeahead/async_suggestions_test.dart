@@ -143,6 +143,61 @@ void main() {
       });
     });
 
+    test('requestGroups preserves grouped suggestions and stale groups while revalidating', () {
+      fakeAsync((async) {
+        final controller = LdTypeaheadAsyncSuggestionController(
+          debounce: Duration.zero,
+        );
+        final completers =
+            <String, Completer<List<LdTypeaheadSuggestionGroup>>>{};
+        Future<List<LdTypeaheadSuggestionGroup>> load(String fragment) {
+          final completer = Completer<List<LdTypeaheadSuggestionGroup>>();
+          completers[fragment] = completer;
+          return completer.future;
+        }
+
+        controller.requestGroups(
+          key: 'trigger:@',
+          fragment: 'a',
+          loader: load,
+        );
+        async.flushMicrotasks();
+        expect(controller.state.isLoading, isTrue);
+        completers['a']!.complete(const [
+          LdTypeaheadSuggestionGroup(
+            title: 'People',
+            hint: 'Tagging teammates...',
+            suggestions: [_open],
+          ),
+        ]);
+        async.flushMicrotasks();
+        expect(controller.state.groups.single.title, 'People');
+        expect(controller.state.groups.single.hint, 'Tagging teammates...');
+        expect(controller.state.suggestions.map((s) => s.title), ['Open']);
+
+        controller.requestGroups(
+          key: 'trigger:@',
+          fragment: 'ab',
+          loader: load,
+        );
+        async.flushMicrotasks();
+        expect(controller.state.isLoading, isTrue);
+        expect(controller.state.groups.single.title, 'People');
+        expect(controller.state.suggestions.map((s) => s.title), ['Open']);
+
+        completers['ab']!.complete(const [
+          LdTypeaheadSuggestionGroup(
+            title: 'People',
+            suggestions: [_closed],
+          ),
+        ]);
+        async.flushMicrotasks();
+        expect(controller.state.isLoading, isFalse);
+        expect(controller.state.groups.single.suggestions.single.title, 'Closed');
+        controller.dispose();
+      });
+    });
+
     test('clear resets state and ignores in-flight completions', () {
       fakeAsync((async) {
         final controller = LdTypeaheadAsyncSuggestionController(

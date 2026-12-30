@@ -1,4 +1,5 @@
 import 'qualifier.dart';
+import 'trigger.dart';
 
 /// The kind of one Token in an [LdQuery].
 enum LdQueryTokenKind {
@@ -125,7 +126,9 @@ class LdQuery {
   factory LdQuery.parse(
     String text, {
     Iterable<LdTypeaheadQualifier> qualifiers = const [],
+    Iterable<LdTypeaheadTrigger> triggers = const [],
   }) {
+    final triggerList = triggers.toList(growable: false);
     final qualifierByKey = <String, LdTypeaheadQualifier>{};
     for (final qualifier in qualifiers) {
       qualifierByKey.putIfAbsent(
@@ -149,9 +152,11 @@ class LdQuery {
 
       var isNegated = false;
       var body = rawToken.raw;
+      var bodyOffset = rawToken.start;
       if (body.length > 1 && body.startsWith('-')) {
         isNegated = true;
         body = body.substring(1);
+        bodyOffset++;
       }
 
       LdQueryTokenKind kind = LdQueryTokenKind.freeText;
@@ -160,15 +165,21 @@ class LdQuery {
       Object? value;
 
       final colonIndex = body.indexOf(':');
-      if (colonIndex > 0) {
-        final key = body.substring(0, colonIndex);
-        final qualifier = qualifierByKey[key.toLowerCase()];
-        if (qualifier != null) {
-          kind = LdQueryTokenKind.qualifier;
-          qualifierId = qualifier.id.toLowerCase();
-          rawValue = _parseRawValue(body.substring(colonIndex + 1));
-          value = qualifier.valueParser?.call(rawValue);
-        }
+      final qualifier = colonIndex > 0
+          ? qualifierByKey[body.substring(0, colonIndex).toLowerCase()]
+          : null;
+      if (qualifier != null) {
+        kind = LdQueryTokenKind.qualifier;
+        qualifierId = qualifier.id.toLowerCase();
+        rawValue = _parseRawValue(body.substring(colonIndex + 1));
+        value = qualifier.valueParser?.call(rawValue);
+      } else if (_containsTriggerMention(
+        text: text,
+        bodyOffset: bodyOffset,
+        body: body,
+        triggers: triggerList,
+      )) {
+        kind = LdQueryTokenKind.triggerMention;
       }
 
       tokens.add(
@@ -302,6 +313,40 @@ List<_RawToken> _scanRawTokens(String text) {
     tokens.add(_RawToken(start, index, text.substring(start, index)));
   }
   return tokens;
+}
+
+bool _containsTriggerMention({
+  required String text,
+  required int bodyOffset,
+  required String body,
+  required List<LdTypeaheadTrigger> triggers,
+}) {
+  for (final trigger in triggers) {
+    for (final character in trigger.characters) {
+      if (character.isEmpty) continue;
+      var searchStart = 0;
+      while (true) {
+        final index = body.indexOf(character, searchStart);
+        if (index < 0) break;
+        final absoluteIndex = bodyOffset + index;
+        if (trigger.constraint == LdTypeaheadTriggerConstraint.none ||
+            absoluteIndex == 0 ||
+            !_isWordCharacter(text[absoluteIndex - 1])) {
+          return true;
+        }
+        searchStart = index + 1;
+      }
+    }
+  }
+  return false;
+}
+
+bool _isWordCharacter(String character) {
+  final code = character.codeUnitAt(0);
+  final isDigit = code >= 0x30 && code <= 0x39;
+  final isUnderscore = code == 0x5F;
+  final isLetter = character.toLowerCase() != character.toUpperCase();
+  return isDigit || isUnderscore || isLetter;
 }
 
 String _parseRawValue(String raw) {

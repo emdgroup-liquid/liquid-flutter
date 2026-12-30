@@ -194,6 +194,35 @@ void main() {
       expect(unknownSpan.style?.color, theme.text);
     });
 
+    testWidgets('renders trigger mention tokens with the existing theme role and updates triggers', (tester) async {
+      final theme = LdTheme();
+      final controller = LdQueryEditingController(text: 'hi @sam');
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
+      await tester.pumpWidget(_wrap(SizedBox(), theme: theme));
+      final context = tester.element(find.byType(Scaffold));
+
+      expect(controller.query.tokens[1].kind, LdQueryTokenKind.freeText);
+      controller.triggers = const [LdTypeaheadTrigger(characters: ['@'])];
+      expect(notifications, 1);
+      expect(controller.query.tokens[1].kind, LdQueryTokenKind.triggerMention);
+
+      controller.triggers = const [LdTypeaheadTrigger(characters: ['@'])];
+      expect(notifications, 1);
+
+      final span = controller.buildTextSpan(
+        context: context,
+        style: const TextStyle(),
+        withComposing: false,
+      );
+      expect(span.toPlainText(), controller.text);
+      final textSpans = _flattenTextSpans(span);
+      final mentionSpan = textSpans.firstWhere((s) => s.text == '@sam');
+      expect(mentionSpan.style?.color, theme.secondaryColor);
+      expect(mentionSpan.style?.fontWeight, FontWeight.w500);
+    });
+
     test('qualifiers update query parsing and notify listeners', () {
       final controller = LdQueryEditingController(text: 'state:open');
       var notifications = 0;

@@ -20,10 +20,13 @@ class LdQueryEditingController extends TextEditingController {
   LdQueryEditingController({
     super.text,
     List<LdTypeaheadQualifier> qualifiers = const [],
+    List<LdTypeaheadTrigger> triggers = const [],
     this.chipBuilder,
-  }) : _qualifiers = List.unmodifiable(qualifiers);
+  }) : _qualifiers = List.unmodifiable(qualifiers),
+       _triggers = List.unmodifiable(triggers);
 
   List<LdTypeaheadQualifier> _qualifiers;
+  List<LdTypeaheadTrigger> _triggers;
 
   /// Qualifiers used to parse [query] and highlight Qualifier Tokens.
   List<LdTypeaheadQualifier> get qualifiers => _qualifiers;
@@ -35,11 +38,25 @@ class LdQueryEditingController extends TextEditingController {
     notifyListeners();
   }
 
+  /// Triggers used to parse [query] and highlight Trigger mention Tokens.
+  List<LdTypeaheadTrigger> get triggers => _triggers;
+
+  set triggers(List<LdTypeaheadTrigger> value) {
+    final next = List<LdTypeaheadTrigger>.unmodifiable(value);
+    if (_sameTriggers(_triggers, next)) return;
+    _triggers = next;
+    notifyListeners();
+  }
+
   /// Optional opt-in hook that renders a Token as an inline chip.
   LdQueryChipBuilder? chipBuilder;
 
   /// The Query parsed from the current canonical [text].
-  LdQuery get query => LdQuery.parse(text, qualifiers: qualifiers);
+  LdQuery get query => LdQuery.parse(
+    text,
+    qualifiers: qualifiers,
+    triggers: triggers,
+  );
 
   static const TextStyle _hiddenTextStyle = TextStyle(
     fontSize: 0.001,
@@ -74,22 +91,82 @@ class LdQueryEditingController extends TextEditingController {
       for (var j = 0; j < left.aliases.length; j++) {
         if (left.aliases[j] != right.aliases[j]) return false;
       }
-      if (left.valueSuggestions.length != right.valueSuggestions.length) {
+      if (!_sameSuggestions(
+        left.valueSuggestions,
+        right.valueSuggestions,
+      )) {
         return false;
       }
-      for (var j = 0; j < left.valueSuggestions.length; j++) {
-        final leftSuggestion = left.valueSuggestions[j];
-        final rightSuggestion = right.valueSuggestions[j];
-        if (identical(leftSuggestion, rightSuggestion)) continue;
-        if (leftSuggestion.title != rightSuggestion.title ||
-            leftSuggestion.subtitle != rightSuggestion.subtitle ||
-            leftSuggestion.leading != rightSuggestion.leading ||
-            leftSuggestion.trailing != rightSuggestion.trailing ||
-            leftSuggestion.value != rightSuggestion.value ||
-            leftSuggestion.filterText != rightSuggestion.filterText ||
-            leftSuggestion.rowBuilder != rightSuggestion.rowBuilder) {
-          return false;
-        }
+    }
+    return true;
+  }
+
+  static bool _sameTriggers(
+    List<LdTypeaheadTrigger> a,
+    List<LdTypeaheadTrigger> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (identical(left, right)) continue;
+      if (left.constraint != right.constraint) return false;
+      if (left.formatter != right.formatter) return false;
+      if (left.asyncSuggestionGroups != right.asyncSuggestionGroups) {
+        return false;
+      }
+      if (left.characters.length != right.characters.length) return false;
+      for (var j = 0; j < left.characters.length; j++) {
+        if (left.characters[j] != right.characters[j]) return false;
+      }
+      if (!_sameGroups(
+        left.suggestionGroups,
+        right.suggestionGroups,
+      )) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameGroups(
+    List<LdTypeaheadSuggestionGroup> a,
+    List<LdTypeaheadSuggestionGroup> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (identical(left, right)) continue;
+      if (left.title != right.title ||
+          left.hint != right.hint ||
+          !_sameSuggestions(left.suggestions, right.suggestions)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameSuggestions(
+    List<LdTypeaheadSuggestion> a,
+    List<LdTypeaheadSuggestion> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (identical(left, right)) continue;
+      if (left.title != right.title ||
+          left.subtitle != right.subtitle ||
+          left.leading != right.leading ||
+          left.trailing != right.trailing ||
+          left.value != right.value ||
+          left.filterText != right.filterText ||
+          left.rowBuilder != right.rowBuilder) {
+        return false;
       }
     }
     return true;
@@ -116,7 +193,11 @@ class LdQueryEditingController extends TextEditingController {
 
     final theme = LdTheme.of(context);
     final baseStyle = style ?? const TextStyle();
-    final parsedQuery = LdQuery.parse(source, qualifiers: qualifiers);
+    final parsedQuery = LdQuery.parse(
+      source,
+      qualifiers: qualifiers,
+      triggers: triggers,
+    );
     final spans = <InlineSpan>[];
 
     var cursor = 0;

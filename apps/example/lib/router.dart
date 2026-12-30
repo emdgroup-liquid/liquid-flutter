@@ -52,6 +52,7 @@ import 'package:liquid/demos/task_demo/task.dart';
 import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
 import 'package:liquid/demos/typeahead/issue_filter_demo.dart';
+import 'package:liquid/demos/typeahead/mention_demo.dart';
 import 'package:liquid/demos/typography_documentation.dart';
 import 'package:liquid/home.dart';
 import 'package:liquid/log/log_demo.dart';
@@ -212,6 +213,11 @@ class AppRouter {
             path: "/typeahead/issue-filter",
             pageBuilder: (context, state) =>
                 NoTransitionPage<void>(key: state.pageKey, child: const IssueFilterDemo()),
+          ),
+          GoRoute(
+            path: "/typeahead/mention",
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const MentionDemo()),
           ),
           GoRoute(
             path: "/patterns/monkey",

@@ -1,6 +1,7 @@
 import 'qualifier.dart';
 import 'query.dart';
 import 'suggestion.dart';
+import 'trigger.dart';
 
 /// The active completion context type in a Typeahead Query.
 enum LdTypeaheadCompletionType {
@@ -10,7 +11,7 @@ enum LdTypeaheadCompletionType {
   /// After `key:`; suggests the Qualifier's Values.
   qualifierValue,
 
-  /// After an inline Trigger character; reserved for Trigger support.
+  /// After an inline Trigger character.
   trigger,
 }
 
@@ -30,6 +31,7 @@ class LdTypeaheadCompletionContext {
     this.isNegated = false,
     this.qualifier,
     this.triggerCharacter,
+    this.trigger,
   });
 
   /// What kind of completion is active.
@@ -59,15 +61,20 @@ class LdTypeaheadCompletionContext {
   /// The Trigger character in a [LdTypeaheadCompletionType.trigger] context.
   final String? triggerCharacter;
 
+  /// The Trigger definition in a [LdTypeaheadCompletionType.trigger] context.
+  final LdTypeaheadTrigger? trigger;
+
   /// Resolves the completion context at [caret] in [text].
   ///
   /// Returns `null` when no completion applies, for example after an unknown
-  /// `foo:` key or after an inline Trigger character (Triggers are layered on
-  /// top in a later phase).
+  /// `foo:` key. Recognized Qualifier contexts take precedence over inline
+  /// Triggers; otherwise the closest matching Trigger character before the
+  /// caret that satisfies its constraint opens a Trigger context.
   static LdTypeaheadCompletionContext? resolve({
     required String text,
     required int caret,
     required Iterable<LdTypeaheadQualifier> qualifiers,
+    Iterable<LdTypeaheadTrigger> triggers = const [],
   }) {
     final safeCaret = caret.clamp(0, text.length);
     final bounds = _findTokenBounds(text, safeCaret);
@@ -94,13 +101,14 @@ class LdTypeaheadCompletionContext {
     final relativeCaret = (safeCaret - bodyOffset).clamp(0, body.length);
 
     final colonIndex = body.indexOf(':');
+    LdTypeaheadQualifier? recognizedQualifier;
     if (colonIndex > 0) {
-      final key = body.substring(0, colonIndex);
-      final qualifier = _qualifierForKey(qualifiers, key);
-      if (qualifier == null) {
-        return null;
-      }
-
+      recognizedQualifier = _qualifierForKey(
+        qualifiers,
+        body.substring(0, colonIndex),
+      );
+    }
+    if (recognizedQualifier != null) {
       if (relativeCaret <= colonIndex) {
         final fragment = body.substring(0, relativeCaret);
         return LdTypeaheadCompletionContext(
@@ -127,10 +135,36 @@ class LdTypeaheadCompletionContext {
         caret: safeCaret,
         fragment: fragment,
         isNegated: isNegated,
-        qualifier: qualifier,
+        qualifier: recognizedQualifier,
       );
     }
 
+    final triggerMatch = _findTriggerMatch(
+      text: text,
+      start: bodyOffset,
+      caret: safeCaret,
+      triggers: triggers,
+    );
+    if (triggerMatch != null) {
+      final fragment = text.substring(
+        triggerMatch.index + triggerMatch.character.length,
+        safeCaret,
+      );
+      return LdTypeaheadCompletionContext(
+        type: LdTypeaheadCompletionType.trigger,
+        start: triggerMatch.index,
+        end: bounds.end,
+        caret: safeCaret,
+        fragment: fragment,
+        isNegated: isNegated,
+        triggerCharacter: triggerMatch.character,
+        trigger: triggerMatch.trigger,
+      );
+    }
+
+    if (colonIndex > 0) {
+      return null;
+    }
     if (colonIndex == 0) {
       return null;
     }
@@ -169,6 +203,7 @@ List<LdTypeaheadSuggestionGroup> ldBuildTypeaheadSuggestionGroups({
   String freeTextGroupTitle = 'Suggestions',
   String? freeTextGroupHint,
   List<LdTypeaheadSuggestion> asyncValueSuggestions = const [],
+  List<LdTypeaheadSuggestionGroup> asyncTriggerGroups = const [],
 }) {
   if (context == null) return const [];
   final qualifierList = qualifiers.toList(growable: false);
@@ -245,7 +280,28 @@ List<LdTypeaheadSuggestionGroup> ldBuildTypeaheadSuggestionGroups({
       ];
 
     case LdTypeaheadCompletionType.trigger:
-      return const [];
+      final trigger = context.trigger;
+      if (trigger == null) return const [];
+      if (trigger.asyncSuggestionGroups != null) {
+        return List.unmodifiable(asyncTriggerGroups);
+      }
+      final fragment = context.fragment.toLowerCase();
+      final groups = <LdTypeaheadSuggestionGroup>[];
+      for (final group in trigger.suggestionGroups) {
+        final suggestions = group.suggestions.where((suggestion) {
+          if (fragment.isEmpty) return true;
+          return suggestion.searchableText.toLowerCase().contains(fragment);
+        }).toList(growable: false);
+        if (suggestions.isEmpty) continue;
+        groups.add(
+          LdTypeaheadSuggestionGroup(
+            title: group.title,
+            hint: group.hint,
+            suggestions: suggestions,
+          ),
+        );
+      }
+      return groups;
   }
 }
 
@@ -254,6 +310,69 @@ class _TokenBounds {
 
   final int start;
   final int end;
+}
+
+class _TriggerMatch {
+  const _TriggerMatch(this.trigger, this.character, this.index);
+
+  final LdTypeaheadTrigger trigger;
+  final String character;
+  final int index;
+}
+
+_TriggerMatch? _findTriggerMatch({
+  required String text,
+  required int start,
+  required int caret,
+  required Iterable<LdTypeaheadTrigger> triggers,
+}) {
+  if (caret <= start) return null;
+  final prefix = text.substring(start, caret);
+  _TriggerMatch? best;
+  for (final trigger in triggers) {
+    for (final character in trigger.characters) {
+      if (character.isEmpty || character.length > prefix.length) continue;
+      var searchEnd = prefix.length - character.length;
+      while (searchEnd >= 0) {
+        final localIndex = prefix.lastIndexOf(character, searchEnd);
+        if (localIndex < 0) break;
+        final absoluteIndex = start + localIndex;
+        if (_triggerAllowedAt(
+          text,
+          absoluteIndex,
+          trigger.constraint,
+        )) {
+          if (best == null ||
+              absoluteIndex > best.index ||
+              (absoluteIndex == best.index &&
+                  character.length > best.character.length)) {
+            best = _TriggerMatch(trigger, character, absoluteIndex);
+          }
+          break;
+        }
+        searchEnd = localIndex - 1;
+      }
+    }
+  }
+  return best;
+}
+
+bool _triggerAllowedAt(
+  String text,
+  int index,
+  LdTypeaheadTriggerConstraint constraint,
+) {
+  if (constraint == LdTypeaheadTriggerConstraint.none) return true;
+  if (index == 0) return true;
+  return !_isWordCharacter(text[index - 1]);
+}
+
+bool _isWordCharacter(String character) {
+  final code = character.codeUnitAt(0);
+  final isDigit = code >= 0x30 && code <= 0x39;
+  final isUnderscore = code == 0x5F;
+  final isLetter = character.toLowerCase() != character.toUpperCase();
+  return isDigit || isUnderscore || isLetter;
 }
 
 _TokenBounds? _findTokenBounds(String text, int caret) {

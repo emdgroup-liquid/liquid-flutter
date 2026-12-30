@@ -8,6 +8,7 @@ import 'suggestion.dart';
 class LdTypeaheadAsyncSuggestionState {
   const LdTypeaheadAsyncSuggestionState({
     this.suggestions = const [],
+    this.groups = const [],
     this.isLoading = false,
     this.error,
   });
@@ -16,6 +17,12 @@ class LdTypeaheadAsyncSuggestionState {
   ///
   /// Kept while a newer request is debouncing or revalidating.
   final List<LdTypeaheadSuggestion> suggestions;
+
+  /// Suggestion Groups from the most recent successful Trigger response.
+  ///
+  /// Kept while a newer request is debouncing or revalidating. Empty for flat
+  /// Suggestion sources.
+  final List<LdTypeaheadSuggestionGroup> groups;
 
   /// Whether a request is pending (debouncing or awaiting its source).
   final bool isLoading;
@@ -27,6 +34,16 @@ class LdTypeaheadAsyncSuggestionState {
   bool get hasError => error != null;
 
   static const empty = LdTypeaheadAsyncSuggestionState();
+}
+
+class _AsyncSuggestionsResult {
+  const _AsyncSuggestionsResult({
+    required this.suggestions,
+    this.groups = const [],
+  });
+
+  final List<LdTypeaheadSuggestion> suggestions;
+  final List<LdTypeaheadSuggestionGroup> groups;
 }
 
 /// Internal async Suggestion state controller with `LdSubmit`-like semantics.
@@ -54,7 +71,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
   bool _disposed = false;
   String? _requestKey;
   String? _requestFragment;
-  LdTypeaheadAsyncSuggestionSource? _loader;
+  Future<_AsyncSuggestionsResult> Function(String)? _loader;
 
   /// Key of the active request, or null when cleared.
   String? get requestKey => _requestKey;
@@ -77,11 +94,57 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     required String fragment,
     required LdTypeaheadAsyncSuggestionSource loader,
   }) {
+    _request(
+      key: key,
+      fragment: fragment,
+      loader: (fragment) async {
+        final suggestions = await loader(fragment);
+        return _AsyncSuggestionsResult(
+          suggestions: List.unmodifiable(suggestions),
+        );
+      },
+    );
+  }
+
+  /// Requests grouped Suggestions for [fragment] under [key] from [loader].
+  ///
+  /// Behaves like [request] but preserves Suggestion Group titles and hints
+  /// returned by a Trigger's async source.
+  void requestGroups({
+    required String key,
+    required String fragment,
+    required LdTypeaheadAsyncSuggestionGroupSource loader,
+  }) {
+    _request(
+      key: key,
+      fragment: fragment,
+      loader: (fragment) async {
+        final groups = List<LdTypeaheadSuggestionGroup>.unmodifiable(
+          await loader(fragment),
+        );
+        return _AsyncSuggestionsResult(
+          suggestions: List.unmodifiable(_flattenGroups(groups)),
+          groups: groups,
+        );
+      },
+    );
+  }
+
+  void _request({
+    required String key,
+    required String fragment,
+    required Future<_AsyncSuggestionsResult> Function(String) loader,
+  }) {
     if (_disposed) return;
     if (_requestKey == key && _requestFragment == fragment) return;
 
     final sameKey = _requestKey == key;
-    final staleSuggestions = sameKey ? _state.suggestions : const <LdTypeaheadSuggestion>[];
+    final staleSuggestions = sameKey
+        ? _state.suggestions
+        : const <LdTypeaheadSuggestion>[];
+    final staleGroups = sameKey
+        ? _state.groups
+        : const <LdTypeaheadSuggestionGroup>[];
     _debounceTimer?.cancel();
     final generation = ++_generation;
     _requestKey = key;
@@ -90,6 +153,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _setState(
       LdTypeaheadAsyncSuggestionState(
         suggestions: staleSuggestions,
+        groups: staleGroups,
         isLoading: true,
       ),
     );
@@ -106,14 +170,15 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
   Future<void> _run(
     int generation,
     String fragment,
-    LdTypeaheadAsyncSuggestionSource loader,
+    Future<_AsyncSuggestionsResult> Function(String) loader,
   ) async {
     try {
       final result = await loader(fragment);
       if (_disposed || generation != _generation) return;
       _setState(
         LdTypeaheadAsyncSuggestionState(
-          suggestions: List.unmodifiable(result),
+          suggestions: result.suggestions,
+          groups: result.groups,
           isLoading: false,
         ),
       );
@@ -122,6 +187,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
       _setState(
         LdTypeaheadAsyncSuggestionState(
           suggestions: _state.suggestions,
+          groups: _state.groups,
           isLoading: false,
           error: error,
         ),
@@ -141,6 +207,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _setState(
       LdTypeaheadAsyncSuggestionState(
         suggestions: _state.suggestions,
+        groups: _state.groups,
         isLoading: true,
       ),
     );
@@ -153,7 +220,8 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     if (_requestKey == null &&
         !_state.isLoading &&
         _state.error == null &&
-        _state.suggestions.isEmpty) {
+        _state.suggestions.isEmpty &&
+        _state.groups.isEmpty) {
       return;
     }
     _debounceTimer?.cancel();
@@ -180,4 +248,12 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _loader = null;
     super.dispose();
   }
+}
+
+List<LdTypeaheadSuggestion> _flattenGroups(
+  Iterable<LdTypeaheadSuggestionGroup> groups,
+) {
+  return [
+    for (final group in groups) ...group.suggestions,
+  ];
 }

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -16,22 +19,28 @@ typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
 /// receives both the raw [String] text and the parsed [LdQuery]. Core does not
 /// evaluate Queries against app data.
 ///
-/// While the field is focused, a field-anchored [LdTypeaheadMenu] suggests
-/// matching Qualifiers at fresh Tokens and their Values after `key:`. Values
-/// come from a Qualifier's static list filtered locally or from its async
-/// source, which receives the typed fragment and owns matching. Async requests
-/// debounce (~200 ms), cancel stale responses, keep the previous list visible
-/// while revalidating, and show a loading indicator plus an inline error with
-/// retry. Accepting a Qualifier inserts `key:` and immediately shows its
-/// Values; accepting a Value inserts `value ` and keeps the menu open for
-/// chaining. An optional component-level free-text Suggestion Group renders as
-/// a trailing group after matching Qualifiers and is hidden during an active
+/// While the field is focused, a [LdTypeaheadMenu] suggests matching
+/// Qualifiers at fresh Tokens and their Values after `key:`. Values come from a
+/// Qualifier's static list filtered locally or from its async source, which
+/// receives the typed fragment and owns matching. Async requests debounce
+/// (~200 ms), cancel stale responses, keep the previous list visible while
+/// revalidating, and show a loading indicator plus an inline error with retry.
+/// Accepting a Qualifier inserts `key:` and immediately shows its Values;
+/// accepting a Value inserts `value ` and keeps the menu open for chaining.
+/// An optional component-level free-text Suggestion Group renders as a
+/// trailing group after matching Qualifiers and is hidden during an active
 /// Qualifier context.
+///
+/// Inline [triggers] (for example `@`, `/`, or `#`) open a caret-anchored
+/// Suggestion Menu positioned from the caret's line box. Accepting a Trigger
+/// Suggestion inserts its formatted text plus a trailing space and closes the
+/// menu; deleting the Trigger closes the menu and Backspace edits normally.
 class LdTypeahead extends StatefulWidget {
   const LdTypeahead({
     super.key,
     this.controller,
     this.qualifiers,
+    this.triggers,
     this.hint = '',
     this.label,
     this.onChanged,
@@ -67,6 +76,12 @@ class LdTypeahead extends StatefulWidget {
   /// When non-null this list is assigned to the active controller. When null
   /// an external controller keeps its own qualifiers.
   final List<LdTypeaheadQualifier>? qualifiers;
+
+  /// Inline Triggers that open a caret-anchored Suggestion Menu.
+  ///
+  /// When non-null this list is assigned to the active controller. When null
+  /// an external controller keeps its own triggers.
+  final List<LdTypeaheadTrigger>? triggers;
 
   final String hint;
   final String? label;
@@ -161,9 +176,14 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       if (qualifiers != null) {
         _controller.qualifiers = qualifiers;
       }
+      final triggers = widget.triggers;
+      if (triggers != null) {
+        _controller.triggers = triggers;
+      }
     } else {
       _controller = LdQueryEditingController(
         qualifiers: widget.qualifiers ?? const [],
+        triggers: widget.triggers ?? const [],
       );
       _ownsController = true;
     }
@@ -217,6 +237,14 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         _ownsController &&
         oldWidget.qualifiers != null) {
       _controller.qualifiers = const [];
+    }
+    final triggers = widget.triggers;
+    if (triggers != null && triggers != oldWidget.triggers) {
+      _controller.triggers = triggers;
+    } else if (triggers == null &&
+        _ownsController &&
+        oldWidget.triggers != null) {
+      _controller.triggers = const [];
     }
     if (widget.qualifierGroupTitle != oldWidget.qualifierGroupTitle ||
         widget.qualifierGroupHint != oldWidget.qualifierGroupHint ||
@@ -290,16 +318,19 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         ? selection.extentOffset.clamp(0, text.length)
         : text.length;
     final qualifiers = _controller.qualifiers;
+    final triggers = _controller.triggers;
     final context = LdTypeaheadCompletionContext.resolve(
       text: text,
       caret: caret,
       qualifiers: qualifiers,
+      triggers: triggers,
     );
 
     final freeTextSource = widget.freeTextSuggestions;
     String? asyncKey;
     String? asyncFragment;
     LdTypeaheadAsyncSuggestionSource? asyncLoader;
+    LdTypeaheadAsyncSuggestionGroupSource? asyncGroupLoader;
     if (context != null) {
       switch (context.type) {
         case LdTypeaheadCompletionType.qualifier:
@@ -317,26 +348,42 @@ class _LdTypeaheadState extends State<LdTypeahead> {
             asyncLoader = source;
           }
         case LdTypeaheadCompletionType.trigger:
-          break;
+          final trigger = context.trigger;
+          final source = trigger?.asyncSuggestionGroups;
+          if (trigger != null && source != null) {
+            asyncKey =
+                'trigger:${trigger.characters.join('|')}:${context.triggerCharacter}';
+            asyncFragment = context.fragment;
+            asyncGroupLoader = source;
+          }
       }
     }
 
-    if (asyncLoader != null &&
+    final hasAsyncRequest =
         asyncKey != null &&
         asyncFragment != null &&
-        _focusNode.hasFocus &&
-        !widget.disabled) {
-      _asyncSuggestionsController.request(
-        key: asyncKey,
-        fragment: asyncFragment,
-        loader: asyncLoader,
-      );
+        (asyncLoader != null || asyncGroupLoader != null);
+    if (hasAsyncRequest && _focusNode.hasFocus && !widget.disabled) {
+      if (asyncGroupLoader != null) {
+        _asyncSuggestionsController.requestGroups(
+          key: asyncKey,
+          fragment: asyncFragment,
+          loader: asyncGroupLoader,
+        );
+      } else {
+        _asyncSuggestionsController.request(
+          key: asyncKey,
+          fragment: asyncFragment,
+          loader: asyncLoader!,
+        );
+      }
     } else {
       _asyncSuggestionsController.clear();
     }
 
     final asyncState = _asyncSuggestionsController.state;
-    final usesAsync = asyncKey != null &&
+    final usesAsync =
+        asyncKey != null &&
         asyncFragment != null &&
         _asyncSuggestionsController.isActiveFor(
           key: asyncKey,
@@ -346,7 +393,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     final asyncSuggestions = usesAsync
         ? asyncState.suggestions
         : const <LdTypeaheadSuggestion>[];
-    final showFreeText = context?.type == LdTypeaheadCompletionType.qualifier &&
+    final showFreeText =
+        context?.type == LdTypeaheadCompletionType.qualifier &&
         freeTextSource != null &&
         usesAsync;
     final groups = ldBuildTypeaheadSuggestionGroups(
@@ -362,6 +410,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
           context?.type == LdTypeaheadCompletionType.qualifierValue &&
                   usesAsync
               ? asyncSuggestions
+              : const [],
+      asyncTriggerGroups:
+          context?.type == LdTypeaheadCompletionType.trigger && usesAsync
+              ? asyncState.groups
               : const [],
     );
     final count = ldFlattenTypeaheadSuggestions(groups).length;
@@ -408,6 +460,18 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       }
       _overlayEntry!.markNeedsBuild();
     }
+    _scheduleAnchorRectSync();
+  }
+
+  void _scheduleAnchorRectSync() {
+    if (_context?.type != LdTypeaheadCompletionType.trigger) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _overlayEntry == null) return;
+      final rect = _computeAnchorRect();
+      if (rect != null) {
+        _anchorRectNotifier.value = rect;
+      }
+    });
   }
 
   void _closeOverlay() {
@@ -417,18 +481,81 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     entry.remove();
   }
 
+  LdSuggestionAnchor get _anchorMode {
+    return _context?.type == LdTypeaheadCompletionType.trigger
+        ? LdSuggestionAnchor.caret
+        : LdSuggestionAnchor.field;
+  }
+
   Rect? _computeAnchorRect() {
+    if (_anchorMode == LdSuggestionAnchor.caret) {
+      final caretRect = _computeCaretRect();
+      if (caretRect != null) return caretRect;
+    }
     final box = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
     return ldRectInOverlay(context, box);
+  }
+
+  Rect? _computeCaretRect() {
+    final editable = _findRenderEditable(
+      _anchorKey.currentContext?.findRenderObject(),
+    );
+    if (editable == null || !editable.hasSize) return null;
+    final text = _controller.text;
+    final selection = _controller.selection;
+    final caret = (selection.isValid ? selection.extentOffset : text.length)
+        .clamp(0, text.length);
+    final local = editable.getLocalRectForCaret(TextPosition(offset: caret));
+    final overlay = Overlay.maybeOf(context);
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null) return null;
+    final topLeft = editable.localToGlobal(local.topLeft, ancestor: overlayBox);
+    return Rect.fromLTWH(topLeft.dx, topLeft.dy, local.width, local.height);
+  }
+
+  LdSuggestionMenuPosition _caretPosition(
+    BuildContext overlayContext,
+    Rect caretRect,
+  ) {
+    final screenWidth = MediaQuery.maybeOf(overlayContext)?.size.width ?? 360.0;
+    const margin = 8.0;
+    final maxWidth = math.max(120.0, screenWidth - 2 * margin);
+    final box = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
+    final fieldWidth = box != null && box.hasSize ? box.size.width : 320.0;
+    final width = math.min(
+      fieldWidth.clamp(200.0, 320.0).toDouble(),
+      maxWidth,
+    );
+    final maxLeft = math.max(margin, screenWidth - width - margin);
+    final left = math.max(margin, math.min(caretRect.left, maxLeft));
+    return LdSuggestionMenuPosition.caret(
+      caretRect: caretRect,
+      width: width,
+      left: left,
+    );
+  }
+
+  RenderEditable? _findRenderEditable(RenderObject? root) {
+    if (root == null) return null;
+    if (root is RenderEditable) return root;
+    RenderEditable? found;
+    root.visitChildren((child) {
+      found ??= _findRenderEditable(child);
+    });
+    return found;
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
     final asyncState = _asyncSuggestionsController.state;
     final showsError = _usesAsyncSuggestions && asyncState.hasError;
     final showsLoading = _usesAsyncSuggestions && asyncState.isLoading;
+    final caretAnchor = _anchorMode == LdSuggestionAnchor.caret;
     return LdSuggestionOverlay(
       anchorRectListenable: _anchorRectNotifier,
-      anchor: LdSuggestionAnchor.field,
+      anchor: _anchorMode,
+      positionBuilder: caretAnchor
+          ? (context, caretRect) => _caretPosition(context, caretRect)
+          : null,
       onBarrierDismiss: _dismissMenu,
       suggestionsFocusNode: _suggestionsFocusNode,
       builder: (context) => TextFieldTapRegion(
@@ -521,7 +648,14 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         replacement =
             '${context.isNegated ? '-' : ''}${qualifier.id}:${LdQuery.serializeValue(rawValue)} ';
       case LdTypeaheadCompletionType.trigger:
-        return;
+        final trigger = context.trigger;
+        final character = context.triggerCharacter;
+        if (trigger == null || character == null) return;
+        final formatted = trigger.formatSuggestion(suggestion, character);
+        final trimmed = formatted.trimRight();
+        if (trimmed.isEmpty) return;
+        replacement = '$trimmed ';
+        dismissAfterAccept = true;
     }
     final newText = text.replaceRange(rangeStart, rangeEnd, replacement);
     final caret = rangeStart + replacement.length;
