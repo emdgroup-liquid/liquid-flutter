@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) {
   return LdThemeProvider(
-    theme: LdTheme(),
+    theme: LdTheme()..platform = LdPlatform.macos,
     child: MaterialApp(
       localizationsDelegates: liquidLocalizationsDelegates,
       home: Scaffold(

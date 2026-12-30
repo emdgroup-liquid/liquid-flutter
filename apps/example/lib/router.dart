@@ -54,6 +54,7 @@ import 'package:liquid/demos/theme.dart';
 import 'package:liquid/demos/typeahead/issue_filter_demo.dart';
 import 'package:liquid/demos/typeahead/markdown_mention_demo.dart';
 import 'package:liquid/demos/typeahead/mention_demo.dart';
+import 'package:liquid/demos/typeahead/mobile_keyboard_demo.dart';
 import 'package:liquid/demos/typography_documentation.dart';
 import 'package:liquid/home.dart';
 import 'package:liquid/log/log_demo.dart';
@@ -224,6 +225,11 @@ class AppRouter {
             path: "/typeahead/markdown-mention",
             pageBuilder: (context, state) =>
                 NoTransitionPage<void>(key: state.pageKey, child: const MarkdownMentionDemo()),
+          ),
+          GoRoute(
+            path: "/typeahead/mobile-keyboard",
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const MobileKeyboardDemo()),
           ),
           GoRoute(
             path: "/patterns/monkey",

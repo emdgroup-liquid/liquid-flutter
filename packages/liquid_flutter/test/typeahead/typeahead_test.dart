@@ -7,7 +7,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 
 Widget _wrap(Widget child, {LdTheme? theme}) {
   return LdThemeProvider(
-    theme: theme ?? LdTheme(),
+    theme: theme ?? (LdTheme()..platform = LdPlatform.macos),
     child: MaterialApp(
       localizationsDelegates: liquidLocalizationsDelegates,
       home: Scaffold(

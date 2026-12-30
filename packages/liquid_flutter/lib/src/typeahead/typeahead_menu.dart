@@ -21,6 +21,11 @@ List<LdTypeaheadSuggestion> ldFlattenTypeaheadSuggestions(
 /// Optional loading and inline error rows (with retry) support async sources
 /// while keeping Suggestions usable.
 class LdTypeaheadMenu extends StatefulWidget {
+  /// Maximum height of the compact keyboard-anchored Suggestion card.
+  ///
+  /// Sized to show about four Suggestion rows before scrolling.
+  static const double keyboardMaxHeight = 240;
+
   const LdTypeaheadMenu({
     super.key,
     required this.groups,
@@ -33,6 +38,7 @@ class LdTypeaheadMenu extends StatefulWidget {
     this.onRetry,
     this.loadingLabel = 'Loading suggestions',
     this.retryLabel = 'Retry',
+    this.hintHeader,
     this.maxHeight = LdSuggestionMenu.defaultMaxHeight,
     this.padding = EdgeInsets.zero,
   });
@@ -69,6 +75,10 @@ class LdTypeaheadMenu extends StatefulWidget {
 
   /// Label of the inline error retry action.
   final String retryLabel;
+
+  /// Optional hint header rendered above the menu content, for example
+  /// `Tagging friends...` on the keyboard-anchored card.
+  final String? hintHeader;
 
   /// Maximum menu height.
   final double maxHeight;
@@ -140,6 +150,9 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
       child: LdSuggestionMenu(
         maxHeight: widget.maxHeight,
         padding: widget.padding,
+        header: widget.hintHeader == null
+            ? null
+            : _KeyboardHintHeader(hint: widget.hintHeader!),
         child: SingleChildScrollView(
           primary: false,
           child: Column(
@@ -240,6 +253,38 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
       );
     }
     return children;
+  }
+}
+
+class _KeyboardHintHeader extends StatelessWidget {
+  const _KeyboardHintHeader({required this.hint});
+
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final horizontal = theme.paddingSize(size: LdSize.m);
+    final vertical = theme.paddingSize(size: LdSize.s);
+    return Container(
+      key: const ValueKey('typeaheadKeyboardHintHeader'),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        horizontal,
+        vertical,
+        horizontal,
+        vertical,
+      ),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: theme.border, width: theme.borderWidth),
+        ),
+      ),
+      child: LdText.ls(
+        hint,
+        color: theme.textMuted,
+      ),
+    );
   }
 }
 
@@ -403,6 +448,7 @@ class _SuggestionRow extends StatelessWidget {
                     theme,
                     LdTextType.paragraph,
                     LdSize.s,
+                    lineHeight: 1.5,
                     color: theme.textMuted,
                   ),
                 ),

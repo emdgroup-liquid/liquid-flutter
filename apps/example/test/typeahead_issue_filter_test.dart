@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 Widget _app(Widget child) {
   return LdThemeProvider(
-    theme: LdTheme(),
+    theme: LdTheme()..platform = LdPlatform.macos,
     child: MaterialApp(
       localizationsDelegates: liquidLocalizationsDelegates,
       supportedLocales: LiquidLocalizations.supportedLocales,

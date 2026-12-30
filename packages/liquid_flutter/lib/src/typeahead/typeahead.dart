@@ -11,6 +11,25 @@ import 'async_suggestions.dart';
 /// [LdQuery].
 typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
 
+/// Anchor mode for the [LdTypeahead] Suggestion Menu.
+enum LdTypeaheadAnchor {
+  /// Selects the anchor by completion context and viewport.
+  ///
+  /// On mobile platforms the Suggestion Menu renders as a floating card above
+  /// the soft keyboard. On desktop, inline Triggers anchor to the caret and
+  /// Qualifier contexts anchor below the field.
+  auto,
+
+  /// Positions the Suggestion Menu below the field.
+  field,
+
+  /// Positions the Suggestion Menu from the caret's line box.
+  caret,
+
+  /// Positions the Suggestion Menu as a floating card above the soft keyboard.
+  keyboard,
+}
+
 /// A token-aware Typeahead field built on [LdInput] and
 /// [LdQueryEditingController].
 ///
@@ -35,6 +54,12 @@ typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
 /// Suggestion Menu positioned from the caret's line box. Accepting a Trigger
 /// Suggestion inserts its formatted text plus a trailing space and closes the
 /// menu; deleting the Trigger closes the menu and Backspace edits normally.
+///
+/// [anchor] defaults to [LdTypeaheadAnchor.auto], which anchors to the soft
+/// keyboard as a compact floating card on mobile, to the caret for inline
+/// Triggers on desktop, and below the field for desktop Qualifiers. Hosts can
+/// force [LdTypeaheadAnchor.field], [LdTypeaheadAnchor.caret], or
+/// [LdTypeaheadAnchor.keyboard].
 class LdTypeahead extends StatefulWidget {
   const LdTypeahead({
     super.key,
@@ -66,6 +91,8 @@ class LdTypeahead extends StatefulWidget {
     this.freeTextSuggestions,
     this.freeTextGroupTitle = 'Suggestions',
     this.freeTextGroupHint,
+    this.anchor = LdTypeaheadAnchor.auto,
+    this.keyboardHintHeader,
   });
 
   /// Optional external controller. When omitted the field creates and owns one.
@@ -130,6 +157,20 @@ class LdTypeahead extends StatefulWidget {
 
   /// Optional hint header of the Free text Suggestion Group.
   final String? freeTextGroupHint;
+
+  /// Anchor mode for the Suggestion Menu.
+  ///
+  /// Defaults to [LdTypeaheadAnchor.auto], which selects by completion context
+  /// and viewport: keyboard-anchored on mobile, caret-anchored for inline
+  /// Triggers on desktop, and field-anchored for Qualifiers on desktop. Set
+  /// [LdTypeaheadAnchor.field], [LdTypeaheadAnchor.caret], or
+  /// [LdTypeaheadAnchor.keyboard] to override the automatic choice.
+  final LdTypeaheadAnchor anchor;
+
+  /// Optional hint header shown above the keyboard-anchored Suggestion card.
+  ///
+  /// Ignored for other anchor modes.
+  final String? keyboardHintHeader;
 
   @override
   State<LdTypeahead> createState() => _LdTypeaheadState();
@@ -252,6 +293,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         widget.freeTextGroupTitle != oldWidget.freeTextGroupTitle ||
         widget.freeTextGroupHint != oldWidget.freeTextGroupHint) {
       _recomputeCompletion(resetHighlight: true);
+    }
+    if (widget.anchor != oldWidget.anchor ||
+        widget.keyboardHintHeader != oldWidget.keyboardHintHeader) {
+      _syncOverlay();
     }
   }
 
@@ -464,7 +509,7 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   }
 
   void _scheduleAnchorRectSync() {
-    if (_context?.type != LdTypeaheadCompletionType.trigger) return;
+    if (_anchorMode != LdSuggestionAnchor.caret) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _overlayEntry == null) return;
       final rect = _computeAnchorRect();
@@ -482,9 +527,20 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   }
 
   LdSuggestionAnchor get _anchorMode {
-    return _context?.type == LdTypeaheadCompletionType.trigger
-        ? LdSuggestionAnchor.caret
-        : LdSuggestionAnchor.field;
+    switch (widget.anchor) {
+      case LdTypeaheadAnchor.auto:
+        final mobile = LdTheme.maybeOf(context)?.platform.isMobile ?? false;
+        if (mobile) return LdSuggestionAnchor.keyboard;
+        return _context?.type == LdTypeaheadCompletionType.trigger
+            ? LdSuggestionAnchor.caret
+            : LdSuggestionAnchor.field;
+      case LdTypeaheadAnchor.field:
+        return LdSuggestionAnchor.field;
+      case LdTypeaheadAnchor.caret:
+        return LdSuggestionAnchor.caret;
+      case LdTypeaheadAnchor.keyboard:
+        return LdSuggestionAnchor.keyboard;
+    }
   }
 
   Rect? _computeAnchorRect() {
@@ -549,13 +605,19 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     final asyncState = _asyncSuggestionsController.state;
     final showsError = _usesAsyncSuggestions && asyncState.hasError;
     final showsLoading = _usesAsyncSuggestions && asyncState.isLoading;
-    final caretAnchor = _anchorMode == LdSuggestionAnchor.caret;
+    final anchor = _anchorMode;
+    final caretAnchor = anchor == LdSuggestionAnchor.caret;
+    final keyboardAnchor = anchor == LdSuggestionAnchor.keyboard;
+    final maxHeight = keyboardAnchor
+        ? LdTypeaheadMenu.keyboardMaxHeight
+        : LdSuggestionMenu.defaultMaxHeight;
     return LdSuggestionOverlay(
       anchorRectListenable: _anchorRectNotifier,
-      anchor: _anchorMode,
+      anchor: anchor,
       positionBuilder: caretAnchor
           ? (context, caretRect) => _caretPosition(context, caretRect)
           : null,
+      maxHeight: maxHeight,
       onBarrierDismiss: _dismissMenu,
       suggestionsFocusNode: _suggestionsFocusNode,
       builder: (context) => TextFieldTapRegion(
@@ -565,6 +627,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
           isLoading: showsLoading,
           errorMessage: showsError ? 'Could not load suggestions' : null,
           onRetry: showsError ? _retryAsyncSuggestions : null,
+          hintHeader: keyboardAnchor ? widget.keyboardHintHeader : null,
+          maxHeight: maxHeight,
           onSuggestionAccepted: _acceptSuggestion,
           onSuggestionHighlighted: _setHighlighted,
           onClose: _dismissMenu,

@@ -65,6 +65,36 @@ void main() {
       expect(accepted.map((s) => s.title), ['Alice']);
     });
 
+    testWidgets('renders an optional hint header above the menu content', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 320,
+            child: LdTypeaheadMenu(
+              hintHeader: 'Tagging friends...',
+              groups: const [
+                LdTypeaheadSuggestionGroup(
+                  title: 'People',
+                  suggestions: [LdTypeaheadSuggestion(title: 'Alice')],
+                ),
+              ],
+              highlightedIndex: 0,
+              onSuggestionAccepted: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('typeaheadKeyboardHintHeader')),
+        findsOneWidget,
+      );
+      expect(find.text('Tagging friends...'), findsOneWidget);
+      expect(find.text('People'), findsOneWidget);
+      expect(find.text('Alice'), findsOneWidget);
+    });
+
     testWidgets('uses a custom row builder when provided', (tester) async {
       final highlighted = <bool>[];
       await tester.pumpWidget(
