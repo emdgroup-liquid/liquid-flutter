@@ -264,6 +264,7 @@ void _collectInlineRanges(
   int baseOffset,
   List<_MarkdownRange> excluded,
   List<_MarkdownRange> delimiters,
+  List<_MarkdownRange> openingUnderscoreDelimiters,
 ) {
   var cursor = 0;
   while (cursor < segment.length) {
@@ -296,7 +297,9 @@ void _collectInlineRanges(
       final absStart = baseOffset + underscore.start;
       final delimiter = underscore.delimiterLength;
       final matchLength = underscore.end - underscore.start;
-      delimiters.add(_MarkdownRange(absStart, absStart + delimiter));
+      final opening = _MarkdownRange(absStart, absStart + delimiter);
+      delimiters.add(opening);
+      openingUnderscoreDelimiters.add(opening);
       delimiters.add(
         _MarkdownRange(
           absStart + matchLength - delimiter,
@@ -310,6 +313,7 @@ void _collectInlineRanges(
         baseOffset + innerStart,
         excluded,
         delimiters,
+        openingUnderscoreDelimiters,
       );
       cursor = underscore.end;
       continue;
@@ -342,6 +346,7 @@ void _collectInlineRanges(
           absStart + delimiter.length,
           excluded,
           delimiters,
+          openingUnderscoreDelimiters,
         );
     }
     cursor = earliestStart + matchLength;
@@ -464,6 +469,7 @@ List<LdMarkdownTriggerMention> ldScanMarkdownTriggerMentions(
         !_tableRowPattern.hasMatch(line)) {
       final excluded = <_MarkdownRange>[];
       final delimiters = <_MarkdownRange>[];
+      final openingUnderscoreDelimiters = <_MarkdownRange>[];
       final headingMatch = _headingMarkerPattern.firstMatch(line);
       if (headingMatch != null) {
         final marker = headingMatch.group(1)!;
@@ -472,7 +478,13 @@ List<LdMarkdownTriggerMention> ldScanMarkdownTriggerMentions(
           _MarkdownRange(lineStart + markerStart, lineStart + headingMatch.end),
         );
       }
-      _collectInlineRanges(line, lineStart, excluded, delimiters);
+      _collectInlineRanges(
+        line,
+        lineStart,
+        excluded,
+        delimiters,
+        openingUnderscoreDelimiters,
+      );
       final blocked = [...excluded, ...delimiters]
         ..sort((a, b) => a.start.compareTo(b.start));
 
@@ -509,7 +521,10 @@ List<LdMarkdownTriggerMention> ldScanMarkdownTriggerMentions(
           final delimiterBefore =
               i > 0 &&
               line[i - 1] == '_' &&
-              _inLocalRanges(lineStart + i - 1, delimiters);
+              _inLocalRanges(
+                lineStart + i - 1,
+                openingUnderscoreDelimiters,
+              );
           if (allowedByConstraint || delimiterBefore) {
             var end = i + matchedCharacter!.length;
             while (end < line.length &&

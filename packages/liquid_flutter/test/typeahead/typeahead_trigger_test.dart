@@ -414,6 +414,47 @@ void main() {
       expect(find.byType(LdTypeaheadMenu), findsNothing);
     });
 
+    testWidgets('deleting the trigger closes the menu even when Qualifiers are configured', (
+      tester,
+    ) async {
+      final trigger = _mentionTrigger();
+      const qualifiers = [
+        LdTypeaheadQualifier(id: 'state', label: 'State'),
+      ];
+      final controller = LdQueryEditingController(
+        qualifiers: qualifiers,
+        triggers: [trigger],
+      );
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Mention someone',
+            controller: controller,
+            qualifiers: qualifiers,
+            triggers: [trigger],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '@');
+      await tester.pumpAndSettle();
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+      expect(find.text('People'), findsOneWidget);
+      expect(find.text('State'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, '');
+      expect(find.byType(LdTypeaheadMenu), findsNothing);
+
+      // Normal fresh-token Qualifier completion still works afterwards.
+      await tester.enterText(find.byType(TextField), 'sta');
+      await tester.pumpAndSettle();
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+      expect(find.text('State'), findsOneWidget);
+    });
+
     testWidgets('arrow/Tab navigation scrolls the selected row into view, Enter accepts, and Esc closes', (
       tester,
     ) async {

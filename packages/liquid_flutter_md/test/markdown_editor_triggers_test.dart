@@ -573,6 +573,58 @@ void main() {
     );
 
     testWidgets(
+      'word-start constraint applies after a closing underscore emphasis delimiter',
+      (tester) async {
+        final trigger = _mentionTrigger();
+        final closing = LdMarkdownEditingController(
+          text: '_foo_@bar',
+          triggers: [trigger],
+        );
+        addTearDown(closing.dispose);
+        final opening = LdMarkdownEditingController(
+          text: '_@design_',
+          triggers: [trigger],
+        );
+        addTearDown(opening.dispose);
+
+        late TextSpan closingSpan;
+        late TextSpan openingSpan;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                closingSpan = closing.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                openingSpan = opening.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(
+          closing.query.tokens.where((token) => token.isTriggerMention),
+          isEmpty,
+        );
+        expect(_flattenSpan(closingSpan), '_foo_@bar');
+        final mentions = opening.query.tokens
+            .where((token) => token.isTriggerMention)
+            .map((token) => token.raw)
+            .toList();
+        expect(mentions, ['@design']);
+        expect(_flattenSpan(openingSpan), '_@design_');
+      },
+    );
+
+    testWidgets(
       'query tokenizes trigger mentions Markdown-aware and excludes code, links, images, fences, and tables',
       (tester) async {
         final controller = LdMarkdownEditingController(

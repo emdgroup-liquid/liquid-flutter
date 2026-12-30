@@ -400,7 +400,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       _lastText = text;
       _isDismissed = false;
     }
-    _recomputeCompletion(resetHighlight: textChanged);
+    _recomputeCompletion(
+      resetHighlight: textChanged,
+      textChanged: textChanged,
+    );
   }
 
   void _handleFocusChanged() {
@@ -419,7 +422,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     _recomputeCompletion();
   }
 
-  void _recomputeCompletion({bool resetHighlight = false}) {
+  void _recomputeCompletion({
+    bool resetHighlight = false,
+    bool textChanged = false,
+  }) {
     final text = _controller.text;
     final selection = _controller.selection;
     final caret = selection.isValid
@@ -427,12 +433,18 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         : text.length;
     final qualifiers = _controller.qualifiers;
     final triggers = _controller.triggers;
+    final previousContext = _context;
     final context = LdTypeaheadCompletionContext.resolve(
       text: text,
       caret: caret,
       qualifiers: qualifiers,
       triggers: triggers,
     );
+    if (textChanged &&
+        previousContext?.type == LdTypeaheadCompletionType.trigger &&
+        context?.type != LdTypeaheadCompletionType.trigger) {
+      _isDismissed = true;
+    }
 
     final freeTextSource = widget.freeTextSuggestions;
     String? asyncKey;
