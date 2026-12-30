@@ -18,6 +18,8 @@ List<LdTypeaheadSuggestion> ldFlattenTypeaheadSuggestions(
 /// surface. Each Suggestion supports a leading widget, title, subtitle,
 /// trailing widget (such as a badge), and a custom row builder. The highlighted
 /// Suggestion is scrolled into view whenever [highlightedIndex] changes.
+/// Optional loading and inline error rows (with retry) support async sources
+/// while keeping Suggestions usable.
 class LdTypeaheadMenu extends StatefulWidget {
   const LdTypeaheadMenu({
     super.key,
@@ -26,6 +28,11 @@ class LdTypeaheadMenu extends StatefulWidget {
     required this.onSuggestionAccepted,
     this.onClose,
     this.onSuggestionHighlighted,
+    this.isLoading = false,
+    this.errorMessage,
+    this.onRetry,
+    this.loadingLabel = 'Loading suggestions',
+    this.retryLabel = 'Retry',
     this.maxHeight = LdSuggestionMenu.defaultMaxHeight,
     this.padding = EdgeInsets.zero,
   });
@@ -44,6 +51,24 @@ class LdTypeaheadMenu extends StatefulWidget {
 
   /// Called when the pointer hovers a Suggestion.
   final ValueChanged<int>? onSuggestionHighlighted;
+
+  /// Whether an async Suggestion request is pending.
+  ///
+  /// Shows a loading indicator while any stale or matching Suggestions remain
+  /// visible and usable.
+  final bool isLoading;
+
+  /// Inline error message shown when an async Suggestion request failed.
+  final String? errorMessage;
+
+  /// Called when the inline error's retry action is pressed.
+  final VoidCallback? onRetry;
+
+  /// Label of the loading indicator row.
+  final String loadingLabel;
+
+  /// Label of the inline error retry action.
+  final String retryLabel;
 
   /// Maximum menu height.
   final double maxHeight;
@@ -129,6 +154,53 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
 
   List<Widget> _buildGroupChildren(BuildContext context) {
     final children = <Widget>[];
+    final theme = LdTheme.of(context, listen: true);
+    if (widget.errorMessage != null) {
+      children.add(
+        _StatusRow(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: LdText.ps(
+                  widget.errorMessage!,
+                  color: theme.errorColor,
+                ),
+              ),
+              if (widget.onRetry != null) ...[
+                ldHSpacerM,
+                LdButton.vague(
+                  size: LdSize.s,
+                  noFocusOnTap: true,
+                  onPressed: () => widget.onRetry!(),
+                  child: Text(widget.retryLabel),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    if (widget.isLoading) {
+      children.add(
+        _StatusRow(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const LdLoader(size: 16, neutral: true),
+              ldHSpacerM,
+              Expanded(
+                child: LdText.ps(
+                  widget.loadingLabel,
+                  color: theme.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     var flatIndex = 0;
     for (var groupIndex = 0; groupIndex < widget.groups.length; groupIndex++) {
       final group = widget.groups[groupIndex];
@@ -168,6 +240,29 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
       );
     }
     return children;
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({
+    required this.child,
+    this.liveRegion = false,
+  });
+
+  final Widget child;
+  final bool liveRegion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Semantics(
+      container: true,
+      liveRegion: liveRegion,
+      child: Padding(
+        padding: theme.balPad(LdSize.m),
+        child: child,
+      ),
+    );
   }
 }
 

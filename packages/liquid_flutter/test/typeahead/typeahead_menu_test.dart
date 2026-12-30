@@ -160,6 +160,69 @@ void main() {
       expect(rowRect.bottom, lessThanOrEqualTo(menuRect.bottom));
     });
 
+    testWidgets('shows a loading indicator while keeping stale suggestions visible', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 320,
+            child: LdTypeaheadMenu(
+              groups: const [
+                LdTypeaheadSuggestionGroup(
+                  title: 'Label',
+                  suggestions: [LdTypeaheadSuggestion(title: 'Open')],
+                ),
+              ],
+              highlightedIndex: 0,
+              isLoading: true,
+              onSuggestionAccepted: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(LdLoader), findsOneWidget);
+      expect(find.text('Loading suggestions'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('shows an inline error with a retry action that keeps the menu usable', (tester) async {
+      var retries = 0;
+      var accepted = <String>[];
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 320,
+            child: LdTypeaheadMenu(
+              groups: const [
+                LdTypeaheadSuggestionGroup(
+                  title: 'Label',
+                  suggestions: [LdTypeaheadSuggestion(title: 'Open')],
+                ),
+              ],
+              highlightedIndex: 0,
+              errorMessage: 'Could not load suggestions',
+              onRetry: () => retries++,
+              onSuggestionAccepted: (suggestion) => accepted.add(suggestion.title),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load suggestions'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(retries, 1);
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(accepted, ['Open']);
+    });
+
     testWidgets('exposes Suggestions, Suggestion Groups, selection, accept and close semantics', (tester) async {
       final semantics = tester.ensureSemantics();
       var closed = 0;

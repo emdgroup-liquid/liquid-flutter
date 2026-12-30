@@ -27,6 +27,7 @@ class LdTypeaheadQualifier {
     this.icon,
     this.hint,
     this.valueSuggestions = const [],
+    this.asyncValueSuggestions,
     this.valueParser,
     this.valueFormatter,
     this.multiple = true,
@@ -52,6 +53,14 @@ class LdTypeaheadQualifier {
 
   /// Static Value Suggestions filtered locally by the typed Value fragment.
   final List<LdTypeaheadSuggestion> valueSuggestions;
+
+  /// Async Value Suggestions source that receives the typed Value fragment.
+  ///
+  /// The source owns matching: returned Suggestions are shown as-is. When
+  /// provided this takes precedence over [valueSuggestions]. Requests are
+  /// debounced (~200 ms), stale requests are ignored, the previous list stays
+  /// visible while revalidating, and failures show an inline error with retry.
+  final LdTypeaheadAsyncSuggestionSource? asyncValueSuggestions;
 
   /// Optional mapper from the raw Value string to an opaque typed Value.
   final LdTypeaheadValueParser? valueParser;

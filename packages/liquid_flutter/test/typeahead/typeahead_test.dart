@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -534,6 +536,355 @@ void main() {
       expect(token.kind, LdQueryTokenKind.qualifier);
       expect(token.rawValue, 'good first issue');
       expect(token.value, const _Label('good first issue'));
+    });
+  });
+  group('LdTypeahead async suggestions and free-text group', () {
+    List<LdTypeaheadQualifier> qualifiersWithAsyncLabel(
+      LdTypeaheadAsyncSuggestionSource labelSource,
+    ) {
+      return [
+        const LdTypeaheadQualifier(
+          id: 'is',
+          label: 'Is',
+          valueSuggestions: [
+            LdTypeaheadSuggestion(title: 'Issue', value: 'issue'),
+            LdTypeaheadSuggestion(title: 'Pull request', value: 'pr'),
+          ],
+        ),
+        const LdTypeaheadQualifier(
+          id: 'state',
+          label: 'State',
+          valueSuggestions: [
+            LdTypeaheadSuggestion(title: 'Open', value: 'open'),
+            LdTypeaheadSuggestion(title: 'Closed', value: 'closed'),
+          ],
+        ),
+        LdTypeaheadQualifier(
+          id: 'label',
+          label: 'Label',
+          hint: 'Pick a label',
+          asyncValueSuggestions: labelSource,
+        ),
+      ];
+    }
+
+    testWidgets('filters static Values locally for state:op without calling async sources', (tester) async {
+      final labelCalls = <String>[];
+      final qualifiers = qualifiersWithAsyncLabel((fragment) async {
+        labelCalls.add(fragment);
+        return const [];
+      });
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'state:op');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.text('Closed'), findsNothing);
+      expect(find.byType(LdLoader), findsNothing);
+      expect(labelCalls, isEmpty);
+    });
+
+    testWidgets('debounces async Value requests by ~200 ms, shows loading, and receives the fragment', (tester) async {
+      final calls = <String>[];
+      final completer = Completer<List<LdTypeaheadSuggestion>>();
+      final qualifiers = qualifiersWithAsyncLabel((fragment) {
+        calls.add(fragment);
+        return completer.future;
+      });
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:go');
+      await tester.pump();
+
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+      expect(find.byType(LdLoader), findsOneWidget);
+      expect(calls, isEmpty);
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 99));
+      expect(calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(calls, ['go']);
+
+      completer.complete([
+        const LdTypeaheadSuggestion(
+          title: 'Good first issue',
+          value: 'good first issue',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LdLoader), findsNothing);
+      expect(find.text('Good first issue'), findsOneWidget);
+      expect(find.text('Pick a label'), findsOneWidget);
+    });
+
+    testWidgets('async Value source owns matching instead of local filtering', (tester) async {
+      final calls = <String>[];
+      final qualifiers = qualifiersWithAsyncLabel((fragment) async {
+        calls.add(fragment);
+        return [
+          const LdTypeaheadSuggestion(
+            title: 'Good first issue',
+            value: 'good first issue',
+          ),
+        ];
+      });
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:zzz');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(calls, ['zzz']);
+      expect(find.text('Good first issue'), findsOneWidget);
+    });
+
+    testWidgets('keeps stale suggestions while revalidating and ignores stale responses', (tester) async {
+      final calls = <String>[];
+      final completers = <String, Completer<List<LdTypeaheadSuggestion>>>{};
+      final qualifiers = qualifiersWithAsyncLabel((fragment) {
+        calls.add(fragment);
+        final completer = Completer<List<LdTypeaheadSuggestion>>();
+        completers[fragment] = completer;
+        return completer.future;
+      });
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:o');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(calls, ['o']);
+
+      await tester.enterText(find.byType(TextField), 'label:op');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(calls, ['o', 'op']);
+
+      completers['o']!.complete([
+        const LdTypeaheadSuggestion(title: 'Stale O', value: 'stale'),
+      ]);
+      await tester.pump();
+      expect(find.text('Stale O'), findsNothing);
+      expect(find.byType(LdLoader), findsOneWidget);
+
+      completers['op']!.complete([
+        const LdTypeaheadSuggestion(title: 'Open', value: 'open'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Open'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'label:ope');
+      await tester.pump();
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.byType(LdLoader), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(calls, ['o', 'op', 'ope']);
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.byType(LdLoader), findsOneWidget);
+
+      completers['ope']!.complete([
+        const LdTypeaheadSuggestion(title: 'Open only', value: 'open-only'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Open only'), findsOneWidget);
+      expect(find.text('Open'), findsNothing);
+      expect(find.byType(LdLoader), findsNothing);
+    });
+
+    testWidgets('keeps the menu usable on failure, shows inline error, and retries', (tester) async {
+      final calls = <String>[];
+      final retryCompleter = Completer<List<LdTypeaheadSuggestion>>();
+      final qualifiers = qualifiersWithAsyncLabel((fragment) {
+        calls.add(fragment);
+        if (fragment == 'g') {
+          return Future.value([
+            const LdTypeaheadSuggestion(title: 'Good first issue', value: 'good first issue'),
+          ]);
+        }
+        if (calls.length == 2) {
+          return Future<List<LdTypeaheadSuggestion>>.error(StateError('offline'));
+        }
+        return retryCompleter.future;
+      });
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:g');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Good first issue'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'label:go');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(calls, ['g', 'go']);
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+      expect(find.text('Could not load suggestions'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Good first issue'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(calls, ['g', 'go', 'go']);
+      expect(find.text('Could not load suggestions'), findsNothing);
+      expect(find.byType(LdLoader), findsOneWidget);
+      expect(find.text('Good first issue'), findsOneWidget);
+
+      retryCompleter.complete([
+        const LdTypeaheadSuggestion(title: 'Good first issue found', value: 'good first issue'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Good first issue found'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('renders a configurable free-text group trailing and hides it in qualifier context', (tester) async {
+      final freeTextCalls = <String>[];
+      final qualifiers = qualifiersWithAsyncLabel((fragment) async => const []);
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+            freeTextSuggestions: (fragment) async {
+              freeTextCalls.add(fragment);
+              return [
+                LdTypeaheadSuggestion(
+                  title: 'statistics $fragment',
+                  value: 'statistics $fragment',
+                ),
+              ];
+            },
+            freeTextGroupTitle: 'Search instead',
+            freeTextGroupHint: 'Free text',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'sta');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(freeTextCalls, ['sta']);
+      expect(find.text('Qualifiers'), findsOneWidget);
+      expect(find.text('State'), findsOneWidget);
+      expect(find.text('Search instead'), findsOneWidget);
+      expect(find.text('Free text'), findsOneWidget);
+      expect(find.text('statistics sta'), findsOneWidget);
+      final qualifierTop = tester.getTopLeft(find.text('State')).dy;
+      final freeTextTop = tester.getTopLeft(find.text('Search instead')).dy;
+      expect(freeTextTop, greaterThan(qualifierTop));
+
+      await tester.enterText(find.byType(TextField), 'state:');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('Search instead'), findsNothing);
+      expect(find.text('Free text'), findsNothing);
+      expect(freeTextCalls, ['sta']);
+    });
+
+    testWidgets('accepting a free-text suggestion inserts canonical free text and closes the menu', (tester) async {
+      final qualifiers = const [
+        LdTypeaheadQualifier(id: 'state', label: 'State'),
+      ];
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: qualifiers,
+            freeTextSuggestions: (fragment) async => const [
+              LdTypeaheadSuggestion(
+                title: 'statistics',
+                value: 'statistics',
+              ),
+            ],
+            freeTextGroupTitle: 'Free text',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'sta');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('State'), findsOneWidget);
+      expect(find.text('statistics'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(controller.text, 'statistics ');
+      expect(find.byType(LdTypeaheadMenu), findsNothing);
     });
   });
 }

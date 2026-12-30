@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
+import 'async_suggestions.dart';
+
 /// Callback emitted by [LdTypeahead] with both raw Query text and its parsed
 /// [LdQuery].
 typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
@@ -15,9 +17,16 @@ typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
 /// evaluate Queries against app data.
 ///
 /// While the field is focused, a field-anchored [LdTypeaheadMenu] suggests
-/// matching Qualifiers at fresh Tokens and their static Values after `key:`.
-/// Accepting a Qualifier inserts `key:` and immediately shows its Values;
-/// accepting a Value inserts `value ` and keeps the menu open for chaining.
+/// matching Qualifiers at fresh Tokens and their Values after `key:`. Values
+/// come from a Qualifier's static list filtered locally or from its async
+/// source, which receives the typed fragment and owns matching. Async requests
+/// debounce (~200 ms), cancel stale responses, keep the previous list visible
+/// while revalidating, and show a loading indicator plus an inline error with
+/// retry. Accepting a Qualifier inserts `key:` and immediately shows its
+/// Values; accepting a Value inserts `value ` and keeps the menu open for
+/// chaining. An optional component-level free-text Suggestion Group renders as
+/// a trailing group after matching Qualifiers and is hidden during an active
+/// Qualifier context.
 class LdTypeahead extends StatefulWidget {
   const LdTypeahead({
     super.key,
@@ -45,6 +54,9 @@ class LdTypeahead extends StatefulWidget {
     this.eventKey,
     this.qualifierGroupTitle = 'Qualifiers',
     this.qualifierGroupHint,
+    this.freeTextSuggestions,
+    this.freeTextGroupTitle = 'Suggestions',
+    this.freeTextGroupHint,
   });
 
   /// Optional external controller. When omitted the field creates and owns one.
@@ -89,6 +101,21 @@ class LdTypeahead extends StatefulWidget {
   /// Optional hint header of the fresh-token Qualifier Suggestion Group.
   final String? qualifierGroupHint;
 
+  /// Optional async source of Free text Suggestions.
+  ///
+  /// The source receives the typed fragment and owns matching. Its Suggestions
+  /// render as a trailing Suggestion Group after matching Qualifiers at a
+  /// fresh Token and are hidden during an active Qualifier context. Requests
+  /// use the shared async pipeline: debounce (~200 ms), stale cancellation,
+  /// stale-while-revalidate, loading indicator, and inline error with retry.
+  final LdTypeaheadAsyncSuggestionSource? freeTextSuggestions;
+
+  /// Title of the Free text Suggestion Group.
+  final String freeTextGroupTitle;
+
+  /// Optional hint header of the Free text Suggestion Group.
+  final String? freeTextGroupHint;
+
   @override
   State<LdTypeahead> createState() => _LdTypeaheadState();
 }
@@ -108,6 +135,9 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   final FocusScopeNode _suggestionsFocusNode = FocusScopeNode();
   OverlayEntry? _overlayEntry;
 
+  late final LdTypeaheadAsyncSuggestionController _asyncSuggestionsController;
+  bool _usesAsyncSuggestions = false;
+
   List<LdTypeaheadSuggestionGroup> _groups = const [];
   LdTypeaheadCompletionContext? _context;
   int _highlightedIndex = 0;
@@ -117,6 +147,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   @override
   void initState() {
     super.initState();
+    _asyncSuggestionsController = LdTypeaheadAsyncSuggestionController();
+    _asyncSuggestionsController.addListener(_handleAsyncSuggestionsChanged);
     _attachFocusNode(widget.focusNode);
     _attachController(widget.controller);
   }
@@ -187,7 +219,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       _controller.qualifiers = const [];
     }
     if (widget.qualifierGroupTitle != oldWidget.qualifierGroupTitle ||
-        widget.qualifierGroupHint != oldWidget.qualifierGroupHint) {
+        widget.qualifierGroupHint != oldWidget.qualifierGroupHint ||
+        widget.freeTextSuggestions != oldWidget.freeTextSuggestions ||
+        widget.freeTextGroupTitle != oldWidget.freeTextGroupTitle ||
+        widget.freeTextGroupHint != oldWidget.freeTextGroupHint) {
       _recomputeCompletion(resetHighlight: true);
     }
   }
@@ -195,6 +230,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   @override
   void dispose() {
     _closeOverlay();
+    _asyncSuggestionsController.removeListener(
+      _handleAsyncSuggestionsChanged,
+    );
+    _asyncSuggestionsController.dispose();
     _detachController(_controller);
     _detachFocusNode(_focusNode);
     _anchorRectNotifier.dispose();
@@ -235,7 +274,13 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       _recomputeCompletion(resetHighlight: true);
     } else {
       _closeOverlay();
+      _recomputeCompletion();
     }
+  }
+
+  void _handleAsyncSuggestionsChanged() {
+    if (!mounted) return;
+    _recomputeCompletion();
   }
 
   void _recomputeCompletion({bool resetHighlight = false}) {
@@ -250,12 +295,74 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       caret: caret,
       qualifiers: qualifiers,
     );
+
+    final freeTextSource = widget.freeTextSuggestions;
+    String? asyncKey;
+    String? asyncFragment;
+    LdTypeaheadAsyncSuggestionSource? asyncLoader;
+    if (context != null) {
+      switch (context.type) {
+        case LdTypeaheadCompletionType.qualifier:
+          if (freeTextSource != null) {
+            asyncKey = 'freeText';
+            asyncFragment = context.fragment;
+            asyncLoader = freeTextSource;
+          }
+        case LdTypeaheadCompletionType.qualifierValue:
+          final qualifier = context.qualifier;
+          final source = qualifier?.asyncValueSuggestions;
+          if (qualifier != null && source != null) {
+            asyncKey = 'value:${qualifier.id}';
+            asyncFragment = context.fragment;
+            asyncLoader = source;
+          }
+        case LdTypeaheadCompletionType.trigger:
+          break;
+      }
+    }
+
+    if (asyncLoader != null &&
+        asyncKey != null &&
+        asyncFragment != null &&
+        _focusNode.hasFocus &&
+        !widget.disabled) {
+      _asyncSuggestionsController.request(
+        key: asyncKey,
+        fragment: asyncFragment,
+        loader: asyncLoader,
+      );
+    } else {
+      _asyncSuggestionsController.clear();
+    }
+
+    final asyncState = _asyncSuggestionsController.state;
+    final usesAsync = asyncKey != null &&
+        asyncFragment != null &&
+        _asyncSuggestionsController.isActiveFor(
+          key: asyncKey,
+          fragment: asyncFragment,
+        );
+    _usesAsyncSuggestions = usesAsync;
+    final asyncSuggestions = usesAsync
+        ? asyncState.suggestions
+        : const <LdTypeaheadSuggestion>[];
+    final showFreeText = context?.type == LdTypeaheadCompletionType.qualifier &&
+        freeTextSource != null &&
+        usesAsync;
     final groups = ldBuildTypeaheadSuggestionGroups(
       context: context,
       query: _controller.query,
       qualifiers: qualifiers,
       qualifierGroupTitle: widget.qualifierGroupTitle,
       qualifierGroupHint: widget.qualifierGroupHint,
+      freeTextSuggestions: showFreeText ? asyncSuggestions : const [],
+      freeTextGroupTitle: widget.freeTextGroupTitle,
+      freeTextGroupHint: widget.freeTextGroupHint,
+      asyncValueSuggestions:
+          context?.type == LdTypeaheadCompletionType.qualifierValue &&
+                  usesAsync
+              ? asyncSuggestions
+              : const [],
     );
     final count = ldFlattenTypeaheadSuggestions(groups).length;
     _context = context;
@@ -268,11 +375,19 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     _syncOverlay();
   }
 
-  bool get _isMenuVisible => _overlayEntry != null && _groups.isNotEmpty;
+  bool get _showsAsyncStatus {
+    if (!_usesAsyncSuggestions) return false;
+    final state = _asyncSuggestionsController.state;
+    return state.isLoading || state.hasError;
+  }
+
+  bool get _hasMenuContent => _groups.isNotEmpty || _showsAsyncStatus;
+
+  bool get _isMenuVisible => _overlayEntry != null && _hasMenuContent;
 
   void _syncOverlay() {
     final shouldShow =
-        _focusNode.hasFocus && !widget.disabled && !_isDismissed && _groups.isNotEmpty;
+        _focusNode.hasFocus && !widget.disabled && !_isDismissed && _hasMenuContent;
     if (!shouldShow) {
       _closeOverlay();
       return;
@@ -308,6 +423,9 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
+    final asyncState = _asyncSuggestionsController.state;
+    final showsError = _usesAsyncSuggestions && asyncState.hasError;
+    final showsLoading = _usesAsyncSuggestions && asyncState.isLoading;
     return LdSuggestionOverlay(
       anchorRectListenable: _anchorRectNotifier,
       anchor: LdSuggestionAnchor.field,
@@ -317,12 +435,19 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         child: LdTypeaheadMenu(
           groups: _groups,
           highlightedIndex: _highlightedIndex,
+          isLoading: showsLoading,
+          errorMessage: showsError ? 'Could not load suggestions' : null,
+          onRetry: showsError ? _retryAsyncSuggestions : null,
           onSuggestionAccepted: _acceptSuggestion,
           onSuggestionHighlighted: _setHighlighted,
           onClose: _dismissMenu,
         ),
       ),
     );
+  }
+
+  void _retryAsyncSuggestions() {
+    _asyncSuggestionsController.retry();
   }
 
   void _dismissMenu() {
@@ -357,10 +482,17 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   LdTypeaheadQualifier? _qualifierForSuggestion(LdTypeaheadSuggestion suggestion) {
     final value = suggestion.value;
     if (value is LdTypeaheadQualifier) return value;
+    if (value != null) return null;
     for (final qualifier in _controller.qualifiers) {
       if (qualifier.displayLabel == suggestion.title) return qualifier;
     }
     return null;
+  }
+
+  String _formatFreeTextSuggestion(LdTypeaheadSuggestion suggestion) {
+    final value = suggestion.value;
+    if (value != null) return value.toString();
+    return suggestion.filterText ?? suggestion.title;
   }
 
   void _acceptSuggestion(LdTypeaheadSuggestion suggestion) {
@@ -370,11 +502,18 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     final rangeStart = context.start.clamp(0, text.length);
     final rangeEnd = context.end.clamp(rangeStart, text.length);
     final String replacement;
+    var dismissAfterAccept = false;
     switch (context.type) {
       case LdTypeaheadCompletionType.qualifier:
         final qualifier = _qualifierForSuggestion(suggestion);
-        if (qualifier == null) return;
-        replacement = '${context.isNegated ? '-' : ''}${qualifier.id}:';
+        if (qualifier != null) {
+          replacement = '${context.isNegated ? '-' : ''}${qualifier.id}:';
+        } else {
+          final rawText = _formatFreeTextSuggestion(suggestion);
+          if (rawText.isEmpty) return;
+          replacement = '${context.isNegated ? '-' : ''}$rawText ';
+          dismissAfterAccept = true;
+        }
       case LdTypeaheadCompletionType.qualifierValue:
         final qualifier = context.qualifier;
         if (qualifier == null) return;
@@ -392,6 +531,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       selection: TextSelection.collapsed(offset: caret),
       composing: TextRange.empty,
     );
+    if (dismissAfterAccept) {
+      _isDismissed = true;
+      _syncOverlay();
+    }
   }
 
   KeyEventResult _handleFieldKeyEvent(FocusNode node, KeyEvent event) {
@@ -408,6 +551,13 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      _dismissMenu();
+      return KeyEventResult.handled;
+    }
+    if (ldFlattenTypeaheadSuggestions(_groups).isEmpty) {
+      return KeyEventResult.ignored;
+    }
     final shift = HardwareKeyboard.instance.isShiftPressed;
     if (key == LogicalKeyboardKey.arrowDown ||
         (key == LogicalKeyboardKey.tab && !shift)) {
@@ -424,10 +574,6 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       _acceptHighlighted();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.escape) {
-      _dismissMenu();
-      return KeyEventResult.handled;
-    }
     return KeyEventResult.ignored;
   }
 
@@ -442,7 +588,7 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         }
       } else if (_focusNode.hasFocus &&
           !_isDismissed &&
-          _groups.isNotEmpty &&
+          _hasMenuContent &&
           !widget.disabled) {
         _syncOverlay();
       }

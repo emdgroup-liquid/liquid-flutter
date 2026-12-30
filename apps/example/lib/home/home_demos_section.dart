@@ -41,6 +41,14 @@ class HomeDemosSection extends StatelessWidget {
               },
               child: const Text('Widget Gallery'),
             ),
+            LdButton(
+              mode: LdButtonMode.outline,
+              trailing: const Icon(LucideIcons.arrowRight),
+              onPressed: () {
+                context.go('/typeahead/issue-filter');
+              },
+              child: const Text('Issue Filter Typeahead'),
+            ),
           ],
         ),
         const LdDivider(),

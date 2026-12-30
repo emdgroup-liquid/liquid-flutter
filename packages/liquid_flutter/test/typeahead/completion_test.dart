@@ -245,6 +245,118 @@ void main() {
       expect(groups, isEmpty);
     });
 
+    test('appends a configurable free-text group after matching qualifiers', () {
+      const context = LdTypeaheadCompletionContext(
+        type: LdTypeaheadCompletionType.qualifier,
+        start: 0,
+        end: 2,
+        caret: 2,
+        fragment: 'st',
+      );
+
+      final groups = ldBuildTypeaheadSuggestionGroups(
+        context: context,
+        query: const LdQuery(text: 'st', tokens: []),
+        qualifiers: qualifiers,
+        freeTextSuggestions: const [
+          LdTypeaheadSuggestion(title: 'statistics'),
+        ],
+        freeTextGroupTitle: 'Search instead',
+        freeTextGroupHint: 'Free text',
+      );
+
+      expect(groups, hasLength(2));
+      expect(groups[0].title, 'Qualifiers');
+      expect(groups[0].suggestions.map((s) => s.title), ['State']);
+      expect(groups[1].title, 'Search instead');
+      expect(groups[1].hint, 'Free text');
+      expect(groups[1].suggestions.map((s) => s.title), ['statistics']);
+    });
+
+    test('shows the free-text group even without matching qualifiers', () {
+      const context = LdTypeaheadCompletionContext(
+        type: LdTypeaheadCompletionType.qualifier,
+        start: 0,
+        end: 3,
+        caret: 3,
+        fragment: 'zzz',
+      );
+
+      final groups = ldBuildTypeaheadSuggestionGroups(
+        context: context,
+        query: const LdQuery(text: 'zzz', tokens: []),
+        qualifiers: qualifiers,
+        freeTextSuggestions: const [
+          LdTypeaheadSuggestion(title: 'zzz free text'),
+        ],
+        freeTextGroupTitle: 'Free text',
+      );
+
+      expect(groups, hasLength(1));
+      expect(groups.single.title, 'Free text');
+      expect(groups.single.suggestions.single.title, 'zzz free text');
+    });
+
+    test('hides the free-text group during an active qualifier context', () {
+      final valueContext = LdTypeaheadCompletionContext.resolve(
+        text: 'label:bug',
+        caret: 9,
+        qualifiers: qualifiers,
+      );
+      final query = LdQuery.parse('label:bug', qualifiers: qualifiers);
+
+      final groups = ldBuildTypeaheadSuggestionGroups(
+        context: valueContext,
+        query: query,
+        qualifiers: qualifiers,
+        freeTextSuggestions: const [
+          LdTypeaheadSuggestion(title: 'bug free text'),
+        ],
+        freeTextGroupTitle: 'Free text',
+      );
+
+      expect(groups, hasLength(1));
+      expect(groups.single.title, 'Label');
+      expect(groups.single.suggestions.map((s) => s.title), ['bug']);
+    });
+
+    test('uses async Value suggestions as-is without local filtering', () {
+      const qualifier = LdTypeaheadQualifier(
+        id: 'label',
+        label: 'Label',
+        valueSuggestions: [
+          LdTypeaheadSuggestion(title: 'Static only', value: 'static'),
+        ],
+        asyncValueSuggestions: _emptyAsyncValueSource,
+      );
+      final context = LdTypeaheadCompletionContext.resolve(
+        text: 'label:zzz',
+        caret: 9,
+        qualifiers: const [qualifier],
+      );
+      final query = LdQuery.parse('label:zzz', qualifiers: const [qualifier]);
+
+      final groups = ldBuildTypeaheadSuggestionGroups(
+        context: context,
+        query: query,
+        qualifiers: const [qualifier],
+        asyncValueSuggestions: const [
+          LdTypeaheadSuggestion(title: 'Good first issue', value: 'good first issue'),
+        ],
+      );
+
+      expect(groups, hasLength(1));
+      expect(groups.single.title, 'Label');
+      expect(groups.single.suggestions.map((s) => s.title), ['Good first issue']);
+
+      final loadingGroups = ldBuildTypeaheadSuggestionGroups(
+        context: context,
+        query: query,
+        qualifiers: const [qualifier],
+      );
+      expect(loadingGroups, isEmpty);
+    });
+
     test('filters opaque Value suggestions through the qualifier formatter', () {
       final qualifier = LdTypeaheadQualifier(
         id: 'label',
@@ -289,6 +401,8 @@ void main() {
     });
   });
 }
+
+Future<List<LdTypeaheadSuggestion>> _emptyAsyncValueSource(String fragment) async => const [];
 
 class _TestLabel {
   const _TestLabel(this.id);

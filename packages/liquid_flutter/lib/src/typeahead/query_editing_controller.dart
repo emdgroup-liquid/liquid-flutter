@@ -67,6 +67,9 @@ class LdQueryEditingController extends TextEditingController {
       if (left.icon != right.icon) return false;
       if (left.hint != right.hint) return false;
       if (left.multiple != right.multiple) return false;
+      if (left.asyncValueSuggestions != right.asyncValueSuggestions) {
+        return false;
+      }
       if (left.aliases.length != right.aliases.length) return false;
       for (var j = 0; j < left.aliases.length; j++) {
         if (left.aliases[j] != right.aliases[j]) return false;

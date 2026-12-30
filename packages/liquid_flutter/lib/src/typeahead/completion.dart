@@ -150,15 +150,25 @@ class LdTypeaheadCompletionContext {
 /// Builds the Suggestion Groups for [context] given [query] and [qualifiers].
 ///
 /// Fresh-token contexts suggest Qualifiers filtered locally by the typed
-/// prefix. Qualifier Value contexts suggest the Qualifier's static Values
-/// filtered locally by the typed fragment. Non-repeatable Qualifiers are
-/// hidden when already present elsewhere in the Query.
+/// prefix, optionally followed by a trailing free-text group from
+/// [freeTextSuggestions] titled [freeTextGroupTitle] with [freeTextGroupHint].
+/// The free-text group is hidden during an active Qualifier context.
+///
+/// Qualifier Value contexts suggest the Qualifier's static Values filtered
+/// locally by the typed fragment. When the Qualifier defines an async source,
+/// [asyncValueSuggestions] is used as-is (the source owns matching) and the
+/// static list is ignored. Non-repeatable Qualifiers are hidden when already
+/// present elsewhere in the Query.
 List<LdTypeaheadSuggestionGroup> ldBuildTypeaheadSuggestionGroups({
   required LdTypeaheadCompletionContext? context,
   required LdQuery query,
   required Iterable<LdTypeaheadQualifier> qualifiers,
   String qualifierGroupTitle = 'Qualifiers',
   String? qualifierGroupHint,
+  List<LdTypeaheadSuggestion> freeTextSuggestions = const [],
+  String freeTextGroupTitle = 'Suggestions',
+  String? freeTextGroupHint,
+  List<LdTypeaheadSuggestion> asyncValueSuggestions = const [],
 }) {
   if (context == null) return const [];
   final qualifierList = qualifiers.toList(growable: false);
@@ -183,14 +193,26 @@ List<LdTypeaheadSuggestionGroup> ldBuildTypeaheadSuggestionGroups({
           ),
         );
       }
-      if (suggestions.isEmpty) return const [];
-      return [
-        LdTypeaheadSuggestionGroup(
-          title: qualifierGroupTitle,
-          hint: qualifierGroupHint,
-          suggestions: suggestions,
-        ),
-      ];
+      final groups = <LdTypeaheadSuggestionGroup>[];
+      if (suggestions.isNotEmpty) {
+        groups.add(
+          LdTypeaheadSuggestionGroup(
+            title: qualifierGroupTitle,
+            hint: qualifierGroupHint,
+            suggestions: suggestions,
+          ),
+        );
+      }
+      if (freeTextSuggestions.isNotEmpty) {
+        groups.add(
+          LdTypeaheadSuggestionGroup(
+            title: freeTextGroupTitle,
+            hint: freeTextGroupHint,
+            suggestions: List.unmodifiable(freeTextSuggestions),
+          ),
+        );
+      }
+      return groups;
 
     case LdTypeaheadCompletionType.qualifierValue:
       final qualifier = context.qualifier;
@@ -199,15 +221,20 @@ List<LdTypeaheadSuggestionGroup> ldBuildTypeaheadSuggestionGroups({
           _usedQualifierIds(query, context).contains(qualifier.id.toLowerCase())) {
         return const [];
       }
-      final fragment = context.fragment.toLowerCase();
-      final suggestions = qualifier.valueSuggestions.where((suggestion) {
-        if (fragment.isEmpty) return true;
-        return _suggestionMatchesFragment(
-          suggestion,
-          qualifier.formatSuggestionValue(suggestion),
-          fragment,
-        );
-      }).toList(growable: false);
+      final List<LdTypeaheadSuggestion> suggestions;
+      if (qualifier.asyncValueSuggestions != null) {
+        suggestions = List.unmodifiable(asyncValueSuggestions);
+      } else {
+        final fragment = context.fragment.toLowerCase();
+        suggestions = qualifier.valueSuggestions.where((suggestion) {
+          if (fragment.isEmpty) return true;
+          return _suggestionMatchesFragment(
+            suggestion,
+            qualifier.formatSuggestionValue(suggestion),
+            fragment,
+          );
+        }).toList(growable: false);
+      }
       if (suggestions.isEmpty) return const [];
       return [
         LdTypeaheadSuggestionGroup(

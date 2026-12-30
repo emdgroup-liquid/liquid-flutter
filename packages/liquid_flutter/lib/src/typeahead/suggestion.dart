@@ -11,6 +11,13 @@ typedef LdTypeaheadSuggestionRowBuilder = Widget Function(
   bool isHighlighted,
 );
 
+/// Loads Suggestions for a typed [fragment] asynchronously.
+///
+/// The source receives the typed fragment and owns matching: returned
+/// Suggestions are shown as-is without local fragment filtering.
+typedef LdTypeaheadAsyncSuggestionSource = Future<List<LdTypeaheadSuggestion>>
+    Function(String fragment);
+
 /// One completable item in a Suggestion Menu.
 ///
 /// A Suggestion can present rich content such as [leading] widget (icon or
