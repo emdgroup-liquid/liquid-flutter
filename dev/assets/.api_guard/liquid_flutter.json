@@ -93514,6 +93514,1102 @@
       "typeParameters": []
     },
     {
+      "filePath": "lib/src/feedback/feedback.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdFeedback",
+      "description": " Entry point for emitting semantic feedback events.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [],
+      "methods": [
+        {
+          "name": "emit",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "hapticsEnabled",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": " Emits [event] to the nearest [LdFeedbackBackend].\n\n The effective configuration composes the theme's feedback config with\n the per-emit [hapticsEnabled] flag using logical AND. Backend failures\n are ignored (and logged in debug builds) so feedback never breaks the\n widget tree.",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdHaptics",
+      "description": " Backward-compatible haptics entry point.\n\n Prefer [LdFeedback.emit] so feedback can be intercepted by a custom\n [LdFeedbackBackend].",
+      "constructors": [
+        {
+          "name": "_",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [],
+      "methods": [
+        {
+          "name": "vibrate",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [
+            "@Deprecated('Use LdFeedback.emit(context, event) instead. ' 'LdHaptics.vibrate is kept for backwards compatibility and will be removed in a future release.')"
+          ],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback_backend.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdFeedbackBackend",
+      "description": " Backend that delivers [LdFeedbackEvent]s.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [],
+      "methods": [
+        {
+          "name": "play",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Plays a semantic [event] respecting [config].",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "playHaptic",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Plays a direct [HapticsType] primitive, bypassing any event-to-cue\n mapping.\n\n Used by notifications and by opt-in sound packages delegating haptic\n cues back to the core backend.",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback_backend.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "HapticFeedbackBackend",
+      "description": " Default backend using the `haptic_feedback` plugin.\n\n Platform gating uses [LdPlatform] from the theme (or the current target\n platform when no explicit [platform] is supplied) instead of `dart:io`.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "platform",
+              "description": "",
+              "type": {
+                "name": "LdPlatform?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "_buttonErrorPulseGap",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "platform",
+          "type": {
+            "name": "LdPlatform?",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Platform used to gate haptic output. Defaults to the current target\n platform when omitted.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_effectivePlatform",
+          "type": {
+            "name": "LdPlatform",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_platformSupportsHaptics",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "play",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "playHaptic",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "_resolvePlatform",
+          "returnType": {
+            "name": "LdPlatform",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_hapticsTypeFor",
+          "returnType": {
+            "name": "HapticsType",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [
+        "LdFeedbackBackend"
+      ],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback_backend.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "NullFeedbackBackend",
+      "description": " No-op backend for tests and explicit feedback opt-out.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [],
+      "methods": [
+        {
+          "name": "play",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "playHaptic",
+          "returnType": {
+            "name": "Future<void>",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "config",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [
+        "LdFeedbackBackend"
+      ],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback_config.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "LdFeedbackConfig",
+      "description": " Configuration for feedback delivery.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "hapticsEnabled",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "true",
+              "annotations": []
+            }
+          ],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "hapticsEnabled",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Whether haptic feedback is enabled.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "hashCode",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "copyWith",
+          "returnType": {
+            "name": "LdFeedbackConfig",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "hapticsEnabled",
+              "description": "",
+              "type": {
+                "name": "bool?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "==",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "other",
+              "description": "",
+              "type": {
+                "name": "Object",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toString",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/feedback/feedback_event.dart",
+      "entryPoint": null,
+      "name": "LdFeedbackEvent",
+      "description": " Semantic feedback events emitted by Liquid components.\n\n The first six values are generic cues that a feedback backend may map to\n both sound and haptics. The remaining values are UI-specific haptic events\n preserved from the original haptics layer.",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "tap",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic light tap cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "thump",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic medium thump cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "cancel",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic cancellation cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "success",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic success cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "error",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic error cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "attention",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Generic attention-grabbing cue.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "buttonTap",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Primary button tap; preserves the heavier long-press context menu feel.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "buttonError",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Button error cue; backends expand this to a double-heavy pulse.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "selection",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Selection change in toggles, lists, or pickers.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "indicatorDrag",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Tab indicator dragged across a tab boundary.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "sliderStart",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Slider drag started.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "sliderDrag",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Slider value changed during a drag.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "sliderThresholdReached",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Slider crossed a threshold during a drag.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "sliderComplete",
+          "type": {
+            "name": "LdFeedbackEvent",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Slider drag completed.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "values",
+          "type": {
+            "name": "List<LdFeedbackEvent>",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_ListIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "methods": [],
+      "type": "enum",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
       "filePath": "lib/src/field_frame.dart",
       "entryPoint": "lib/liquid_flutter.dart",
       "name": "LdFieldFrame",
@@ -212923,7 +214019,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Whether the modal renders as a dialog, sheet, or automatically picks\n based on screen size and the configured dialog size.",
           "features": [
             "final"
           ],
@@ -212939,7 +214035,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Preset dialog dimensions used in dialog mode and to decide the auto\n dialog/sheet mode.",
           "features": [
             "final"
           ],
@@ -212955,7 +214051,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Explicit dialog dimensions overriding [dialogSize].",
           "features": [
             "final"
           ],
@@ -212989,7 +214085,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Width below which an auto-mode modal may become a sheet when its\n configured dialog size does not fit the screen. Defaults to `900`.",
           "features": [
             "final"
           ],
@@ -213238,6 +214334,57 @@
           "features": [
             "static",
             "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_sheetTransitionDuration",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_dialogTransitionDuration",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_dialogReverseTransitionDuration",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
           ],
           "annotations": []
         }
@@ -214958,12 +216105,11 @@
           },
           "signature": [
             {
-              "name": "constraints",
+              "name": "context",
               "description": "",
               "type": {
-                "name": "BoxConstraints",
+                "name": "BuildContext",
                 "superTypes": [
-                  "Constraints",
                   "Object"
                 ],
                 "isNullable": false
@@ -214972,23 +216118,7 @@
               "required": true,
               "defaultValue": null,
               "annotations": []
-            }
-          ],
-          "features": [],
-          "description": " Determines if this route should behave as a sheet based on modalTypeMode and screen size.",
-          "annotations": [],
-          "typeParameters": []
-        },
-        {
-          "name": "_autoShowsSheet",
-          "returnType": {
-            "name": "bool",
-            "superTypes": [
-              "Object"
-            ],
-            "isNullable": false
-          },
-          "signature": [
+            },
             {
               "name": "constraints",
               "description": "",
@@ -215007,7 +216137,70 @@
             }
           ],
           "features": [],
-          "description": "",
+          "description": " Determines if this route should behave as a sheet based on modalTypeMode\n and screen size.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_configuredDialogSize",
+          "returnType": {
+            "name": "Size",
+            "superTypes": [
+              "OffsetBase",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Resolves the dialog dimensions requested by [dialogSize] /\n [fixedDialogSize], using the same defaults as dialog layout.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_autoShowsSheet",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "constraints",
+              "description": "",
+              "type": {
+                "name": "BoxConstraints",
+                "superTypes": [
+                  "Constraints",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Auto mode promotes a modal to a sheet only below [sheetBreakpoint] and\n only when the configured dialog size no longer fits the screen with the\n dialog margins. Tiny dialogs stay dialogs on narrow screens.",
           "annotations": [],
           "typeParameters": []
         },
@@ -215402,6 +216595,21 @@
           "signature": [],
           "features": [],
           "description": " Creates a delegated transition builder that checks if this route is a dialog.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_isSheetForDuration",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
           "annotations": [],
           "typeParameters": []
         }
@@ -223300,33 +224508,16 @@
           "typeParameters": []
         },
         {
-          "name": "build",
+          "name": "createState",
           "returnType": {
-            "name": "Widget",
+            "name": "State<LdNotificationPortal>",
             "superTypes": [
-              "DiagnosticableTree",
               "Object",
               "Diagnosticable"
             ],
             "isNullable": false
           },
-          "signature": [
-            {
-              "name": "context",
-              "description": "",
-              "type": {
-                "name": "BuildContext",
-                "superTypes": [
-                  "Object"
-                ],
-                "isNullable": false
-              },
-              "named": false,
-              "required": true,
-              "defaultValue": null,
-              "annotations": []
-            }
-          ],
+          "signature": [],
           "features": [],
           "description": "",
           "annotations": [
@@ -223662,13 +224853,571 @@
       "aliasedType": null,
       "annotations": [],
       "superClasses": [
-        "StatelessWidget",
+        "StatefulWidget",
         "Widget",
         "DiagnosticableTree"
       ],
       "superClassPackages": [
         "flutter",
         "flutter",
+        "flutter"
+      ],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/notifications/notification_portal.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "_LdNotificationPortalState",
+      "description": "",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "widget",
+          "type": {
+            "name": "T",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_widget",
+          "type": {
+            "name": "T?",
+            "superTypes": [],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_debugLifecycleState",
+          "type": {
+            "name": "_StateLifecycle",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " The current stage in the lifecycle for this state object.\n\n This field is used by the framework when asserts are enabled to verify\n that [State] objects move through their lifecycle in an orderly fashion.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "context",
+          "type": {
+            "name": "BuildContext",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_element",
+          "type": {
+            "name": "StatefulElement?",
+            "superTypes": [
+              "ComponentElement",
+              "Element",
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable",
+              "BuildContext"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "mounted",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_controller",
+          "type": {
+            "name": "LdNotificationsController?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_dispatcher",
+          "type": {
+            "name": "void Function(HapticsType, bool)",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final",
+            "late"
+          ],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "_debugTypesAreRight",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "widget",
+              "description": "",
+              "type": {
+                "name": "Widget",
+                "superTypes": [
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Verifies that the [State] that was created is one that expects to be\n created for that particular [Widget].",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "initState",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is inserted into the tree.\n\n The framework will call this method exactly once for each [State] object\n it creates.\n\n Override this method to perform initialization that depends on the\n location at which this object was inserted into the tree (i.e., [context])\n or on the widget used to configure this object (i.e., [widget]).\n\n {@template flutter.widgets.State.initState}\n If a [State]'s [build] method depends on an object that can itself\n change state, for example a [ChangeNotifier] or [Stream], or some\n other object to which one can subscribe to receive notifications, then\n be sure to subscribe and unsubscribe properly in [initState],\n [didUpdateWidget], and [dispose]:\n\n  * In [initState], subscribe to the object.\n  * In [didUpdateWidget] unsubscribe from the old object and subscribe\n    to the new one if the updated widget configuration requires\n    replacing the object.\n  * In [dispose], unsubscribe from the object.\n\n {@endtemplate}\n\n You should not use [BuildContext.dependOnInheritedWidgetOfExactType] from this\n method. However, [didChangeDependencies] will be called immediately\n following this method, and [BuildContext.dependOnInheritedWidgetOfExactType] can\n be used there.\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.initState()`.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "didUpdateWidget",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "oldWidget",
+              "description": "",
+              "type": {
+                "name": "LdNotificationPortal",
+                "superTypes": [
+                  "StatefulWidget",
+                  "Widget",
+                  "DiagnosticableTree",
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Called whenever the widget configuration changes.\n\n If the parent widget rebuilds and requests that this location in the tree\n update to display a new widget with the same [runtimeType] and\n [Widget.key], the framework will update the [widget] property of this\n [State] object to refer to the new widget and then call this method\n with the previous widget as an argument.\n\n Override this method to respond when the [widget] changes (e.g., to start\n implicit animations).\n\n The framework always calls [build] after calling [didUpdateWidget], which\n means any calls to [setState] in [didUpdateWidget] are redundant.\n\n {@macro flutter.widgets.State.initState}\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.didUpdateWidget(oldWidget)`.\n\n _See the discussion at [Element.rebuild] for more information on when this\n method is called._",
+          "annotations": [
+            "@mustCallSuper",
+            "@protected"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "reassemble",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " {@macro flutter.widgets.Element.reassemble}\n\n In addition to this method being invoked, it is guaranteed that the\n [build] method will be invoked when a reassemble is signaled. Most\n widgets therefore do not need to do anything in the [reassemble] method.\n\n See also:\n\n  * [Element.reassemble]\n  * [BindingBase.reassembleApplication]\n  * [Image], which uses this to reload images.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "setState",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "fn",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Notify the framework that the internal state of this object has changed.\n\n Whenever you change the internal state of a [State] object, make the\n change in a function that you pass to [setState]:\n\n ```dart\n setState(() { _myState = newValue; });\n ```\n\n The provided callback is immediately called synchronously. It must not\n return a future (the callback cannot be `async`), since then it would be\n unclear when the state was actually being set.\n\n Calling [setState] notifies the framework that the internal state of this\n object has changed in a way that might impact the user interface in this\n subtree, which causes the framework to schedule a [build] for this [State]\n object.\n\n If you just change the state directly without calling [setState], the\n framework might not schedule a [build] and the user interface for this\n subtree might not be updated to reflect the new state.\n\n Generally it is recommended that the [setState] method only be used to\n wrap the actual changes to the state, not any computation that might be\n associated with the change. For example, here a value used by the [build]\n function is incremented, and then the change is written to disk, but only\n the increment is wrapped in the [setState]:\n\n ```dart\n Future<void> _incrementCounter() async {\n   setState(() {\n     _counter++;\n   });\n   Directory directory = await getApplicationDocumentsDirectory(); // from path_provider package\n   final String dirName = directory.path;\n   await File('$dirName/counter.txt').writeAsString('$_counter');\n }\n ```\n\n Sometimes, the changed state is in some other object not owned by the\n widget [State], but the widget nonetheless needs to be updated to react to\n the new state. This is especially common with [Listenable]s, such as\n [AnimationController]s.\n\n In such cases, it is good practice to leave a comment in the callback\n passed to [setState] that explains what state changed:\n\n ```dart\n void _update() {\n   setState(() { /* The animation changed. */ });\n }\n //...\n animation.addListener(_update);\n ```\n\n It is an error to call this method after the framework calls [dispose].\n You can determine whether it is legal to call this method by checking\n whether the [mounted] property is true. That said, it is better practice\n to cancel whatever work might trigger the [setState] rather than merely\n checking for [mounted] before calling [setState], as otherwise CPU cycles\n will be wasted.\n\n ## Design discussion\n\n The original version of this API was a method called `markNeedsBuild`, for\n consistency with [RenderObject.markNeedsLayout],\n [RenderObject.markNeedsPaint], _et al_.\n\n However, early user testing of the Flutter framework revealed that people\n would call `markNeedsBuild()` much more often than necessary. Essentially,\n people used it like a good luck charm, any time they weren't sure if they\n needed to call it, they would call it, just in case.\n\n Naturally, this led to performance issues in applications.\n\n When the API was changed to take a callback instead, this practice was\n greatly reduced. One hypothesis is that prompting developers to actually\n update their state in a callback caused developers to think more carefully\n about what exactly was being updated, and thus improved their understanding\n of the appropriate times to call the method.\n\n In practice, the [setState] method's implementation is trivial: it calls\n the provided callback synchronously, then calls [Element.markNeedsBuild].\n\n ## Performance considerations\n\n There is minimal _direct_ overhead to calling this function, and as it is\n expected to be called at most once per frame, the overhead is irrelevant\n anyway. Nonetheless, it is best to avoid calling this function redundantly\n (e.g. in a tight loop), as it does involve creating a closure and calling\n it. The method is idempotent, there is no benefit to calling it more than\n once per [State] per frame.\n\n The _indirect_ cost of causing this function, however, is high: it causes\n the widget to rebuild, possibly triggering rebuilds for the entire subtree\n rooted at this widget, and further triggering a relayout and repaint of\n the entire corresponding [RenderObject] subtree.\n\n For this reason, this method should only be called when the [build] method\n will, as a result of whatever state change was detected, change its result\n meaningfully.\n\n See also:\n\n  * [StatefulWidget], the API documentation for which has a section on\n    performance considerations that are relevant here.",
+          "annotations": [
+            "@protected"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "deactivate",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is removed from the tree.\n\n The framework calls this method whenever it removes this [State] object\n from the tree. In some cases, the framework will reinsert the [State]\n object into another part of the tree (e.g., if the subtree containing this\n [State] object is grafted from one location in the tree to another due to\n the use of a [GlobalKey]). If that happens, the framework will call\n [activate] to give the [State] object a chance to reacquire any resources\n that it released in [deactivate]. It will then also call [build] to give\n the [State] object a chance to adapt to its new location in the tree. If\n the framework does reinsert this subtree, it will do so before the end of\n the animation frame in which the subtree was removed from the tree. For\n this reason, [State] objects can defer releasing most resources until the\n framework calls their [dispose] method.\n\n Subclasses should override this method to clean up any links between\n this object and other elements in the tree (e.g. if you have provided an\n ancestor with a pointer to a descendant's [RenderObject]).\n\n Implementations of this method should end with a call to the inherited\n method, as in `super.deactivate()`.\n\n See also:\n\n  * [dispose], which is called after [deactivate] if the widget is removed\n    from the tree permanently.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "activate",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Called when this object is reinserted into the tree after having been\n removed via [deactivate].\n\n In most cases, after a [State] object has been deactivated, it is _not_\n reinserted into the tree, and its [dispose] method will be called to\n signal that it is ready to be garbage collected.\n\n In some cases, however, after a [State] object has been deactivated, the\n framework will reinsert it into another part of the tree (e.g., if the\n subtree containing this [State] object is grafted from one location in\n the tree to another due to the use of a [GlobalKey]). If that happens,\n the framework will call [activate] to give the [State] object a chance to\n reacquire any resources that it released in [deactivate]. It will then\n also call [build] to give the object a chance to adapt to its new\n location in the tree. If the framework does reinsert this subtree, it\n will do so before the end of the animation frame in which the subtree was\n removed from the tree. For this reason, [State] objects can defer\n releasing most resources until the framework calls their [dispose] method.\n\n The framework does not call this method the first time a [State] object\n is inserted into the tree. Instead, the framework calls [initState] in\n that situation.\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.activate()`.\n\n See also:\n\n  * [Element.activate], the corresponding method when an element\n    transitions from the \"inactive\" to the \"active\" lifecycle state.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "dispose",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "build",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "didChangeDependencies",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "debugFillProperties",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "properties",
+              "description": "",
+              "type": {
+                "name": "DiagnosticPropertiesBuilder",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Add additional properties associated with the node.\n\n {@youtube 560 315 https://www.youtube.com/watch?v=DnC7eT-vh1k}\n\n Use the most specific [DiagnosticsProperty] existing subclass to describe\n each property instead of the [DiagnosticsProperty] base class. There are\n only a small number of [DiagnosticsProperty] subclasses each covering a\n common use case. Consider what values a property is relevant for users\n debugging as users debugging large trees are overloaded with information.\n Common named parameters in [DiagnosticsNode] subclasses help filter when\n and how properties are displayed.\n\n `defaultValue`, `showName`, `showSeparator`, and `level` keep string\n representations of diagnostics terse and hide properties when they are not\n very useful.\n\n  * Use `defaultValue` any time the default value of a property is\n    uninteresting. For example, specify a default value of null any time\n    a property being null does not indicate an error.\n  * Avoid specifying the `level` parameter unless the result you want\n    cannot be achieved by using the `defaultValue` parameter or using\n    the [ObjectFlagProperty] class to conditionally display the property\n    as a flag.\n  * Specify `showName` and `showSeparator` in rare cases where the string\n    output would look clumsy if they were not set.\n    ```dart\n    DiagnosticsProperty<Object>('child(3, 4)', null, ifNull: 'is null', showSeparator: false).toString()\n    ```\n    Shows using `showSeparator` to get output `child(3, 4) is null` which\n    is more polished than `child(3, 4): is null`.\n    ```dart\n    DiagnosticsProperty<IconData>('icon', icon, ifNull: '<empty>', showName: false).toString()\n    ```\n    Shows using `showName` to omit the property name as in this context the\n    property name does not add useful information.\n\n `ifNull`, `ifEmpty`, `unit`, and `tooltip` make property\n descriptions clearer. The examples in the code sample below illustrate\n good uses of all of these parameters.\n\n ## DiagnosticsProperty subclasses for primitive types\n\n  * [StringProperty], which supports automatically enclosing a [String]\n    value in quotes.\n  * [DoubleProperty], which supports specifying a unit of measurement for\n    a [double] value.\n  * [PercentProperty], which clamps a [double] to between 0 and 1 and\n    formats it as a percentage.\n  * [IntProperty], which supports specifying a unit of measurement for an\n    [int] value.\n  * [FlagProperty], which formats a [bool] value as one or more flags.\n    Depending on the use case it is better to format a bool as\n    `DiagnosticsProperty<bool>` instead of using [FlagProperty] as the\n    output is more verbose but unambiguous.\n\n ## Other important [DiagnosticsProperty] variants\n\n  * [EnumProperty], which provides terse descriptions of enum values\n    working around limitations of the `toString` implementation for Dart\n    enum types.\n  * [IterableProperty], which handles iterable values with display\n    customizable depending on the [DiagnosticsTreeStyle] used.\n  * [ObjectFlagProperty], which provides terse descriptions of whether a\n    property value is present or not. For example, whether an `onClick`\n    callback is specified or an animation is in progress.\n  * [ColorProperty], which must be used if the property value is\n    a [Color] or one of its subclasses.\n  * [IconDataProperty], which must be used if the property value\n    is of type [IconData].\n\n If none of these subclasses apply, use the [DiagnosticsProperty]\n constructor or in rare cases create your own [DiagnosticsProperty]\n subclass as in the case for [TransformProperty] which handles [Matrix4]\n that represent transforms. Generally any property value with a good\n `toString` method implementation works fine using [DiagnosticsProperty]\n directly.\n\n {@tool snippet}\n\n This example shows best practices for implementing [debugFillProperties]\n illustrating use of all common [DiagnosticsProperty] subclasses and all\n common [DiagnosticsProperty] parameters.\n\n ```dart\n class ExampleObject extends ExampleSuperclass {\n\n   // ...various members and properties...\n\n   @override\n   void debugFillProperties(DiagnosticPropertiesBuilder properties) {\n     // Always add properties from the base class first.\n     super.debugFillProperties(properties);\n\n     // Omit the property name 'message' when displaying this String property\n     // as it would just add visual noise.\n     properties.add(StringProperty('message', message, showName: false));\n\n     properties.add(DoubleProperty('stepWidth', stepWidth));\n\n     // A scale of 1.0 does nothing so should be hidden.\n     properties.add(DoubleProperty('scale', scale, defaultValue: 1.0));\n\n     // If the hitTestExtent matches the paintExtent, it is just set to its\n     // default value so is not relevant.\n     properties.add(DoubleProperty('hitTestExtent', hitTestExtent, defaultValue: paintExtent));\n\n     // maxWidth of double.infinity indicates the width is unconstrained and\n     // so maxWidth has no impact.\n     properties.add(DoubleProperty('maxWidth', maxWidth, defaultValue: double.infinity));\n\n     // Progress is a value between 0 and 1 or null. Showing it as a\n     // percentage makes the meaning clear enough that the name can be\n     // hidden.\n     properties.add(PercentProperty(\n       'progress',\n       progress,\n       showName: false,\n       ifNull: '<indeterminate>',\n     ));\n\n     // Most text fields have maxLines set to 1.\n     properties.add(IntProperty('maxLines', maxLines, defaultValue: 1));\n\n     // Specify the unit as otherwise it would be unclear that time is in\n     // milliseconds.\n     properties.add(IntProperty('duration', duration.inMilliseconds, unit: 'ms'));\n\n     // Tooltip is used instead of unit for this case as a unit should be a\n     // terse description appropriate to display directly after a number\n     // without a space.\n     properties.add(DoubleProperty(\n       'device pixel ratio',\n       devicePixelRatio,\n       tooltip: 'physical pixels per logical pixel',\n     ));\n\n     // Displaying the depth value would be distracting. Instead only display\n     // if the depth value is missing.\n     properties.add(ObjectFlagProperty<int>('depth', depth, ifNull: 'no depth'));\n\n     // bool flag that is only shown when the value is true.\n     properties.add(FlagProperty('using primary controller', value: primary));\n\n     properties.add(FlagProperty(\n       'isCurrent',\n       value: isCurrent,\n       ifTrue: 'active',\n       ifFalse: 'inactive',\n     ));\n\n     properties.add(DiagnosticsProperty<bool>('keepAlive', keepAlive));\n\n     // FlagProperty could have also been used in this case.\n     // This option results in the text \"obscureText: true\" instead\n     // of \"obscureText\" which is a bit more verbose but a bit clearer.\n     properties.add(DiagnosticsProperty<bool>('obscureText', obscureText, defaultValue: false));\n\n     properties.add(EnumProperty<TextAlign>('textAlign', textAlign, defaultValue: null));\n     properties.add(EnumProperty<ImageRepeat>('repeat', repeat, defaultValue: ImageRepeat.noRepeat));\n\n     // Warn users when the widget is missing but do not show the value.\n     properties.add(ObjectFlagProperty<Widget>('widget', widget, ifNull: 'no widget'));\n\n     properties.add(IterableProperty<BoxShadow>(\n       'boxShadow',\n       boxShadow,\n       defaultValue: null,\n       style: style,\n     ));\n\n     // Getting the value of size throws an exception unless hasSize is true.\n     properties.add(DiagnosticsProperty<Size>.lazy(\n       'size',\n       () => size,\n       description: '${ hasSize ? size : \"MISSING\" }',\n     ));\n\n     // If the `toString` method for the property value does not provide a\n     // good terse description, write a DiagnosticsProperty subclass as in\n     // the case of TransformProperty which displays a nice debugging view\n     // of a Matrix4 that represents a transform.\n     properties.add(TransformProperty('transform', transform));\n\n     // If the value class has a good `toString` method, use\n     // DiagnosticsProperty<YourValueType>. Specifying the value type ensures\n     // that debugging tools always know the type of the field and so can\n     // provide the right UI affordances. For example, in this case even\n     // if color is null, a debugging tool still knows the value is a Color\n     // and can display relevant color related UI.\n     properties.add(DiagnosticsProperty<Color>('color', color));\n\n     // Use a custom description to generate a more terse summary than the\n     // `toString` method on the map class.\n     properties.add(DiagnosticsProperty<Map<Listenable, VoidCallback>>(\n       'handles',\n       handles,\n       description: handles != null\n         ? '${handles!.length} active client${ handles!.length == 1 ? \"\" : \"s\" }'\n         : null,\n       ifNull: 'no notifications ever received',\n       showName: false,\n     ));\n   }\n }\n ```\n {@end-tool}\n\n Used by [toDiagnosticsNode] and [toString].\n\n Do not add values that have lifetime shorter than the object.",
+          "annotations": [
+            "@protected",
+            "@mustCallSuper"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toStringShort",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " A brief description of this object, usually just the [runtimeType] and the\n [hashCode].\n\n See also:\n\n  * [toString], for a detailed description of the object.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "toString",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "minLevel",
+              "description": "",
+              "type": {
+                "name": "DiagnosticLevel",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "DiagnosticLevel.info",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "toDiagnosticsNode",
+          "returnType": {
+            "name": "DiagnosticsNode",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "name",
+              "description": "",
+              "type": {
+                "name": "String?",
+                "superTypes": [
+                  "Object",
+                  "Comparable",
+                  "Pattern"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "style",
+              "description": "",
+              "type": {
+                "name": "DiagnosticsTreeStyle?",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_dispatchHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "foreground",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Resolves the active feedback backend and theme configuration from this\n portal's live [BuildContext] at invocation time. The controller invokes\n this synchronously from [LdNotificationsController.addNotification]; no\n haptics are dispatched during build.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_detach",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [
+        "State"
+      ],
+      "superClassPackages": [
         "flutter"
       ],
       "interfaces": [],
@@ -224770,6 +226519,57 @@
           "annotations": []
         },
         {
+          "name": "_hapticDispatchers",
+          "type": {
+            "name": "List<void Function(HapticsType, bool)>",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_ListIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": false
+          },
+          "description": " Context-free haptic dispatchers registered by active feedback scopes\n (theme provider, `liquid_feedback` provider, and notification portal),\n most recently registered last. Dispatchers are not services and detach\n themselves on dispose; no notification state is retained for dispatch.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_pendingHaptics",
+          "type": {
+            "name": "List<_PendingNotificationHaptic>",
+            "superTypes": [
+              "Object",
+              "Iterable",
+              "_ListIterable",
+              "EfficientLengthIterable",
+              "HideEfficientLengthIterable"
+            ],
+            "isNullable": false
+          },
+          "description": " Notifications with haptics added while no active feedback scope was\n attached. Flushed once in a post-frame callback, then cleared.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_pendingFlushScheduled",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_disposed",
           "type": {
             "name": "bool",
@@ -225229,6 +227029,115 @@
           "typeParameters": []
         },
         {
+          "name": "_dispatchNotificationHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "notification",
+              "description": "",
+              "type": {
+                "name": "LdNotification",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_schedulePendingHapticFlush",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_flushPendingHaptics",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "attachNotificationHapticDispatcher",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "dispatcher",
+              "description": "",
+              "type": {
+                "name": "void Function(HapticsType, bool)",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Registers a context-free dispatcher used to deliver notification haptic\n primitives through active feedback plumbing (backend, theme configuration,\n and any `liquid_feedback` provider).\n\n Active feedback scopes ([LdThemeProvider], `LdFeedbackProvider`, and\n [LdNotificationPortal]) register their dispatchers from widget lifecycle\n callbacks—never during build—and detach them on dispose or controller\n change. The controller never accepts a [BuildContext] and retains no\n notification dispatch state: [addNotification] invokes the most recently\n registered dispatcher synchronously. When no dispatcher is registered, the\n notification's haptic and add-time foreground flag are queued until a\n single post-frame flush, which uses a dispatcher attached in that frame or\n falls back to the default core direct primitive when no active feedback\n plumbing exists.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "detachNotificationHapticDispatcher",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "dispatcher",
+              "description": "",
+              "type": {
+                "name": "void Function(HapticsType, bool)",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Detaches [dispatcher] if it is still registered.\n\n Passing the previously attached callback ensures a stale portal cannot\n detach a dispatcher registered by a newer portal.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
           "name": "onDismissNotification",
           "returnType": {
             "name": "Future<void>",
@@ -225352,6 +227261,113 @@
       "superClassPackages": [
         "listen"
       ],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/notifications/notifications_controller.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "_PendingNotificationHaptic",
+      "description": "",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "foreground",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "type",
+          "type": {
+            "name": "HapticsType",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "foreground",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        }
+      ],
+      "methods": [],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/notifications/notifications_controller.dart",
+      "entryPoint": null,
+      "name": "LdNotificationHapticDispatcher",
+      "description": " Context-free callback that dispatches a notification's direct [HapticsType]\n primitive.\n\n [foreground] reports whether the app was foregrounded when the notification\n was added. Implementations must pass it through as the haptic enablement\n flag so notifications added while backgrounded stay silent and are never\n replayed on resume.",
+      "constructors": [],
+      "properties": [],
+      "methods": [],
+      "type": "typedef",
+      "aliasedType": "void Function(HapticsType, bool)",
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
       "interfaces": [],
       "mixins": [],
       "typeParameters": []
@@ -264411,6 +266427,50 @@
           "annotations": []
         },
         {
+          "name": "_wasAboveThreshold",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_dragHapticInterval",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Minimum interval between throttled slider drag haptic emissions.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_lastHapticTime",
+          "type": {
+            "name": "DateTime?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " Timestamp of the last throttled drag/threshold haptic emission.",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_controller",
           "type": {
             "name": "AnimationController?",
@@ -264938,6 +266998,128 @@
           "signature": [],
           "features": [],
           "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitFeedback",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitDirectHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Drag updates preserve the original soft/rigid intensities through the\n direct haptic primitive; the generic slider drag events map to `selection`\n in the shared backend contract, which would lose that distinction.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_tryEmitDragHaptic",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitThresholdHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Threshold crossings fire immediately on state transition (not throttled),\n but reset the drag throttle window so drag motion does not double up.",
           "annotations": [],
           "typeParameters": []
         },
@@ -267790,6 +269972,67 @@
           "annotations": []
         },
         {
+          "name": "_prevRangeLowStepIndex",
+          "type": {
+            "name": "int?",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " Step-index tracking for haptics — range fill drag.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_prevRangeHighStepIndex",
+          "type": {
+            "name": "int?",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_dragHapticInterval",
+          "type": {
+            "name": "Duration",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Minimum interval between throttled slider drag haptic emissions.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_lastHapticTime",
+          "type": {
+            "name": "DateTime?",
+            "superTypes": [
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": true
+          },
+          "description": " Timestamp of the last throttled drag/threshold haptic emission.",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_lowDragAnchorValue",
           "type": {
             "name": "double?",
@@ -268345,6 +270588,110 @@
           ],
           "features": [],
           "description": " Returns a debug representation of the object that is used by debugging\n tools and by [DiagnosticsNode.toStringDeep].\n\n Leave [name] as null if there is not a meaningful description of the\n relationship between the this node and its parent.\n\n Typically the [style] argument is only specified to indicate an atypical\n relationship between the parent and the node. For example, pass\n [DiagnosticsTreeStyle.offstage] to indicate that a node is offstage.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitFeedback",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_tryEmitDragHaptic",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "event",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackEvent",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Emits [event] if at least 40 ms have passed since the last drag haptic.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitThresholdHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": " Threshold crossings fire immediately on state transition (not throttled),\n but reset the drag throttle window so drag motion does not double up.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_emitDragUpdateHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "thresholdCrossed",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
           "annotations": [],
           "typeParameters": []
         },
@@ -296675,7 +299022,7 @@
               },
               "named": true,
               "required": false,
-              "defaultValue": "1200.0",
+              "defaultValue": "768.0",
               "annotations": []
             }
           ],
@@ -297427,6 +299774,32 @@
           "name": "sizingConfig",
           "type": {
             "name": "LdSizingConfig",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_feedbackConfig",
+          "type": {
+            "name": "LdFeedbackConfig",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "feedbackConfig",
+          "type": {
+            "name": "LdFeedbackConfig",
             "superTypes": [
               "Object"
             ],
@@ -298969,6 +301342,36 @@
               "required": false,
               "defaultValue": null,
               "annotations": []
+            },
+            {
+              "name": "feedbackConfig",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackConfig?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "feedbackBackend",
+              "description": "",
+              "type": {
+                "name": "LdFeedbackBackend?",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": true
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": null,
+              "annotations": []
             }
           ],
           "features": [
@@ -299160,6 +301563,36 @@
             "isNullable": false
           },
           "description": " Applies a window decoration to the theme if the platform is macOS",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "feedbackConfig",
+          "type": {
+            "name": "LdFeedbackConfig?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Optional feedback configuration applied to the provided [LdTheme].\n\n Feedback configuration is not a visual concern, so updating it does not\n notify theme listeners or trigger widget rebuilds.",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "feedbackBackend",
+          "type": {
+            "name": "LdFeedbackBackend?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": " Optional feedback backend provided to the subtree.\n\n Defaults to [HapticFeedbackBackend] gated by the effective platform when\n omitted.",
           "features": [
             "final"
           ],
@@ -299761,6 +302194,76 @@
           "annotations": []
         },
         {
+          "name": "_feedbackBackend",
+          "type": {
+            "name": "LdFeedbackBackend",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "late"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_notificationController",
+          "type": {
+            "name": "LdNotificationsController?",
+            "superTypes": [
+              "ChangeNotifier",
+              "Object",
+              "Listenable"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_notificationDispatcher",
+          "type": {
+            "name": "void Function(HapticsType, bool)",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final",
+            "late"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_baseFeedbackConfig",
+          "type": {
+            "name": "LdFeedbackConfig",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": " Underlying theme feedback config preserved while [widget.feedbackConfig]\n overrides it.",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_hasFeedbackOverride",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
           "name": "_baseScreenRadius",
           "type": {
             "name": "double?",
@@ -300037,10 +302540,9 @@
           },
           "signature": [],
           "features": [],
-          "description": " Called when a dependency of this [State] object changes.\n\n For example, if the previous call to [build] referenced an\n [InheritedWidget] that later changed, the framework would call this\n method to notify this object about the change.\n\n This method is also called immediately after [initState]. It is safe to\n call [BuildContext.dependOnInheritedWidgetOfExactType] from this method.\n\n Subclasses rarely override this method because the framework always\n calls [build] after a dependency changes. Some subclasses do override\n this method because they need to do some expensive work (e.g., network\n fetches) when their dependencies change, and that work would be too\n expensive to do for every build.\n\n Implementations of this method should start with a call to the inherited\n method, as in `super.didChangeDependencies`.",
+          "description": "",
           "annotations": [
-            "@protected",
-            "@mustCallSuper"
+            "@override"
           ],
           "typeParameters": []
         },
@@ -300573,6 +303075,47 @@
           "typeParameters": []
         },
         {
+          "name": "_resolveFeedbackBackend",
+          "returnType": {
+            "name": "LdFeedbackBackend",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_refreshDefaultFeedbackBackend",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_applyFeedbackConfig",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
           "name": "_applyScreenRadius",
           "returnType": {
             "name": "void",
@@ -300645,6 +303188,64 @@
             "isNullable": false
           },
           "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_syncNotificationDispatcher",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_dispatchNotificationHaptic",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "type",
+              "description": "",
+              "type": {
+                "name": "HapticsType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "foreground",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
           "features": [],
           "description": "",
           "annotations": [],
@@ -302201,7 +304802,7 @@
       "filePath": "lib/src/timeline.dart",
       "entryPoint": "lib/liquid_flutter.dart",
       "name": "LdTimeline",
-      "description": " Vertical timeline of [LdTimelineItem]s with a rail and optional gap labels.",
+      "description": " Vertical timeline of [LdTimelineItem]s with a rail and optional gap labels.\n\n Items are connected by a slim hairline rail; a single item using the\n default [LdTimelineLineType.solid] line type shows no rail. Items without an\n icon show a small dot; items with an [LdTimelineItem.icon] show a tinted\n icon tile instead. The item title and time share the first line, with the\n time trailing on the right. Optional connector labels sit in a break of\n the rail, aligned with the left edge of the nodes instead of the content\n column, so they read as separators between entries rather than supporting\n copy.",
       "constructors": [
         {
           "name": "new",
@@ -302679,6 +305280,40 @@
             "@override"
           ],
           "typeParameters": []
+        },
+        {
+          "name": "_effectiveLineType",
+          "returnType": {
+            "name": "LdTimelineLineType",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "index",
+              "description": "",
+              "type": {
+                "name": "int",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Caps the default [LdTimelineLineType.solid] line at the first and last\n item so a plain `LdTimeline(items: [...])` never shows dangling line ends.\n A single item is rendered with [LdTimelineLineType.none].",
+          "annotations": [],
+          "typeParameters": []
         }
       ],
       "type": "class",
@@ -302855,7 +305490,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Base color used to derive the node color, tinted icon tile and optional\n dot.",
           "features": [
             "final"
           ],
@@ -302870,7 +305505,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " When set, the node renders as a tinted icon tile instead of a small dot.",
           "features": [
             "final"
           ],
@@ -302887,7 +305522,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Primary label shown on the first content line.",
           "features": [
             "final"
           ],
@@ -302903,7 +305538,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Controls the rail segments around this item.",
           "features": [
             "final"
           ],
@@ -302920,7 +305555,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Secondary metadata aligned to the right of [title] (or shown alone when\n [title] is omitted).",
           "features": [
             "final"
           ],
@@ -302937,7 +305572,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Muted supporting copy below the first line.",
           "features": [
             "final"
           ],
@@ -302954,7 +305589,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Arbitrary widget rendered below the text content.",
           "features": [
             "final"
           ],
@@ -302971,7 +305606,7 @@
             ],
             "isNullable": true
           },
-          "description": "",
+          "description": " Optional label shown after this item. Inside [LdTimeline] it renders in\n a break of the rail aligned with the start of the node column, so it is\n typically used on items that are followed by another entry.",
           "features": [
             "final"
           ],
@@ -302980,7 +305615,7 @@
       ],
       "methods": [
         {
-          "name": "_fadeStart",
+          "name": "_buildNode",
           "returnType": {
             "name": "Widget",
             "superTypes": [
@@ -302992,10 +305627,27 @@
           },
           "signature": [
             {
-              "name": "context",
+              "name": "theme",
               "description": "",
               "type": {
-                "name": "BuildContext",
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "accent",
+              "description": "",
+              "type": {
+                "name": "Color",
                 "superTypes": [
                   "Object"
                 ],
@@ -303005,30 +305657,12 @@
               "required": true,
               "defaultValue": null,
               "annotations": []
-            }
-          ],
-          "features": [],
-          "description": "",
-          "annotations": [],
-          "typeParameters": []
-        },
-        {
-          "name": "_solid",
-          "returnType": {
-            "name": "Widget",
-            "superTypes": [
-              "DiagnosticableTree",
-              "Object",
-              "Diagnosticable"
-            ],
-            "isNullable": false
-          },
-          "signature": [
+            },
             {
-              "name": "context",
+              "name": "effectiveColor",
               "description": "",
               "type": {
-                "name": "BuildContext",
+                "name": "LdColor",
                 "superTypes": [
                   "Object"
                 ],
@@ -303038,30 +305672,12 @@
               "required": true,
               "defaultValue": null,
               "annotations": []
-            }
-          ],
-          "features": [],
-          "description": "",
-          "annotations": [],
-          "typeParameters": []
-        },
-        {
-          "name": "_fadeEnd",
-          "returnType": {
-            "name": "Widget",
-            "superTypes": [
-              "DiagnosticableTree",
-              "Object",
-              "Diagnosticable"
-            ],
-            "isNullable": false
-          },
-          "signature": [
+            },
             {
-              "name": "context",
+              "name": "onSurface",
               "description": "",
               "type": {
-                "name": "BuildContext",
+                "name": "bool",
                 "superTypes": [
                   "Object"
                 ],
@@ -303105,6 +305721,269 @@
             }
           ],
           "features": [],
+          "description": " Builds this item as a standalone [TableRow] for use inside a custom\n [Table]. Unlike [LdTimeline], connector labels render inline in the\n content column and [lineType] is not capped at the timeline ends.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_buildConnectorRow",
+          "returnType": {
+            "name": "TableRow",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "railWidth",
+              "description": "",
+              "type": {
+                "name": "double",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "textDirection",
+              "description": "",
+              "type": {
+                "name": "TextDirection",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_buildRow",
+          "returnType": {
+            "name": "TableRow",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "context",
+              "description": "",
+              "type": {
+                "name": "BuildContext",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "effectiveLineType",
+              "description": "",
+              "type": {
+                "name": "LdTimelineLineType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "includeConnectorLabel",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_hasSeparateConnectorRow",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "includeConnectorLabel",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_lineHeight",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "textScaler",
+              "description": "",
+              "type": {
+                "name": "TextScaler",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "style",
+              "description": "",
+              "type": {
+                "name": "TextStyle",
+                "superTypes": [
+                  "Object",
+                  "Diagnosticable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "_connectorTextStyle",
+          "returnType": {
+            "name": "TextStyle",
+            "superTypes": [
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
           "description": "",
           "annotations": [],
           "typeParameters": []
@@ -303115,6 +305994,943 @@
       "annotations": [],
       "superClasses": [],
       "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/timeline.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "_LdTimelineMetrics",
+      "description": "",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [],
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "minNodeSize",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Minimum node box size so the icon tile and rail gaps stay legible.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "nodeHeightMultiplier",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Node height relative to the medium paragraph font size.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "tileInset",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Inset between the node box and the icon tile.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "dotSizeFactor",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Dot diameter relative to the node box size.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "tileTintAlphaDark",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": " Alpha values matching LdTag's tinted background in dark and light mode.",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "tileTintAlphaLight",
+          "type": {
+            "name": "int",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "nodeSize",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "tileSize",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "dotSize",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "gap",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "railWidth",
+          "returnType": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "theme",
+              "description": "",
+              "type": {
+                "name": "LdTheme",
+                "superTypes": [
+                  "ChangeNotifier",
+                  "Object",
+                  "Listenable"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/timeline.dart",
+      "entryPoint": "lib/liquid_flutter.dart",
+      "name": "_LdTimelineRailPainter",
+      "description": "",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": [
+            {
+              "name": "color",
+              "description": "",
+              "type": {
+                "name": "Color",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "thickness",
+              "description": "",
+              "type": {
+                "name": "double",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "centerX",
+              "description": "",
+              "type": {
+                "name": "double",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "nodeCenterY",
+              "description": "",
+              "type": {
+                "name": "double",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "exclusionRadius",
+              "description": "",
+              "type": {
+                "name": "double",
+                "superTypes": [
+                  "num",
+                  "Object",
+                  "Comparable"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "lineType",
+              "description": "",
+              "type": {
+                "name": "LdTimelineLineType",
+                "superTypes": [
+                  "Enum",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "const"
+          ],
+          "annotations": []
+        }
+      ],
+      "properties": [
+        {
+          "name": "_repaint",
+          "type": {
+            "name": "Listenable?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "semanticsBuilder",
+          "type": {
+            "name": "List<CustomPainterSemantics> Function(Size)?",
+            "superTypes": [],
+            "isNullable": true
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_fadeInStop",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_fadeOutStop",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "static",
+            "const"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "color",
+          "type": {
+            "name": "Color",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "thickness",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "centerX",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "nodeCenterY",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "exclusionRadius",
+          "type": {
+            "name": "double",
+            "superTypes": [
+              "num",
+              "Object",
+              "Comparable"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "lineType",
+          "type": {
+            "name": "LdTimelineLineType",
+            "superTypes": [
+              "Enum",
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [
+            "final"
+          ],
+          "annotations": []
+        },
+        {
+          "name": "_hasTopLine",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        },
+        {
+          "name": "_hasBottomLine",
+          "type": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "description": "",
+          "features": [],
+          "annotations": []
+        }
+      ],
+      "methods": [
+        {
+          "name": "addListener",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "listener",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Register a closure to be called when the object notifies its listeners.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "removeListener",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "listener",
+              "description": "",
+              "type": {
+                "name": "void Function()",
+                "superTypes": [],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [
+            "abstract"
+          ],
+          "description": " Remove a previously registered closure from the list of closures that the\n object notifies.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "paint",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "canvas",
+              "description": "",
+              "type": {
+                "name": "Canvas",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "size",
+              "description": "",
+              "type": {
+                "name": "Size",
+                "superTypes": [
+                  "OffsetBase",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "shouldRebuildSemantics",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "oldDelegate",
+              "description": "",
+              "type": {
+                "name": "CustomPainter",
+                "superTypes": [
+                  "Listenable",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Called whenever a new instance of the custom painter delegate class is\n provided to the [RenderCustomPaint] object, or any time that a new\n [CustomPaint] object is created with a new instance of the custom painter\n delegate class (which amounts to the same thing, because the latter is\n implemented in terms of the former).\n\n If the new instance would cause [semanticsBuilder] to create different\n semantics information, then this method should return true, otherwise it\n should return false.\n\n If the method returns false, then the [semanticsBuilder] call might be\n optimized away.\n\n It's possible that the [semanticsBuilder] will get called even if\n [shouldRebuildSemantics] would return false. For example, it is called\n when the [CustomPaint] is rendered for the very first time, or when the\n box changes its size.\n\n By default this method delegates to [shouldRepaint] under the assumption\n that in most cases semantics change when something new is drawn.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "shouldRepaint",
+          "returnType": {
+            "name": "bool",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "oldDelegate",
+              "description": "",
+              "type": {
+                "name": "_LdTimelineRailPainter",
+                "superTypes": [
+                  "CustomPainter",
+                  "Listenable",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "hitTest",
+          "returnType": {
+            "name": "bool?",
+            "superTypes": [
+              "Object"
+            ],
+            "isNullable": true
+          },
+          "signature": [
+            {
+              "name": "position",
+              "description": "",
+              "type": {
+                "name": "Offset",
+                "superTypes": [
+                  "OffsetBase",
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": " Called whenever a hit test is being performed on an object that is using\n this custom paint delegate.\n\n The given point is relative to the same coordinate space as the last\n [paint] call.\n\n The default behavior is to consider all points to be hits for\n background painters, and no points to be hits for foreground painters.\n\n Return true if the given position corresponds to a point on the drawn\n image that should be considered a \"hit\", false if it corresponds to a\n point that should be considered outside the painted image, and null to use\n the default behavior.",
+          "annotations": [],
+          "typeParameters": []
+        },
+        {
+          "name": "toString",
+          "returnType": {
+            "name": "String",
+            "superTypes": [
+              "Object",
+              "Comparable",
+              "Pattern"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [],
+          "description": "",
+          "annotations": [
+            "@override"
+          ],
+          "typeParameters": []
+        },
+        {
+          "name": "_paintSegment",
+          "returnType": {
+            "name": "void",
+            "superTypes": [],
+            "isNullable": false
+          },
+          "signature": [
+            {
+              "name": "canvas",
+              "description": "",
+              "type": {
+                "name": "Canvas",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "segment",
+              "description": "",
+              "type": {
+                "name": "Rect",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": false,
+              "required": true,
+              "defaultValue": null,
+              "annotations": []
+            },
+            {
+              "name": "fadeIn",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            },
+            {
+              "name": "fadeOut",
+              "description": "",
+              "type": {
+                "name": "bool",
+                "superTypes": [
+                  "Object"
+                ],
+                "isNullable": false
+              },
+              "named": true,
+              "required": false,
+              "defaultValue": "false",
+              "annotations": []
+            }
+          ],
+          "features": [],
+          "description": "",
+          "annotations": [],
+          "typeParameters": []
+        }
+      ],
+      "type": "class",
+      "aliasedType": null,
+      "annotations": [],
+      "superClasses": [
+        "CustomPainter",
+        "Listenable"
+      ],
+      "superClassPackages": [
+        "flutter",
+        "listen"
+      ],
       "interfaces": [],
       "mixins": [],
       "typeParameters": []
@@ -303145,7 +306961,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Fades in from the top and continues solid below the node.",
           "features": [
             "static",
             "const"
@@ -303162,7 +306978,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Solid line above and below the node (capped automatically at the timeline\n ends when used in [LdTimeline]).",
           "features": [
             "static",
             "const"
@@ -303179,7 +306995,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Solid above the node and fades out towards the bottom.",
           "features": [
             "static",
             "const"
@@ -303196,7 +307012,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " No line above or below the node.",
           "features": [
             "static",
             "const"
@@ -303213,7 +307029,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Starts at the node and continues solid below it.",
           "features": [
             "static",
             "const"
@@ -303230,7 +307046,7 @@
             ],
             "isNullable": false
           },
-          "description": "",
+          "description": " Ends at the node after a solid line above it.",
           "features": [
             "static",
             "const"
@@ -303262,6 +307078,47 @@
       "type": "enum",
       "aliasedType": null,
       "annotations": [],
+      "superClasses": [],
+      "superClassPackages": [],
+      "interfaces": [],
+      "mixins": [],
+      "typeParameters": []
+    },
+    {
+      "filePath": "lib/src/timeline.dart",
+      "entryPoint": null,
+      "name": "ldTimelinePreview",
+      "description": "",
+      "constructors": [],
+      "properties": [],
+      "methods": [
+        {
+          "name": "ldTimelinePreview",
+          "returnType": {
+            "name": "Widget",
+            "superTypes": [
+              "DiagnosticableTree",
+              "Object",
+              "Diagnosticable"
+            ],
+            "isNullable": false
+          },
+          "signature": [],
+          "features": [
+            "static"
+          ],
+          "description": "",
+          "annotations": [
+            "@LiquidMultiPreview(name: 'LdTimeline – entries')"
+          ],
+          "typeParameters": []
+        }
+      ],
+      "type": "function",
+      "aliasedType": null,
+      "annotations": [
+        "@LiquidMultiPreview(name: 'LdTimeline – entries')"
+      ],
       "superClasses": [],
       "superClassPackages": [],
       "interfaces": [],
