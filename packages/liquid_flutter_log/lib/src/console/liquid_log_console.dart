@@ -247,7 +247,7 @@ class _LiquidLogConsoleState extends State<LiquidLogConsole> {
   Future<void> _confirmExport(List<LiquidLogEntry> entries) async {
     final format = await LdModalRoute<LiquidLogExportFormat>(
       context: context,
-      dialogSize: LdSize.s,
+      dialogSize: LdSize.l,
       pageBuilder: (context) => const _LiquidLogExportDialog(),
     ).show(context);
     if (!mounted || format == null) {

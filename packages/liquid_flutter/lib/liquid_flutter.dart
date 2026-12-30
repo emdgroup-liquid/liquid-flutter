@@ -44,6 +44,7 @@ export 'src/exception/model/exception.dart';
 export 'src/exception/model/retry_config.dart';
 export 'src/exception/retry_controller.dart';
 export 'src/exception/retry_indicator.dart';
+export 'src/feedback/index.dart';
 export 'src/field_frame.dart';
 export 'src/horizontal_scroll.dart';
 export 'src/hint.dart';

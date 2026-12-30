@@ -1,3 +1,43 @@
+## 0.0.1-11
+Released on: 12/26/2026, changelog automatically generated.
+
+### API Changes
+
+#### ✨ Minor changes
+
+**`class` LdAgentMarkdownReply** ([lib/src/bubbles/agent_markdown.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-ad2929379b12ae71f91e697b38ebf598d159a36b445b8b2b8cf90d9c8c4de552))
+- ❇️ Params added in default constructor: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional), `onAddReference` (named, optional), `messageId` (named, optional)
+- ❇️ Properties added: `referenceBuilder`, `onReferenceTap`, `onAddReference`, `messageId`
+
+**`class` LdConversation** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Params added in default constructor: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional), `onAddReference` (named, optional)
+- ❇️ Properties added: `referenceBuilder`, `onReferenceTap`, `onAddReference`
+- ❇️ Params added in method `defaultItemBuilder`: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional), `onAddReference` (named, optional)
+
+**`class` LdReferenceCapture** ([lib/src/references/ld_reference_capture.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-8ca7ca7d5553ae0e496ce4109074edf8924941a4dc69acdf0f03fedcfb653291))
+- ❇️ Class added: `LdReferenceCapture`
+
+**`class` LdReferenceChip** ([lib/src/references/ld_reference_chip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-3fbc29ea117831411b9971aa034fe0a4b26d1c14a211824c9ceea78f45c553e4))
+- ❇️ Class added: `LdReferenceChip`
+
+**`class` LdReferenceEditingController** ([lib/src/references/ld_reference_editing_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-7bf678638fe3028dc067c5b6ec1a2f9f9b5f5f0491b952c7458234af918ab101))
+- ❇️ Class added: `LdReferenceEditingController`
+
+**`class` LdUserBubble** ([lib/src/bubbles/user_bubble.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-71d988565bbff9775ee880b42a6c650f781e298b75c7ced6736b75da406c0c70))
+- ❇️ Params added in default constructor: `referenceBuilder` (named, optional), `onReferenceTap` (named, optional)
+- ❇️ Properties added: `referenceBuilder`, `onReferenceTap`
+
+#### 👀 Patch changes
+
+**`class` _LdReferenceCaptureState** ([lib/src/references/ld_reference_capture.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-8ca7ca7d5553ae0e496ce4109074edf8924941a4dc69acdf0f03fedcfb653291))
+- ❇️ Class added: `_LdReferenceCaptureState`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter_md` version changed: from `^0.0.1-9` to `^0.0.1-10`
+
+**`function` _fileLabel** ([lib/src/references/ld_reference_chip.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-10..liquid_flutter_ai/v0.0.1-11#diff-3fbc29ea117831411b9971aa034fe0a4b26d1c14a211824c9ceea78f45c553e4))
+- ❇️ Function added: `_fileLabel`
+
 ## Unreleased
 
 ### Features

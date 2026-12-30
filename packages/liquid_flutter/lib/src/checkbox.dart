@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/preview_wrapper.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -116,7 +115,7 @@ class _LdCheckboxState extends State<_LdCheckboxWidget> {
           );
           widget.onChanged!(next);
         }
-        LdHaptics.vibrate(HapticsType.selection);
+        LdFeedback.emit(context, LdFeedbackEvent.selection);
       },
       builder: (context, status, _) => Builder(builder: (context) {
         final colors = switch (widget.checked) {

@@ -25,12 +25,12 @@ Widget _conversation(
       width: 400,
       height: 600,
       child: LdConversation(
+        controller: LdConversationController(items: items),
         scrollController: controller,
         group: itemBuilder == null,
         itemBuilder: itemBuilder,
         showNewMessagesIndicator: showNewMessagesIndicator,
         newMessagesBuilder: newMessagesBuilder,
-        items: items,
       ),
     ),
   );
@@ -195,9 +195,9 @@ void main() {
                   width: 400,
                   height: 600,
                   child: LdConversation(
+                    controller: LdConversationController(items: items),
                     scrollController: controller,
                     group: true,
-                    items: items,
                   ),
                 ),
               ),
@@ -1211,8 +1211,8 @@ void main() {
           width: 400,
           height: 600,
           child: LdConversation(
+            controller: LdConversationController(items: items),
             scrollController: controller,
-            items: items,
             groupBuilder: customGroupBuilder,
             header: const Text('CONVERSATION HEADER'),
             footer: const Text('CONVERSATION FOOTER'),

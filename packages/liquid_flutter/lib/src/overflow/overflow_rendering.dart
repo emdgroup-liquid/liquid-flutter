@@ -321,7 +321,7 @@ class LdRenderOverflowView extends RenderBox
     }
 
     final extentBudgetForNonFlex = _extentBudgetForNonFlexChildren(children, availableExtent);
-    final fit = _computeFit(childrenSizes, extentBudgetForNonFlex);
+    final fit = _computeFit(children, childrenSizes, extentBudgetForNonFlex);
     final onStageFit = _fitOnStageChildren(
       children,
       childrenSizes,
@@ -744,6 +744,7 @@ class LdRenderOverflowView extends RenderBox
   }
 
   ({bool showOverflowIndicator, int fittingChildren, double filledExtent}) _computeFit(
+    List<RenderBox> children,
     List<double> childrenSizes,
     double availableExtent,
   ) {
@@ -751,7 +752,16 @@ class LdRenderOverflowView extends RenderBox
     var fittingChildren = 0;
     var showOverflowIndicator = false;
 
-    for (final childSize in childrenSizes) {
+    for (var i = 0; i < childrenSizes.length; i++) {
+      final parentData = children[i].parentData as LdOverflowViewParentData;
+      // Flexible children share the remaining extent and already had their
+      // minimum widths reserved from the non-flex budget, so they must not
+      // consume that budget (or its spacing) a second time.
+      if (_isFlexChild(parentData)) {
+        fittingChildren++;
+        continue;
+      }
+      final childSize = childrenSizes[i];
       final newExtent = filledExtent + childSize + _spacingExtent(fittingChildren + 1);
       if (newExtent <= availableExtent) {
         filledExtent += childSize;
@@ -884,7 +894,7 @@ class LdRenderOverflowView extends RenderBox
       renderedChildren = onStageIndices.map((i) => children[i]).toList();
     } else {
       onStageMask = List<bool>.filled(children.length, false);
-      var fit = _computeFit(childrenSizes, extentBudgetForNonFlex);
+      var fit = _computeFit(children, childrenSizes, extentBudgetForNonFlex);
       var filledExtent = fit.filledExtent;
       var fittingChildren = fit.fittingChildren;
       showOverflowIndicator = fit.showOverflowIndicator;
@@ -991,7 +1001,11 @@ class LdRenderOverflowView extends RenderBox
         nonFlexOnStage += _getMainSizeOfRenderBox(overflowIndicator);
       }
       final flexSpacing = _spacingExtent(renderedChildren.length);
-      var flexBudget = math.max(0, availableExtent - nonFlexOnStage - flexSpacing);
+      final flexBudget = math.max(0.0, availableExtent - nonFlexOnStage - flexSpacing);
+      var totalMinFlexExtent = 0.0;
+      for (final entry in expandedChildren) {
+        totalMinFlexExtent += _flexChildMinMainSize(entry.value);
+      }
       for (final entry in expandedChildren) {
         final renderedIndex = entry.key;
         final child = entry.value;
@@ -999,13 +1013,18 @@ class LdRenderOverflowView extends RenderBox
         final flex = parentData.consumeRemainder!;
         final flexRatio = flex / totalFlex;
         final minFlexExtent = _flexChildMinMainSize(child);
-        final flexShare = flexBudget * flexRatio;
-        flexChildFinalWidths[renderedIndex] = math
-            .min(
-              flexBudget,
-              math.max(minFlexExtent, flexShare),
-            )
-            .toDouble();
+        final double width;
+        if (totalMinFlexExtent > flexBudget && totalMinFlexExtent > 0) {
+          // Shrink all flexible children proportionally when their minimum
+          // widths together exceed the available space.
+          width = flexBudget * (minFlexExtent / totalMinFlexExtent);
+        } else {
+          width = math.min(
+            flexBudget,
+            minFlexExtent + (flexBudget - totalMinFlexExtent) * flexRatio,
+          ).toDouble();
+        }
+        flexChildFinalWidths[renderedIndex] = math.max(0.0, width).toDouble();
       }
     }
 

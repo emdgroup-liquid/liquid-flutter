@@ -35,20 +35,24 @@ class LdContextUsageIndicator extends StatelessWidget {
       >= 0.75 => theme.warningColor,
       _ => theme.primaryColor,
     };
-    final iconSize = theme.labelSize(size) * 1.15;
-
-    final Widget icon = usage.hasLimit
-        ? SizedBox(
-            width: iconSize,
-            height: iconSize,
-            child: CircularProgressIndicator(
-              value: usage.usageRatio,
-              color: progressColor,
-              strokeWidth: iconSize * 0.16,
-              backgroundColor: theme.neutralShade(3),
-            ),
-          )
-        : Icon(LucideIcons.gauge, size: iconSize, color: progressColor);
+    final Widget icon = Builder(
+      builder: (context) {
+        final iconSize =
+            IconTheme.of(context).size ?? theme.labelSize(size) * 1.15;
+        return usage.hasLimit
+            ? SizedBox(
+                width: iconSize,
+                height: iconSize,
+                child: CircularProgressIndicator(
+                  value: usage.usageRatio,
+                  color: progressColor,
+                  strokeWidth: iconSize * 0.16,
+                  backgroundColor: theme.neutralShade(3),
+                ),
+              )
+            : Icon(LucideIcons.gauge, size: iconSize, color: progressColor);
+      },
+    );
 
     return LdComposeOption(leading: icon, size: size, onPressed: onTap);
   }

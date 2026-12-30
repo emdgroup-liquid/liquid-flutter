@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:liquid_flutter/src/modal/size_notifier.dart';
@@ -49,6 +48,7 @@ class LdContextMenu extends StatefulWidget {
     this.disabled = false,
     this.longPressOnDesktop = false,
     this.positionMode = LdContextPositionMode.auto,
+    this.preserveTextFieldFocus = false,
     this.child,
     this.triggerColor,
     this.menuProviders,
@@ -80,6 +80,12 @@ class LdContextMenu extends StatefulWidget {
 
   final LdContextZoomMode zoomMode;
   final LdContextPositionMode positionMode;
+
+  /// When true, wraps the menu route in a tap region in the text field tap
+  /// group so taps on the menu or its dismiss barrier do not trigger a focused
+  /// text field's `onTapOutside` handler (for example, a toolbar menu that
+  /// must not blur the editor or dismiss the soft keyboard).
+  final bool preserveTextFieldFocus;
 
   final Widget? child;
 
@@ -163,6 +169,7 @@ class LdContextMenuState extends State<LdContextMenu> {
         scaleFromTrigger: widget.scaleFromTrigger,
         inheritTriggerWidth: widget.inheritTriggerWidth,
         placeAboveTrigger: widget.placeAboveTrigger,
+        preserveTextFieldFocus: widget.preserveTextFieldFocus,
         menuBuilder: (ctx) => widget.menuBuilder(ctx),
         effectivePositionMode: _effectivePositionMode,
         triggerKey: _triggerKey,
@@ -195,7 +202,7 @@ class LdContextMenuState extends State<LdContextMenu> {
           return;
         }
         if (_mobile) {
-          LdHaptics.vibrate(HapticsType.heavy);
+          LdFeedback.emit(context, LdFeedbackEvent.buttonTap);
         }
         open(globalPosition: details.globalPosition);
       },
@@ -235,6 +242,7 @@ class LdContextMenuRoute extends ModalRoute<void> {
   final List<SingleChildWidget>? providers;
   final Widget? child;
   final bool placeAboveTrigger;
+  final bool preserveTextFieldFocus;
 
   final ValueNotifier<Size> _menuSizeNotifier = ValueNotifier(Size.zero);
 
@@ -254,7 +262,8 @@ class LdContextMenuRoute extends ModalRoute<void> {
     required this.triggerKey,
     required this.child,
     required this.inheritTriggerWidth,
-  });
+    this.preserveTextFieldFocus = false,
+  }) : super(requestFocus: !preserveTextFieldFocus);
 
   @override
   void dispose() {
@@ -292,33 +301,28 @@ class LdContextMenuRoute extends ModalRoute<void> {
     BuildContext context,
     Size menuSize,
   ) {
-    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
-
-    var mediaQuery = MediaQuery.of(context);
-
-    if (view != null) {
-      mediaQuery = MediaQueryData.fromView(view);
-    }
+    final mediaQuery = MediaQuery.of(context);
 
     // Determine the reference point and size for positioning the menu
     // This can be either the trigger widget or the cursor position
     Offset triggerPosition;
     Size triggerSize;
+    const triggerGap = 5.0;
 
     if (effectivePositionMode == LdContextPositionMode.relativeTrigger || cursorPosition == null) {
       // Position relative to the trigger widget (e.g., button or widget that opened the menu)
-      // Add small padding (5px) to create visual spacing from the trigger
+      // Add small padding to create visual spacing from the trigger
       triggerPosition = this.triggerPosition;
       if (inheritTriggerWidth) {
-        triggerSize = Size(this.triggerSize.width, this.triggerSize.height + 5);
+        triggerSize = Size(this.triggerSize.width, this.triggerSize.height + triggerGap);
       } else {
-        triggerSize = Size(this.triggerSize.width + 5, this.triggerSize.height + 5);
+        triggerSize = Size(this.triggerSize.width + triggerGap, this.triggerSize.height + triggerGap);
       }
     } else {
       // Position relative to cursor position (e.g., right-click location)
-      // Use a small 5x5 size as a virtual trigger point at the cursor
+      // Use a small trigger point at the cursor
       triggerPosition = cursorPosition ?? Offset.zero;
-      triggerSize = const Size(5, 5);
+      triggerSize = const Size(triggerGap, triggerGap);
     }
 
     // Calculate available screen space accounting for keyboard/insets
@@ -364,11 +368,16 @@ class LdContextMenuRoute extends ModalRoute<void> {
     }
 
     // Step 3: Check if menu fits below trigger
-    // If not, shift up until bottom aligns with screen bottom
+    // If not, try above the trigger when requested, otherwise align with the
+    // bottom of the available area (for example, above the keyboard).
     if (menuY + constrainedMenuHeight > availableBottom) {
-      // No space below, shift menu up
-      menuY = availableBottom - constrainedMenuHeight;
       isBelowTrigger = false;
+      final aboveY = triggerPosition.dy - triggerGap - constrainedMenuHeight;
+      if (placeAboveTrigger && aboveY >= availableTop) {
+        menuY = aboveY;
+      } else {
+        menuY = availableBottom - constrainedMenuHeight;
+      }
     }
 
     // Ensure menu doesn't go off screen edges vertically
@@ -441,24 +450,37 @@ class LdContextMenuRoute extends ModalRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final Widget transitions;
     if (_menuSizeNotifier.value == Size.zero) {
-      return Stack(
+      transitions = Stack(
         children: [
           _buildOffstageMenuForMeasurement(context),
         ],
       );
+    } else {
+      transitions = ValueListenableBuilder(
+          valueListenable: _menuSizeNotifier,
+          builder: (context, menuSize, child) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (preserveTextFieldFocus)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTap: () => Navigator.of(context, rootNavigator: true).maybePop(),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                _buildAnimatedMenuTransition(context, menuSize, animation),
+              ],
+            );
+          });
     }
 
-    return ValueListenableBuilder(
-        valueListenable: _menuSizeNotifier,
-        builder: (context, menuSize, child) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              _buildAnimatedMenuTransition(context, menuSize, animation),
-            ],
-          );
-        });
+    if (!preserveTextFieldFocus) return transitions;
+    return TextFieldTapRegion(child: transitions);
   }
 
   Widget _buildOffstageMenuForMeasurement(BuildContext context) {

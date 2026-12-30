@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:liquid_flutter/src/submit/model/devtools.dart';
 
 /// Handles the lifecyle of a submit action. Pass a [LdSubmitConfig] to the
@@ -141,10 +140,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
 
     final generation = ++_generation;
 
-    if (config.hapticsEnabled) {
-      LdHaptics.vibrate(HapticsType.light);
-    }
-
     _retryController.notifyOperationStarted();
 
     _setState(
@@ -172,10 +167,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
       _setState(
         LdSubmitState<T>(type: LdSubmitStateType.result, result: res),
       );
-
-      if (config.hapticsEnabled) {
-        LdHaptics.vibrate(HapticsType.success);
-      }
     } catch (e, s) {
       if (!_isCurrentGeneration(generation)) {
         _logDebug(
@@ -196,10 +187,6 @@ class LdSubmitController<T, Arg> with ChangeNotifier {
           stackTrace: s,
           attempt: _retryController.state.attempt,
         );
-      }
-
-      if (config.hapticsEnabled) {
-        LdHaptics.vibrate(HapticsType.error);
       }
 
       if (ldPrintDebugMessages) {

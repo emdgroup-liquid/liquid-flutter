@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/list/shuttle_safe_key.dart';
 import 'package:provider/provider.dart';
@@ -176,7 +175,9 @@ class _LdListReorderScopeState<T extends Identifiable<IdType>, IdType> extends S
 
     _lastDragPosition = null;
 
-    unawaited(HapticFeedback.mediumImpact());
+    // Drag start maps to the UI-only sliderStart event (medium impact, no
+    // sound cue under the default mapper).
+    unawaited(LdFeedback.emit(context, LdFeedbackEvent.sliderStart));
 
     setState(() {
       _draggingId = id;

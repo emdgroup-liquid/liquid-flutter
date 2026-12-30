@@ -17,6 +17,23 @@ To simply install run
 flutter pub add liquid_flutter
 ```
 
+## Feedback and haptics
+
+Liquid components emit semantic feedback events (`LdFeedbackEvent`: generic
+cues such as `tap`, `thump`, `cancel`, `success`, `error`, `attention`, plus UI
+haptic events) through `LdFeedback.emit(context, event)`. Core ships a default
+haptics backend and
+`LdThemeProvider(feedbackConfig: LdFeedbackConfig(hapticsEnabled: false))` to
+silence all haptics without widget rebuilds.
+
+For synthesized sound cues plus paired haptics, add the opt-in
+[`liquid_feedback`](packages/liquid_feedback) package and wrap the subtree in
+`LdFeedbackProvider` with a host-owned `LdFeedbackController`
+(`soundsEnabled`, `hapticsEnabled`, `volume`); custom mappers can remap cues via
+`LdFeedbackMapper`. The `liquid_flutter_ai` conversation widgets require
+host-owned controllers and bridge domain transitions (task added/completed,
+pending approval appended, turn finished, compose stop) to those generic cues.
+
 ## Requirements
 
 Flutter `3.47.0` or newer. Since Flutter 3.47, Material lives in the

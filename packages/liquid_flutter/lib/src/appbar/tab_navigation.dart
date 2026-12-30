@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter/src/appbar/appbar_decoration.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 
 part 'tab_navigation_components.dart';
 
@@ -294,7 +293,7 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
     final currentTabIndex = _closestTabIndex();
 
     if (_lastDraggedTabIndex != currentTabIndex) {
-      LdHaptics.vibrate(HapticsType.heavy);
+      LdFeedback.emit(context, LdFeedbackEvent.indicatorDrag);
       _lastDraggedTabIndex = currentTabIndex;
     }
 
@@ -311,7 +310,7 @@ class _LdTabNavigationState extends State<LdTabNavigation> {
 
   void _onTabTap(int tabIndex) {
     _selectTab(tabIndex);
-    LdHaptics.vibrate(HapticsType.light);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
   }
 
   void _selectTab(int index) {
