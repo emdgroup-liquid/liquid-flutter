@@ -232,6 +232,154 @@ void main() {
     expect(menuRect.top, closeTo(caretRect.bottom + 4, 1.5));
   });
 
+  testWidgets('auto anchor falls back to context anchors on mobile without a soft keyboard', (
+    tester,
+  ) async {
+    _setViewSize(tester, _screenSize);
+    final qualifierController = LdQueryEditingController(
+      qualifiers: const [_stateQualifier],
+    );
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 280,
+          child: LdTypeahead(
+            hint: 'Filter issues',
+            controller: qualifierController,
+            qualifiers: const [_stateQualifier],
+          ),
+        ),
+        platform: LdPlatform.ios,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'state');
+    await tester.pumpAndSettle();
+    final fieldRect = tester.getRect(find.byType(LdInput));
+    var menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, closeTo(fieldRect.left, 0.5));
+    expect(menuRect.top, fieldRect.bottom + 4);
+    expect(menuRect.width, closeTo(fieldRect.width, 0.5));
+
+    final triggerController = LdQueryEditingController(
+      triggers: const [_mentionTrigger],
+    );
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 360,
+          child: LdTypeahead(
+            hint: 'Mention someone',
+            controller: triggerController,
+            triggers: const [_mentionTrigger],
+          ),
+        ),
+        platform: LdPlatform.ios,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'hi @');
+    await tester.pumpAndSettle();
+    final caretRect = _expectedCaretRect(tester);
+    menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, lessThanOrEqualTo(caretRect.left));
+    expect(menuRect.width, closeTo(320, 0.5));
+    expect(menuRect.top, closeTo(caretRect.bottom + 4, 1.5));
+  });
+
+  testWidgets('auto anchor uses the keyboard card on a compact landscape desktop viewport', (
+    tester,
+  ) async {
+    _setViewSize(tester, const Size(800, 400));
+    final controller = LdQueryEditingController(
+      qualifiers: const [_stateQualifier],
+    );
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 280,
+          child: LdTypeahead(
+            hint: 'Filter issues',
+            controller: controller,
+            qualifiers: const [_stateQualifier],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'state');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+    final menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, 16);
+    expect(menuRect.right, 800 - 16);
+    expect(menuRect.bottom, 400 - 16);
+  });
+
+  testWidgets('auto anchor uses the keyboard card on a compact narrow desktop viewport', (
+    tester,
+  ) async {
+    _setViewSize(tester, const Size(400, 800));
+    final controller = LdQueryEditingController(
+      triggers: const [_mentionTrigger],
+    );
+    await tester.pumpWidget(
+      _wrap(
+        LdTypeahead(
+          hint: 'Mention someone',
+          controller: controller,
+          triggers: const [_mentionTrigger],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'hi @');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+    final menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, 16);
+    expect(menuRect.right, 400 - 16);
+    expect(menuRect.bottom, 800 - 16);
+  });
+
+  testWidgets('host override forces field anchoring on a compact desktop viewport', (
+    tester,
+  ) async {
+    _setViewSize(tester, const Size(400, 800));
+    final controller = LdQueryEditingController(
+      qualifiers: const [_stateQualifier],
+    );
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 280,
+          child: LdTypeahead(
+            hint: 'Filter issues',
+            anchor: LdTypeaheadAnchor.field,
+            controller: controller,
+            qualifiers: const [_stateQualifier],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'state');
+    await tester.pumpAndSettle();
+
+    final fieldRect = tester.getRect(find.byType(LdInput));
+    final menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, closeTo(fieldRect.left, 0.5));
+    expect(menuRect.top, fieldRect.bottom + 4);
+    expect(menuRect.width, closeTo(fieldRect.width, 0.5));
+  });
+
   testWidgets('host override forces keyboard anchoring on desktop', (tester) async {
     _setViewSize(tester, _screenSize);
     final controller = LdQueryEditingController(
@@ -394,7 +542,8 @@ void main() {
     );
   });
 
-  testWidgets('Arrow/Tab navigation scrolls the selected row into view inside the mobile keyboard card and Enter accepts', (
+  testWidgets(
+      'Arrow/Tab navigation scrolls the selected row into view inside the mobile keyboard card and Enter accepts', (
     tester,
   ) async {
     _setViewSize(tester, _screenSize);

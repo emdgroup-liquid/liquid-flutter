@@ -15,9 +15,10 @@ typedef LdTypeaheadQueryCallback = void Function(String text, LdQuery query);
 enum LdTypeaheadAnchor {
   /// Selects the anchor by completion context and viewport.
   ///
-  /// On mobile platforms the Suggestion Menu renders as a floating card above
-  /// the soft keyboard. On desktop, inline Triggers anchor to the caret and
-  /// Qualifier contexts anchor below the field.
+  /// When a soft keyboard is visible, or on a compact desktop viewport, the
+  /// Suggestion Menu renders as a floating card above the keyboard area.
+  /// Otherwise inline Triggers anchor to the caret and Qualifier contexts
+  /// anchor below the field.
   auto,
 
   /// Positions the Suggestion Menu below the field.
@@ -55,10 +56,11 @@ enum LdTypeaheadAnchor {
 /// Suggestion inserts its formatted text plus a trailing space and closes the
 /// menu; deleting the Trigger closes the menu and Backspace edits normally.
 ///
-/// [anchor] defaults to [LdTypeaheadAnchor.auto], which anchors to the soft
-/// keyboard as a compact floating card on mobile, to the caret for inline
-/// Triggers on desktop, and below the field for desktop Qualifiers. Hosts can
-/// force [LdTypeaheadAnchor.field], [LdTypeaheadAnchor.caret], or
+/// [anchor] defaults to [LdTypeaheadAnchor.auto], which anchors to a compact
+/// floating card above the soft keyboard when a soft keyboard is visible or
+/// the viewport is compact, and otherwise to the caret for inline Triggers or
+/// below the field for Qualifiers. Hosts can force
+/// [LdTypeaheadAnchor.field], [LdTypeaheadAnchor.caret], or
 /// [LdTypeaheadAnchor.keyboard].
 class LdTypeahead extends StatefulWidget {
   const LdTypeahead({
@@ -161,10 +163,11 @@ class LdTypeahead extends StatefulWidget {
   /// Anchor mode for the Suggestion Menu.
   ///
   /// Defaults to [LdTypeaheadAnchor.auto], which selects by completion context
-  /// and viewport: keyboard-anchored on mobile, caret-anchored for inline
-  /// Triggers on desktop, and field-anchored for Qualifiers on desktop. Set
-  /// [LdTypeaheadAnchor.field], [LdTypeaheadAnchor.caret], or
-  /// [LdTypeaheadAnchor.keyboard] to override the automatic choice.
+  /// and viewport: keyboard-anchored when a soft keyboard is visible or the
+  /// viewport is compact, otherwise caret-anchored for inline Triggers and
+  /// field-anchored for Qualifiers. Set [LdTypeaheadAnchor.field],
+  /// [LdTypeaheadAnchor.caret], or [LdTypeaheadAnchor.keyboard] to override
+  /// the automatic choice.
   final LdTypeaheadAnchor anchor;
 
   /// Optional hint header shown above the keyboard-anchored Suggestion card.
@@ -526,11 +529,23 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     entry.remove();
   }
 
+  static const double _compactViewportBreakpoint = 600;
+
   LdSuggestionAnchor get _anchorMode {
     switch (widget.anchor) {
       case LdTypeaheadAnchor.auto:
         final mobile = LdTheme.maybeOf(context)?.platform.isMobile ?? false;
-        if (mobile) return LdSuggestionAnchor.keyboard;
+        final media = MediaQuery.maybeOf(context);
+        if (media != null) {
+          final keyboardVisible = media.viewInsets.bottom > 0;
+          final compactViewport =
+              media.size.shortestSide < _compactViewportBreakpoint;
+          if (keyboardVisible || (!mobile && compactViewport)) {
+            return LdSuggestionAnchor.keyboard;
+          }
+        } else if (mobile) {
+          return LdSuggestionAnchor.keyboard;
+        }
         return _context?.type == LdTypeaheadCompletionType.trigger
             ? LdSuggestionAnchor.caret
             : LdSuggestionAnchor.field;

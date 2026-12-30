@@ -1348,9 +1348,11 @@ class LdMarkdownEditingController extends TextEditingController {
       final tokenStart = nextToken == null
           ? null
           : nextToken.start - sourceOffset;
+      // Trigger tokens win ties with inline patterns (for example a `#`
+      // trigger sharing an offset with the hashtag pattern).
       final tokenBeforePattern =
           tokenStart != null &&
-          (earliest == null || tokenStart < earliestStart);
+          (earliest == null || tokenStart <= earliestStart);
 
       if (tokenBeforePattern) {
         if (tokenStart > cursor) {

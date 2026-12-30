@@ -6,12 +6,15 @@ import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _withTheme(Widget child, {LdPlatform? platform}) {
+Widget _withTheme(Widget child, {LdPlatform? platform, LdPalette? palette}) {
   ldDisableAnimations = true;
   final theme = LdTheme();
   if (platform != null) theme.platform = platform;
+  if (palette != null) theme.setPalette(palette);
   return LdThemeProvider(
     theme: theme,
+    lightPalette: palette,
+    darkPalette: palette,
     child: MaterialApp(
       localizationsDelegates: const [
         DefaultMaterialLocalizations.delegate,
@@ -22,6 +25,15 @@ Widget _withTheme(Widget child, {LdPlatform? platform}) {
     ),
   );
 }
+
+final _distinctTriggerPalette = LdPalette(
+  isDark: false,
+  primary: shadSky,
+  secondary: shadGreen,
+  success: shadGreen,
+  warning: shadAmber,
+  error: shadRed,
+);
 
 LdTypeaheadTrigger _mentionTrigger({
   LdTypeaheadTriggerFormatter? formatter,
@@ -198,6 +210,177 @@ void main() {
         expect(_flattenSpan(span).length, controller.text.length);
         expect(_widgetSpanCount(span), 1);
         expect(_flattenSpan(span), contains('\uFFFC'));
+      },
+    );
+
+    testWidgets(
+      'renders a # trigger token with trigger styling instead of hashtag styling and preserves canonical source',
+      (tester) async {
+        final controller = LdMarkdownEditingController(
+          text: 'Tag #flutter today',
+          triggers: [
+            const LdTypeaheadTrigger(
+              characters: ['#'],
+              constraint: LdTypeaheadTriggerConstraint.wordStart,
+              suggestionGroups: [
+                LdTypeaheadSuggestionGroup(
+                  title: 'Tags',
+                  suggestions: [
+                    LdTypeaheadSuggestion(title: 'Flutter', value: 'flutter'),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        late LdTheme theme;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                theme = LdTheme.of(context);
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(controller.text, 'Tag #flutter today');
+        expect(_flattenSpan(span), controller.text);
+        expect(
+          controller.query.tokens[1].kind,
+          LdQueryTokenKind.triggerMention,
+        );
+        expect(controller.query.tokens[1].raw, '#flutter');
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#flutter',
+            (style) => style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#flutter',
+            (style) => style?.color == theme.primaryColor,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'opt-in chipBuilder replaces a # trigger token with an inline chip preserving canonical source and flat-text length',
+      (tester) async {
+        final controller = LdMarkdownEditingController(
+          text: 'Tag #flutter today',
+          triggers: [
+            const LdTypeaheadTrigger(
+              characters: ['#'],
+              constraint: LdTypeaheadTriggerConstraint.wordStart,
+              suggestionGroups: [
+                LdTypeaheadSuggestionGroup(
+                  title: 'Tags',
+                  suggestions: [
+                    LdTypeaheadSuggestion(title: 'Flutter', value: 'flutter'),
+                  ],
+                ),
+              ],
+            ),
+          ],
+          chipBuilder: (context, token) => WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(
+              key: ValueKey('tag-chip-${token.raw}'),
+              child: Text(token.raw),
+            ),
+          ),
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        await tester.pumpWidget(
+          _withTheme(
+            Builder(
+              builder: (context) {
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(controller.text, 'Tag #flutter today');
+        expect(_flattenSpan(span).length, controller.text.length);
+        expect(_widgetSpanCount(span), 1);
+        expect(_flattenSpan(span), contains('\uFFFC'));
+        expect(
+          controller.query.tokens[1].kind,
+          LdQueryTokenKind.triggerMention,
+        );
+      },
+    );
+
+    testWidgets(
+      'hashtags keep their default inline hashtag styling when no # trigger is configured',
+      (tester) async {
+        final controller = LdMarkdownEditingController(
+          text: 'Tag #flutter today',
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        late LdTheme theme;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                theme = LdTheme.of(context);
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(_flattenSpan(span), 'Tag #flutter today');
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#flutter',
+            (style) => style?.color == theme.primaryColor,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#flutter',
+            (style) => style?.color == theme.secondaryColor,
+          ),
+          isFalse,
+        );
+        expect(_widgetSpanCount(span), 0);
       },
     );
 
@@ -412,6 +595,52 @@ void main() {
           findsOneWidget,
         );
         expect(find.byType(LdTypeaheadMenu), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '# trigger completes into a chip while preserving canonical Markdown source',
+      (tester) async {
+        const tagTrigger = LdTypeaheadTrigger(
+          characters: ['#'],
+          constraint: LdTypeaheadTriggerConstraint.wordStart,
+          suggestionGroups: [
+            LdTypeaheadSuggestionGroup(
+              title: 'Tags',
+              suggestions: [
+                LdTypeaheadSuggestion(title: 'Flutter', value: 'flutter'),
+              ],
+            ),
+          ],
+        );
+        final fixture = await pumpEditor(
+          tester,
+          text: '',
+          triggers: const [tagTrigger],
+          chipBuilder: (context, token) => WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Text(token.raw, key: ValueKey('hash-chip-${token.raw}')),
+          ),
+        );
+
+        await tester.enterText(find.byType(TextField), 'Tag #flu');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.text('Flutter'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(fixture.controller.text, 'Tag #flutter ');
+        expect(fixture.changes.last, 'Tag #flutter ');
+        expect(
+          fixture.controller.query.tokens.last.kind,
+          LdQueryTokenKind.triggerMention,
+        );
+        expect(
+          find.byKey(const ValueKey('hash-chip-#flutter')),
+          findsOneWidget,
+        );
       },
     );
 
