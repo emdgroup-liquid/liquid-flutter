@@ -42,12 +42,14 @@ Widget ldTimelinePreview() {
 
 /// Vertical timeline of [LdTimelineItem]s with a rail and optional gap labels.
 ///
-/// Every item sits on a slim hairline rail. Items without an icon show a small
-/// dot; items with an [LdTimelineItem.icon] show a tinted icon tile instead.
-/// The item title and time share the first line, with the time trailing on the
-/// right. Optional connector labels sit in a break of the rail, aligned with
-/// the left edge of the nodes instead of the content column, so they read as
-/// separators between entries rather than supporting copy.
+/// Items are connected by a slim hairline rail; a single item using the
+/// default [LdTimelineLineType.solid] line type shows no rail. Items without an
+/// icon show a small dot; items with an [LdTimelineItem.icon] show a tinted
+/// icon tile instead. The item title and time share the first line, with the
+/// time trailing on the right. Optional connector labels sit in a break of
+/// the rail, aligned with the left edge of the nodes instead of the content
+/// column, so they read as separators between entries rather than supporting
+/// copy.
 class LdTimeline extends StatelessWidget {
   const LdTimeline({
     super.key,
@@ -59,7 +61,7 @@ class LdTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    final railWidth = _LdTimelineMetrics.nodeSize(theme) + _LdTimelineMetrics.gap(theme);
+    final railWidth = _LdTimelineMetrics.railWidth(theme);
 
     return Table(
       columnWidths: <int, TableColumnWidth>{
@@ -68,8 +70,9 @@ class LdTimeline extends StatelessWidget {
       },
       children: [
         for (var index = 0; index < items.length; index++) ...[
-          items[index]._buildRow(context, _effectiveLineType(index)),
-          if (items[index].connectorLabel != null) items[index]._buildConnectorRow(context),
+          items[index]._buildRow(context, theme, _effectiveLineType(index)),
+          if (items[index].connectorLabel != null)
+            items[index]._buildConnectorRow(theme, railWidth, Directionality.of(context)),
         ],
       ],
     );
@@ -77,6 +80,7 @@ class LdTimeline extends StatelessWidget {
 
   /// Caps the default [LdTimelineLineType.solid] line at the first and last
   /// item so a plain `LdTimeline(items: [...])` never shows dangling line ends.
+  /// A single item is rendered with [LdTimelineLineType.none].
   LdTimelineLineType _effectiveLineType(int index) {
     final lineType = items[index].lineType;
     if (lineType != LdTimelineLineType.solid) {
@@ -129,7 +133,8 @@ class LdTimelineItem {
     this.lineType = LdTimelineLineType.solid,
   });
 
-  /// Accent color for the node, tinted icon tile and optional dot.
+  /// Base color used to derive the node color, tinted icon tile and optional
+  /// dot.
   final LdColor? color;
 
   /// When set, the node renders as a tinted icon tile instead of a small dot.
@@ -151,8 +156,9 @@ class LdTimelineItem {
   /// Arbitrary widget rendered below the text content.
   final Widget? subContent;
 
-  /// Optional gap label shown between this item and the next one, in a break
-  /// of the rail aligned with the start of the node column.
+  /// Optional label shown after this item. Inside [LdTimeline] it renders in
+  /// a break of the rail aligned with the start of the node column, so it is
+  /// typically used on items that are followed by another entry.
   final Widget? connectorLabel;
 
   Widget _buildNode(LdTheme theme, Color accent, LdColor effectiveColor, bool onSurface) {
@@ -169,23 +175,23 @@ class LdTimelineItem {
     }
 
     // Match LdTag's tinted background and high-contrast foreground so light
-    // tones like warning stay legible on the small icon tile.
+    // tones like warning stay legible on the small icon tile. Surface tints
+    // use a slightly stronger background and foreground contrast step.
     final center = effectiveColor.center(theme.isDark);
-    final background = (!onSurface ? center : effectiveColor.moveRelative(center, theme.isDark ? -2 : 2))
-        .withAlpha(theme.isDark ? 50 : 100);
-    final foreground = effectiveColor.moveRelative(
-      center,
-      onSurface ? (theme.isDark ? -4 : 4) : (theme.isDark ? -3 : 4),
+    final backgroundColor = (onSurface ? effectiveColor.moveRelative(center, theme.isDark ? -2 : 2) : center).withAlpha(
+      theme.isDark ? _LdTimelineMetrics.tileTintAlphaDark : _LdTimelineMetrics.tileTintAlphaLight,
     );
+    final foregroundShadeStep = onSurface ? (theme.isDark ? -4 : 4) : (theme.isDark ? -3 : 4);
+    final foreground = effectiveColor.moveRelative(center, foregroundShadeStep);
 
     final tileSize = _LdTimelineMetrics.tileSize(theme);
     return Container(
       width: tileSize,
       height: tileSize,
       decoration: BoxDecoration(
-        color: background,
+        color: backgroundColor,
         border: Border.all(
-          color: background,
+          color: backgroundColor,
           width: theme.borderWidth,
         ),
         borderRadius: theme.radius(LdSize.xs),
@@ -202,18 +208,17 @@ class LdTimelineItem {
     );
   }
 
-  TableRow build(BuildContext context) => _buildRow(context, lineType, includeConnectorLabel: true);
-
-  TableRow _buildConnectorRow(BuildContext context) {
+  /// Builds this item as a standalone [TableRow] for use inside a custom
+  /// [Table]. Unlike [LdTimeline], connector labels render inline in the
+  /// content column and [lineType] is not capped at the timeline ends.
+  TableRow build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
-    final railWidth = _LdTimelineMetrics.nodeSize(theme) + _LdTimelineMetrics.gap(theme);
-    final connectorStyle = ldBuildTextStyle(
-      theme,
-      LdTextType.paragraph,
-      LdSize.xs,
-      color: theme.textMuted,
-      lineHeight: 1.4,
-    );
+    return _buildRow(context, theme, lineType, includeConnectorLabel: true);
+  }
+
+  TableRow _buildConnectorRow(LdTheme theme, double railWidth, TextDirection textDirection) {
+    final connectorStyle = _connectorTextStyle(theme);
+    final horizontalOffset = textDirection == TextDirection.rtl ? railWidth : -railWidth;
 
     return TableRow(
       children: [
@@ -221,7 +226,7 @@ class LdTimelineItem {
         Padding(
           padding: EdgeInsets.symmetric(vertical: theme.paddingSize(size: LdSize.s)),
           child: Transform.translate(
-            offset: Offset(-railWidth, 0),
+            offset: Offset(horizontalOffset, 0),
             child: DefaultTextStyle(
               style: connectorStyle,
               child: connectorLabel!,
@@ -234,11 +239,14 @@ class LdTimelineItem {
 
   TableRow _buildRow(
     BuildContext context,
+    LdTheme theme,
     LdTimelineLineType effectiveLineType, {
     bool includeConnectorLabel = false,
   }) {
-    final theme = LdTheme.of(context, listen: true);
     final nodeSize = _LdTimelineMetrics.nodeSize(theme);
+    final railWidth = _LdTimelineMetrics.railWidth(theme);
+    final textDirection = Directionality.of(context);
+    final isRtl = textDirection == TextDirection.rtl;
     final effectiveColor = color ?? theme.palette.neutral;
     final accent = color?.center(theme.isDark) ?? (theme.isDark ? theme.neutralShade(5) : theme.neutralShade(7));
     final onSurface = LdSurfaceInfo.of(context, listen: true).isSurface;
@@ -266,16 +274,10 @@ class LdTimelineItem {
       color: theme.textMuted,
       lineHeight: 1.5,
     );
-    final connectorStyle = ldBuildTextStyle(
-      theme,
-      LdTextType.paragraph,
-      LdSize.xs,
-      color: theme.textMuted,
-      lineHeight: 1.4,
-    );
+    final connectorStyle = _connectorTextStyle(theme);
 
-    final titleLineHeight = (titleStyle.fontSize ?? 0) * (titleStyle.height ?? 1);
-    final timeLineHeight = (timeStyle.fontSize ?? 0) * (timeStyle.height ?? 1);
+    final titleLineHeight = _lineHeight(titleStyle);
+    final timeLineHeight = _lineHeight(timeStyle);
     final firstLineHeight = title != null ? titleLineHeight : timeLineHeight;
     final contentTop = topInset + math.max(0.0, (nodeSize - firstLineHeight) / 2);
     final timeTop = math.max(0.0, (titleLineHeight - timeLineHeight) / 2);
@@ -302,7 +304,8 @@ class LdTimelineItem {
             ),
             Padding(
               padding: EdgeInsets.only(
-                left: theme.paddingSize(size: LdSize.s),
+                left: isRtl ? 0 : theme.paddingSize(size: LdSize.s),
+                right: isRtl ? theme.paddingSize(size: LdSize.s) : 0,
                 top: timeTop,
               ),
               child: timeWidget,
@@ -339,7 +342,7 @@ class LdTimelineItem {
         TableCell(
           verticalAlignment: TableCellVerticalAlignment.fill,
           child: SizedBox(
-            width: _LdTimelineMetrics.nodeSize(theme) + _LdTimelineMetrics.gap(theme),
+            width: railWidth,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -347,15 +350,16 @@ class LdTimelineItem {
                     painter: _LdTimelineRailPainter(
                       color: theme.border,
                       thickness: theme.borderWidth,
-                      centerX: nodeSize / 2,
+                      centerX: isRtl ? railWidth - nodeSize / 2 : nodeSize / 2,
                       nodeCenterY: topInset + nodeSize / 2,
                       exclusionRadius: icon == null ? _LdTimelineMetrics.dotSize(theme) / 2 : nodeSize / 2,
                       lineType: effectiveLineType,
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
+                Positioned.directional(
+                  textDirection: textDirection,
+                  start: 0,
                   top: topInset,
                   width: nodeSize,
                   height: nodeSize,
@@ -372,7 +376,7 @@ class LdTimelineItem {
           child: Padding(
             padding: EdgeInsets.only(
               top: contentTop,
-              bottom: connectorLabel != null && !includeConnectorLabel ? 0 : theme.paddingSize(size: LdSize.s),
+              bottom: _hasSeparateConnectorRow(includeConnectorLabel) ? 0 : theme.paddingSize(size: LdSize.s),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,16 +387,46 @@ class LdTimelineItem {
       ],
     );
   }
+
+  bool _hasSeparateConnectorRow(bool includeConnectorLabel) => connectorLabel != null && !includeConnectorLabel;
+
+  static double _lineHeight(TextStyle style) => (style.fontSize ?? 0) * (style.height ?? 1);
+
+  static TextStyle _connectorTextStyle(LdTheme theme) => ldBuildTextStyle(
+        theme,
+        LdTextType.paragraph,
+        LdSize.xs,
+        color: theme.textMuted,
+        lineHeight: 1.4,
+      );
 }
 
 class _LdTimelineMetrics {
-  static double nodeSize(LdTheme theme) => math.max(20.0, theme.paragraphSize(LdSize.m) * 1.5);
+  /// Minimum node box size so the icon tile and rail gaps stay legible.
+  static const double minNodeSize = 20.0;
 
-  static double tileSize(LdTheme theme) => nodeSize(theme) - 4;
+  /// Node height relative to the medium paragraph font size.
+  static const double nodeHeightMultiplier = 1.5;
 
-  static double dotSize(LdTheme theme) => nodeSize(theme) * 0.34;
+  /// Inset between the node box and the icon tile.
+  static const double tileInset = 4.0;
+
+  /// Dot diameter relative to the node box size.
+  static const double dotSizeFactor = 0.34;
+
+  /// Alpha values matching LdTag's tinted background in dark and light mode.
+  static const int tileTintAlphaDark = 50;
+  static const int tileTintAlphaLight = 100;
+
+  static double nodeSize(LdTheme theme) => math.max(minNodeSize, theme.paragraphSize(LdSize.m) * nodeHeightMultiplier);
+
+  static double tileSize(LdTheme theme) => nodeSize(theme) - tileInset;
+
+  static double dotSize(LdTheme theme) => nodeSize(theme) * dotSizeFactor;
 
   static double gap(LdTheme theme) => theme.paddingSize(size: LdSize.s);
+
+  static double railWidth(LdTheme theme) => nodeSize(theme) + gap(theme);
 }
 
 class _LdTimelineRailPainter extends CustomPainter {
@@ -403,7 +437,13 @@ class _LdTimelineRailPainter extends CustomPainter {
     required this.nodeCenterY,
     required this.exclusionRadius,
     required this.lineType,
-  });
+  })  : assert(thickness > 0),
+        assert(centerX >= 0),
+        assert(nodeCenterY >= 0),
+        assert(exclusionRadius >= 0);
+
+  static const double _fadeInStop = 0.35;
+  static const double _fadeOutStop = 0.2;
 
   final Color color;
   final double thickness;
@@ -414,7 +454,7 @@ class _LdTimelineRailPainter extends CustomPainter {
 
   bool get _hasTopLine => switch (lineType) {
         LdTimelineLineType.fadeStart || LdTimelineLineType.solid || LdTimelineLineType.fadeEnd => true,
-        _ => false,
+        LdTimelineLineType.start || LdTimelineLineType.end || LdTimelineLineType.none => false,
       };
 
   bool get _hasBottomLine => switch (lineType) {
@@ -423,43 +463,51 @@ class _LdTimelineRailPainter extends CustomPainter {
         LdTimelineLineType.fadeEnd ||
         LdTimelineLineType.start =>
           true,
-        _ => false,
+        LdTimelineLineType.end || LdTimelineLineType.none => false,
       };
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
     final left = centerX - thickness / 2;
 
     final topEnd = (nodeCenterY - exclusionRadius).clamp(0.0, size.height);
     if (_hasTopLine && topEnd > 0) {
-      final segment = Rect.fromLTWH(left, 0, thickness, topEnd);
-      if (lineType == LdTimelineLineType.fadeStart) {
-        paint.shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withAlpha(0), color],
-          stops: const [0.0, 0.35],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      }
-      canvas.drawRect(segment, paint);
-      paint.shader = null;
+      _paintSegment(
+        canvas,
+        size,
+        Rect.fromLTWH(left, 0, thickness, topEnd),
+        fadeIn: lineType == LdTimelineLineType.fadeStart,
+      );
     }
 
     final bottomStart = (nodeCenterY + exclusionRadius).clamp(0.0, size.height);
     if (_hasBottomLine && bottomStart < size.height) {
-      final segment = Rect.fromLTWH(left, bottomStart, thickness, size.height - bottomStart);
-      if (lineType == LdTimelineLineType.fadeEnd) {
-        paint.shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color, color.withAlpha(0)],
-          stops: const [0.2, 1.0],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      }
-      canvas.drawRect(segment, paint);
-      paint.shader = null;
+      _paintSegment(
+        canvas,
+        size,
+        Rect.fromLTWH(left, bottomStart, thickness, size.height - bottomStart),
+        fadeOut: lineType == LdTimelineLineType.fadeEnd,
+      );
     }
+  }
+
+  void _paintSegment(
+    Canvas canvas,
+    Size size,
+    Rect segment, {
+    bool fadeIn = false,
+    bool fadeOut = false,
+  }) {
+    final paint = Paint()..color = color;
+    if (fadeIn || fadeOut) {
+      paint.shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: fadeIn ? [color.withAlpha(0), color] : [color, color.withAlpha(0)],
+        stops: fadeIn ? const [0.0, _fadeInStop] : const [_fadeOutStop, 1.0],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    }
+    canvas.drawRect(segment, paint);
   }
 
   @override
