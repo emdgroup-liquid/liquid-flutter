@@ -12,6 +12,10 @@ LdMonkeyAction<T, IdType> showSelectionControlsAction<T extends Identifiable<IdT
         maxSelectionCount: null,
         visibleWhenShowingSelectionControls: false,
       ),
+      LdMonkeyActionVisibility(
+        location: LdMonkeyActionLocation.palette,
+        visibleWhenShowingSelectionControls: false,
+      ),
     },
     onTrigger: (ctx) async {
       ctx.updateShowSelectionControls(true);

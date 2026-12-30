@@ -7,6 +7,8 @@ export 'drawer_actions.dart';
 export 'context_menu.dart';
 export 'keyboard_shortcuts.dart';
 export 'monkey_submit_config.dart';
+export 'monkey_palette_scope.dart';
+export 'open_palette_action.dart';
 export 'toggle_filter_action.dart';
 export 'toggle_selection_controls_action.dart';
 export 'app_bar_actions.dart';

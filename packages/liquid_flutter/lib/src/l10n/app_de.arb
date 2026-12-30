@@ -165,7 +165,9 @@
   "recurrenceNMore": "{count} weitere",
   "@recurrenceNMore": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "recurrenceAt": "Um",
@@ -185,7 +187,9 @@
   "recurrenceRulesCount": "{count,plural, =0{Keine Regeln}=1{1 Regel}other{{count} Regeln}}",
   "@recurrenceRulesCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "selectDuration": "Dauer auswählen",
@@ -308,6 +312,9 @@
       }
     }
   },
+  "groups": "Gruppen",
+  "commandPalette": "Befehlspalette",
+  "openCommandPalette": "Befehlspalette öffnen",
   "logConsoleTitle": "Log-Konsole",
   "logConsoleEmptyTitle": "Noch keine Log-Einträge",
   "logConsoleEmptyBody": "Interaktionen und Diagnosen erscheinen hier, sobald sie passieren.",

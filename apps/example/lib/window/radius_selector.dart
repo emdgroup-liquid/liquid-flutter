@@ -13,10 +13,45 @@ double roundedRadiusS = 8.0;
 double roundedRadiusM = 16.0;
 double roundedRadiusL = 32.0;
 
-enum RadiusMode {
-  sharp,
-  standard,
-  rounded,
+enum RadiusMode { sharp, standard, rounded }
+
+void applyRadiusMode(LdTheme theme, RadiusMode mode) {
+  theme.sizingConfig = switch (mode) {
+    RadiusMode.sharp => LdSizingConfig(
+      radiusXS: sharpRadius,
+      radiusS: sharpRadius,
+      radiusM: sharpRadius,
+      radiusL: sharpRadius,
+    ),
+    RadiusMode.standard => LdSizingConfig(
+      radiusXS: defaultRadiusXs,
+      radiusS: defaultRadiusS,
+      radiusM: defaultRadiusM,
+      radiusL: defaultRadiusL,
+    ),
+    RadiusMode.rounded => LdSizingConfig(
+      radiusXS: roundedRadiusXs,
+      radiusS: roundedRadiusS,
+      radiusM: roundedRadiusM,
+      radiusL: roundedRadiusL,
+    ),
+  };
+}
+
+RadiusMode radiusModeFor(LdSizingConfig config) {
+  if (config.radiusXS == sharpRadius &&
+      config.radiusS == sharpRadius &&
+      config.radiusM == sharpRadius &&
+      config.radiusL == sharpRadius) {
+    return RadiusMode.sharp;
+  }
+  if (config.radiusXS == roundedRadiusXs &&
+      config.radiusS == roundedRadiusS &&
+      config.radiusM == roundedRadiusM &&
+      config.radiusL == roundedRadiusL) {
+    return RadiusMode.rounded;
+  }
+  return RadiusMode.standard;
 }
 
 class RadiusSelector extends StatefulWidget {
@@ -27,50 +62,18 @@ class RadiusSelector extends StatefulWidget {
 }
 
 class _RadiusSelectorState extends State<RadiusSelector> {
-  RadiusMode _mode = RadiusMode.standard;
-
   @override
   Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
     return LdSwitch<RadiusMode>(
-        label: "Radius Mode",
-        onChanged: (p0) {
-          final theme = LdTheme.of(context);
-
-          switch (p0) {
-            case RadiusMode.sharp:
-              theme.sizingConfig = LdSizingConfig(
-                radiusXS: sharpRadius,
-                radiusS: sharpRadius,
-                radiusM: sharpRadius,
-                radiusL: sharpRadius,
-              );
-              break;
-            case RadiusMode.standard:
-              theme.sizingConfig = LdSizingConfig(
-                radiusXS: defaultRadiusXs,
-                radiusS: defaultRadiusS,
-                radiusM: defaultRadiusM,
-                radiusL: defaultRadiusL,
-              );
-              break;
-            case RadiusMode.rounded:
-              theme.sizingConfig = LdSizingConfig(
-                radiusXS: roundedRadiusXs,
-                radiusS: roundedRadiusS,
-                radiusM: roundedRadiusM,
-                radiusL: roundedRadiusL,
-              );
-              break;
-          }
-          setState(() {
-            _mode = p0;
-          });
-        },
-        children: const {
-          RadiusMode.sharp: Text("Sharp", maxLines: 1),
-          RadiusMode.standard: Text("Standard", maxLines: 1),
-          RadiusMode.rounded: Text("Rounded", maxLines: 1),
-        },
-        value: _mode);
+      label: "Radius Mode",
+      onChanged: (mode) => applyRadiusMode(theme, mode),
+      children: const {
+        RadiusMode.sharp: Text("Sharp", maxLines: 1),
+        RadiusMode.standard: Text("Standard", maxLines: 1),
+        RadiusMode.rounded: Text("Rounded", maxLines: 1),
+      },
+      value: radiusModeFor(theme.sizingConfig),
+    );
   }
 }

@@ -249,6 +249,9 @@ class LdChainedSprings extends StatefulWidget {
   final double targetPosition;
   final bool reversed;
 
+  /// If true, the springs jump to [targetPosition] without animating.
+  final bool overriden;
+
   final Function(BuildContext context, List<LdSpringState> states)? onAnimationEnd;
 
   final Widget? child;
@@ -269,6 +272,7 @@ class LdChainedSprings extends StatefulWidget {
     this.reversed = false,
     this.initialPosition = 1.0,
     this.targetPosition = 1.0,
+    this.overriden = false,
     this.onAnimationEnd,
     this.child,
   });
@@ -332,6 +336,13 @@ class _LdChainedSpringsState extends State<LdChainedSprings> with SingleTickerPr
       _springs[i].dampingCoefficient = widget.dampingCoefficient;
     }
 
+    if (widget.overriden) {
+      for (final spring in _springs) {
+        spring.position = widget.targetPosition;
+        spring.velocity = 0;
+      }
+    }
+
     if (oldWidget.child != widget.child) {
       setState(() {});
     }
@@ -340,7 +351,7 @@ class _LdChainedSpringsState extends State<LdChainedSprings> with SingleTickerPr
     _syncChainedTicker();
   }
 
-  bool get _chainedShouldTick => !ldDisableAnimations && _springs.any((spring) => spring.active);
+  bool get _chainedShouldTick => !ldDisableAnimations && !widget.overriden && _springs.any((spring) => spring.active);
 
   void _syncChainedTicker() {
     if (_chainedShouldTick) {
@@ -405,7 +416,7 @@ class _LdChainedSpringsState extends State<LdChainedSprings> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    if (ldDisableAnimations) {
+    if (ldDisableAnimations || widget.overriden) {
       return widget.builder(
         context,
         _springs.map((spring) {

@@ -48,8 +48,9 @@ class LdMonkeyActionContext<T extends Identifiable<IdType>, IdType> {
     BuildContext triggerContext, {
     required BuildContext appContext,
     bool listen = false,
+    LdMonkeyActionLocation? location,
   }) {
-    final location = triggerContext.read<LdMonkeyActionLocation>();
+    location ??= triggerContext.read<LdMonkeyActionLocation>();
     final selection = LdMonkeySelection.of<T, IdType>(triggerContext, listen: listen);
     final layoutMode = triggerContext.read<LdMonkeyEffectiveLayoutMode>();
     final listController =

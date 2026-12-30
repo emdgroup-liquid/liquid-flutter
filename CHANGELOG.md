@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. See [standa
 
 ## Unreleased
 
+### Command palette
+
+- Added the public command palette API (`LdCommandPalette.show`, controller,
+  scopes, tiers, Spotlight/dock/Console presentations and dispositions) and
+  the `LdMonkeyActionPaletteScope` monkey bridge.
+- Added optional `location` parameters to
+  `LdMonkeyAction.onShortcutPressed` and `LdMonkeyActionContext.of`; both are
+  additive and non-breaking.
+- Migrated the example app from the command palette prototype to the
+  production API.
+
+See `packages/liquid_flutter/CHANGELOG.md` for the package-level entry.
+
 ### Features
 
 - **tooltips:** add `LdTooltip`, a drop-in `Tooltip` replacement with app-wide warm-up hover delays. The first tooltip waits `LdTheme.tooltipInitialDelay` (500 ms); once a tooltip has been shown, neighbouring tooltips appear after `LdTheme.tooltipWarmDelay` (0 ms) until `LdTheme.tooltipWarmWindow` (500 ms) elapses after the previous tooltip was dismissed. All in-library, example-app and reactive-forms tooltips now use `LdTooltip`.

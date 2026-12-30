@@ -56,6 +56,7 @@ class LdHorizontalScroll extends StatefulWidget {
     this.fadeColor,
     this.crossAxisAlignment = CrossAxisAlignment.center,
     this.runSpacing,
+    this.reverse = false,
   });
 
   final List<Widget> children;
@@ -68,6 +69,10 @@ class LdHorizontalScroll extends StatefulWidget {
   final Color? fadeColor;
   final CrossAxisAlignment crossAxisAlignment;
   final LdSize? runSpacing;
+
+  /// Start at the trailing edge instead of the leading edge. Useful for
+  /// breadcrumb-like rows where the newest/deepest item matters most.
+  final bool reverse;
 
   @override
   State<LdHorizontalScroll> createState() => _LdHorizontalScrollState();
@@ -168,6 +173,7 @@ class _LdHorizontalScrollState extends State<LdHorizontalScroll> {
       key: LdHorizontalScroll.scrollViewKey,
       controller: _controller,
       scrollDirection: Axis.horizontal,
+      reverse: widget.reverse,
       padding: widget.edgeBleed,
       child: Row(
         crossAxisAlignment: widget.crossAxisAlignment,
@@ -242,7 +248,7 @@ class _LdHorizontalScrollState extends State<LdHorizontalScroll> {
     final overflow = OverflowBox(
       maxWidth: viewportWidth + bleed.horizontal,
       maxHeight: hasBoundedHeight ? maxHeight : null,
-      alignment: Alignment.centerLeft,
+      alignment: widget.reverse ? Alignment.centerRight : Alignment.centerLeft,
       child: bleedChild,
     );
 

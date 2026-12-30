@@ -10,6 +10,50 @@ enum LdMonkeyActionLocation {
   detailAppBar,
   detailSecondary,
   context,
+
+  /// The command palette.
+  ///
+  /// Actions that should be available from the palette declare a visibility
+  /// entry for this location. The palette bridge evaluates [isVisible] with
+  /// this location and snapshots the action context with it.
+  palette,
+}
+
+/// Shared classification of monkey action locations.
+///
+/// Keeps app-bar placement, selection behavior and palette grouping from
+/// re-declaring the same location switches.
+enum LdMonkeyActionLocationGroup {
+  /// Primary app-bar actions and the palette itself.
+  actions,
+
+  /// Secondary app-bar / selection actions.
+  selection,
+
+  /// Context-menu actions.
+  item,
+}
+
+extension LdMonkeyActionLocationClassification on LdMonkeyActionLocation {
+  bool get isMaster => this == LdMonkeyActionLocation.masterAppBar || this == LdMonkeyActionLocation.masterSecondary;
+
+  bool get isDetail => this == LdMonkeyActionLocation.detailAppBar || this == LdMonkeyActionLocation.detailSecondary;
+
+  bool get isSecondary =>
+      this == LdMonkeyActionLocation.masterSecondary || this == LdMonkeyActionLocation.detailSecondary;
+
+  LdMonkeyActionLocationGroup get group {
+    return switch (this) {
+      LdMonkeyActionLocation.masterAppBar ||
+      LdMonkeyActionLocation.detailAppBar ||
+      LdMonkeyActionLocation.palette =>
+        LdMonkeyActionLocationGroup.actions,
+      LdMonkeyActionLocation.masterSecondary ||
+      LdMonkeyActionLocation.detailSecondary =>
+        LdMonkeyActionLocationGroup.selection,
+      LdMonkeyActionLocation.context => LdMonkeyActionLocationGroup.item,
+    };
+  }
 }
 
 abstract class LdMonkeyAction<T extends Identifiable<IdType>, IdType> {
@@ -41,7 +85,11 @@ abstract class LdMonkeyAction<T extends Identifiable<IdType>, IdType> {
     return visibility.any((e) => e.isVisibleInContext(context, location: location));
   }
 
-  Future<void> onShortcutPressed(BuildContext triggerContext, LdMonkeyActionScope<T, IdType> scope);
+  Future<void> onShortcutPressed(
+    BuildContext triggerContext,
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  });
 
   Widget buildTrigger(BuildContext triggerContext, LdMonkeyActionScope<T, IdType> scope);
 }
@@ -95,8 +143,9 @@ class LdMonkeyActionGroup<T extends Identifiable<IdType>, IdType> extends LdMonk
   @override
   Future<void> onShortcutPressed(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) async {}
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) async {}
 
   Widget buildGroupedTrigger(
     BuildContext triggerContext,
@@ -137,19 +186,21 @@ class LdMonkeyBareChildAction<T extends Identifiable<IdType>, IdType> extends Ld
 
   LdMonkeyActionContext<T, IdType>? _actionContext(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) {
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) {
     final appContext = scope.appContext;
     if (appContext == null) {
       return null;
     }
-    return LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext);
+    return LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext, location: location);
   }
 
   Future<void> _invokeTrigger(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) async {
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) async {
     final appContext = scope.appContext;
     if (appContext == null) {
       return;
@@ -158,16 +209,17 @@ class LdMonkeyBareChildAction<T extends Identifiable<IdType>, IdType> extends Ld
     if (!triggerContext.mounted) {
       return;
     }
-    final ctx = LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext);
+    final ctx = LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext, location: location);
     await onTrigger(ctx);
   }
 
   @override
   Future<void> onShortcutPressed(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) async {
-    await _invokeTrigger(triggerContext, scope);
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) async {
+    await _invokeTrigger(triggerContext, scope, location: location);
   }
 
   @override
@@ -209,8 +261,9 @@ class LdMonkeySubmitAction<T extends Identifiable<IdType>, IdType, Result> exten
 
   Future<void> _invokeSubmit(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) async {
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) async {
     final controller = scope.submitController<Result>(id);
     final appContext = scope.appContext;
     if (controller == null || appContext == null) {
@@ -220,7 +273,7 @@ class LdMonkeySubmitAction<T extends Identifiable<IdType>, IdType, Result> exten
     if (!triggerContext.mounted) {
       return;
     }
-    final ctx = LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext);
+    final ctx = LdMonkeyActionContext.of<T, IdType>(triggerContext, appContext: appContext, location: location);
     controller.arg!.value = ctx;
     await controller.trigger();
   }
@@ -228,9 +281,10 @@ class LdMonkeySubmitAction<T extends Identifiable<IdType>, IdType, Result> exten
   @override
   Future<void> onShortcutPressed(
     BuildContext triggerContext,
-    LdMonkeyActionScope<T, IdType> scope,
-  ) async {
-    await _invokeSubmit(triggerContext, scope);
+    LdMonkeyActionScope<T, IdType> scope, {
+    LdMonkeyActionLocation? location,
+  }) async {
+    await _invokeSubmit(triggerContext, scope, location: location);
   }
 
   Widget buildHost(BuildContext appContext, LdMonkeyActionScope<T, IdType> scope) {
@@ -239,6 +293,14 @@ class LdMonkeySubmitAction<T extends Identifiable<IdType>, IdType, Result> exten
       appContext: appContext,
       scope: scope,
     );
+  }
+
+  /// Internal dispatch hook for integrations that only know this action as
+  /// `LdMonkeySubmitAction<T, IdType, dynamic>` but need [Result] preserved.
+  R ldMonkeyActionDispatch<R>(
+    R Function<TResult>(LdMonkeySubmitAction<T, IdType, TResult> action) callback,
+  ) {
+    return callback<Result>(this);
   }
 
   @override

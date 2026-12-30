@@ -144,6 +144,32 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
     };
   }
 
+  /// Lets the monkey system contribute palette actions without every page
+  /// mounting a [LdMonkeyActionPaletteScope] by hand.
+  Widget _withPaletteScope(BuildContext context, Widget child) {
+    final providedActions = context.watch<LdMonkeyActions<T, IdType>?>();
+    if (providedActions == null) return child;
+
+    final hasPaletteActions = ldFlattenMonkeyActions(providedActions).any(
+      (action) => action.visibility.any(
+        (visibility) => visibility.location == LdMonkeyActionLocation.palette,
+      ),
+    );
+    if (!hasPaletteActions) return child;
+
+    final routeConfig = context.read<LdMonkeyRouteConfig<T, IdType>>();
+    final palette = routeConfig.palette;
+    return LdMonkeyActionPaletteScope<T, IdType>(
+      id: palette?.id ?? 'monkey-${routeConfig.itemName}',
+      title: palette?.title ?? routeConfig.itemName,
+      leading: palette?.leading,
+      icon: palette?.icon,
+      searchHint: palette?.searchHint,
+      locations: palette?.locations ?? LdMonkeyActionPaletteScope.defaultLocations,
+      child: child,
+    );
+  }
+
   Widget _buildDetailPanel(BuildContext context, Widget child) {
     final drawerScope = switch (context.read<LdDrawerState?>()) {
       LdScopedDrawerState(scope: final scope) => scope,
@@ -237,37 +263,42 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                 value: effectiveLayout,
                 child: Provider.value(
                   value: LdMonkeyEffectiveLayoutMode.sideBySide,
-                  child: LdMultiPanelLayout(
-                    mode: LdMultiPanelLayoutMode.sideBySide,
-                    panelVisible: showingDetail || showingNew,
-                    minPanelWidth: 350,
-                    minBodyWidth: reflowBreakpoint - 351,
-                    allowResize: true,
-                    panelPosition: LdPanelPosition.right,
-                    initialPanelFraction: detailPanelFraction,
-                    body: ChangeNotifierProvider<LdAppBarOwnershipReporter>.value(
-                      value: masterAppBarOwnership,
-                      child: masterPage,
-                    ),
-                    panel: ListenableBuilder(
-                      listenable: masterAppBarOwnership,
-                      builder: (context, _) => _buildDetailPanel(
-                        context,
-                        PreventAutoFocus(
-                          child: DecoratedBox(
-                            key: panelContentKey,
-                            decoration: BoxDecoration(
-                              border: Border(
-                                left: BorderSide(
-                                  color: LdTheme.of(context).border,
-                                  width: LdTheme.of(context).borderWidth,
+                  child: Builder(
+                    builder: (context) => _withPaletteScope(
+                      context,
+                      LdMultiPanelLayout(
+                        mode: LdMultiPanelLayoutMode.sideBySide,
+                        panelVisible: showingDetail || showingNew,
+                        minPanelWidth: 350,
+                        minBodyWidth: reflowBreakpoint - 351,
+                        allowResize: true,
+                        panelPosition: LdPanelPosition.right,
+                        initialPanelFraction: detailPanelFraction,
+                        body: ChangeNotifierProvider<LdAppBarOwnershipReporter>.value(
+                          value: masterAppBarOwnership,
+                          child: masterPage,
+                        ),
+                        panel: ListenableBuilder(
+                          listenable: masterAppBarOwnership,
+                          builder: (context, _) => _buildDetailPanel(
+                            context,
+                            PreventAutoFocus(
+                              child: DecoratedBox(
+                                key: panelContentKey,
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: LdTheme.of(context).border,
+                                      width: LdTheme.of(context).borderWidth,
+                                    ),
+                                  ),
                                 ),
+                                child: switch (showingDetail || showingNew) {
+                                  true => wrappedChild,
+                                  false => SizedBox.shrink(),
+                                },
                               ),
                             ),
-                            child: switch (showingDetail || showingNew) {
-                              true => wrappedChild,
-                              false => SizedBox.shrink(),
-                            },
                           ),
                         ),
                       ),
@@ -280,7 +311,9 @@ class _MonkeyShellLayoutBuilder<T extends Identifiable<IdType>, IdType> extends 
                   true => LdMonkeyEffectiveLayoutMode.detail,
                   false => LdMonkeyEffectiveLayoutMode.master,
                 },
-                child: wrappedChild,
+                child: Builder(
+                  builder: (context) => _withPaletteScope(context, wrappedChild),
+                ),
               ),
           },
         );
