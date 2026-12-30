@@ -44,9 +44,7 @@ class MarkdownMentionFixture {
     return {
       for (final token in parse(text).tokens)
         if (token.isTriggerMention)
-          token.raw.startsWith('-')
-              ? token.raw.substring(1).toLowerCase()
-              : token.raw.toLowerCase(),
+          token.raw.startsWith('-') ? token.raw.substring(1).toLowerCase() : token.raw.toLowerCase(),
     };
   }
 
@@ -72,7 +70,8 @@ class MarkdownMentionFixture {
   static WidgetSpan buildMentionChip(BuildContext context, LdQueryToken token) {
     final theme = LdTheme.of(context);
     return WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
       child: LdTag(
         key: ValueKey('markdownMentionChip-${token.raw}'),
         color: theme.secondary,
