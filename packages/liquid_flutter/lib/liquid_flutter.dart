@@ -131,6 +131,7 @@ export 'src/time_picker.dart';
 export 'src/rrule/rrule.dart';
 export 'src/toggle.dart';
 export 'src/tokens.dart';
+export 'src/typeahead/index.dart';
 export 'src/tooltip.dart';
 export 'src/tooltip_warmth.dart';
 export 'src/touchable/touchable.dart';
