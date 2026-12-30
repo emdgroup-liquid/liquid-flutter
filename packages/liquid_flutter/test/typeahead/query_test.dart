@@ -110,6 +110,36 @@ void main() {
       expect(token.value, isNull);
     });
 
+    test('unknown key:value containing a trigger character remains free text', () {
+      const wordStartTrigger = _Trigger(
+        characters: ['@'],
+        constraint: LdTypeaheadTriggerConstraint.wordStart,
+      );
+      const unconstrainedTrigger = _Trigger(characters: ['@']);
+
+      final wordStart = LdQuery.parse(
+        'foo:@bar',
+        qualifiers: const [_Qualifier(id: 'state')],
+        triggers: const [wordStartTrigger],
+      );
+      final wordStartToken = wordStart.tokens.single;
+      expect(wordStartToken.kind, LdQueryTokenKind.freeText);
+      expect(wordStartToken.raw, 'foo:@bar');
+      expect(wordStartToken.qualifierId, isNull);
+      expect(wordStartToken.rawValue, isNull);
+
+      final unconstrained = LdQuery.parse(
+        'foo:a@b',
+        qualifiers: const [_Qualifier(id: 'state')],
+        triggers: const [unconstrainedTrigger],
+      );
+      final unconstrainedToken = unconstrained.tokens.single;
+      expect(unconstrainedToken.kind, LdQueryTokenKind.freeText);
+      expect(unconstrainedToken.raw, 'foo:a@b');
+      expect(unconstrainedToken.qualifierId, isNull);
+      expect(unconstrainedToken.rawValue, isNull);
+    });
+
     test('qualifier keys match case-insensitively and normalize to lowercase', () {
       final qualifiers = [
         const _Qualifier(id: 'state', aliases: ['st']),

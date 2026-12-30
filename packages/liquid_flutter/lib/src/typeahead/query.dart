@@ -169,17 +169,19 @@ class LdQuery {
       final qualifier = colonIndex > 0
           ? qualifierByKey[body.substring(0, colonIndex).toLowerCase()]
           : null;
+      final hasUnrecognizedKey = colonIndex > 0 && qualifier == null;
       if (qualifier != null) {
         kind = LdQueryTokenKind.qualifier;
         qualifierId = qualifier.id.toLowerCase();
         rawValue = _parseRawValue(body.substring(colonIndex + 1));
         value = qualifier.valueParser?.call(rawValue);
-      } else if (_containsTriggerMention(
-        text: text,
-        bodyOffset: bodyOffset,
-        body: body,
-        triggers: triggerList,
-      )) {
+      } else if (!hasUnrecognizedKey &&
+          _containsTriggerMention(
+            text: text,
+            bodyOffset: bodyOffset,
+            body: body,
+            triggers: triggerList,
+          )) {
         kind = LdQueryTokenKind.triggerMention;
       }
 
