@@ -1,5 +1,6 @@
-import 'qualifier.dart';
-import 'trigger.dart';
+export 'query_types.dart';
+
+import 'query_types.dart';
 
 /// The kind of one Token in an [LdQuery].
 enum LdQueryTokenKind {
@@ -125,11 +126,11 @@ class LdQuery {
   /// everything else. There is no `OR`, grouping, or parentheses.
   factory LdQuery.parse(
     String text, {
-    Iterable<LdTypeaheadQualifier> qualifiers = const [],
-    Iterable<LdTypeaheadTrigger> triggers = const [],
+    Iterable<LdQueryQualifier> qualifiers = const [],
+    Iterable<LdQueryTrigger> triggers = const [],
   }) {
     final triggerList = triggers.toList(growable: false);
-    final qualifierByKey = <String, LdTypeaheadQualifier>{};
+    final qualifierByKey = <String, LdQueryQualifier>{};
     for (final qualifier in qualifiers) {
       qualifierByKey.putIfAbsent(
         qualifier.id.toLowerCase(),
@@ -225,9 +226,22 @@ class LdQuery {
     return _requiresQuoting(rawValue) ? '"${_escapeValue(rawValue)}"' : rawValue;
   }
 
-  /// Serializes [tokens] to canonical flat Query text joined by single spaces.
+  /// Serializes [tokens] to canonical flat Query text.
+  ///
+  /// Whitespace-separated Tokens are joined by single spaces. Contiguous
+  /// Tokens, such as Markdown-aware tokens split out of one source word, are
+  /// joined without inserting extra whitespace.
   static String serializeTokens(Iterable<LdQueryToken> tokens) {
-    return tokens.map(_serializeToken).join(' ');
+    final buffer = StringBuffer();
+    LdQueryToken? previous;
+    for (final token in tokens) {
+      if (previous != null && token.start > previous.end) {
+        buffer.write(' ');
+      }
+      buffer.write(_serializeToken(token));
+      previous = token;
+    }
+    return buffer.toString();
   }
 
   static String _serializeToken(LdQueryToken token) {
@@ -319,7 +333,7 @@ bool _containsTriggerMention({
   required String text,
   required int bodyOffset,
   required String body,
-  required List<LdTypeaheadTrigger> triggers,
+  required List<LdQueryTrigger> triggers,
 }) {
   for (final trigger in triggers) {
     for (final character in trigger.characters) {

@@ -633,6 +633,69 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
   });
 
+  testWidgets('auto anchor recomputes when viewInsets change while the menu is open', (
+    tester,
+  ) async {
+    _setViewSize(tester, _screenSize);
+    final viewInsets = ValueNotifier<EdgeInsets>(EdgeInsets.zero);
+    addTearDown(viewInsets.dispose);
+    final controller = LdQueryEditingController(triggers: [_mentionTrigger]);
+    await tester.pumpWidget(
+      LdThemeProvider(
+        theme: LdTheme()..platform = LdPlatform.ios,
+        child: MaterialApp(
+          localizationsDelegates: liquidLocalizationsDelegates,
+          builder: (context, navigator) {
+            return ValueListenableBuilder<EdgeInsets>(
+              valueListenable: viewInsets,
+              builder: (context, insets, _) {
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(viewInsets: insets),
+                  child: navigator!,
+                );
+              },
+            );
+          },
+          home: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Center(
+              child: LdTypeahead(
+                hint: 'Mention someone',
+                keyboardHintHeader: 'Tagging friends...',
+                controller: controller,
+                triggers: const [_mentionTrigger],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'hi @');
+    await tester.pumpAndSettle();
+    expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+    expect(find.text('Tagging friends...'), findsNothing);
+
+    viewInsets.value = const EdgeInsets.only(bottom: _keyboardHeight);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+    expect(find.text('Tagging friends...'), findsOneWidget);
+    var menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, 16);
+    expect(menuRect.right, _screenSize.width - 16);
+    expect(menuRect.bottom, _screenSize.height - _keyboardHeight - 16);
+
+    viewInsets.value = EdgeInsets.zero;
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+    expect(find.text('Tagging friends...'), findsNothing);
+    menuRect = tester.getRect(find.byType(LdTypeaheadMenu));
+    expect(menuRect.left, isNot(16));
+  });
+
   testWidgets('host override forces field anchoring on mobile', (tester) async {
     _setViewSize(tester, _screenSize);
     final controller = LdQueryEditingController(

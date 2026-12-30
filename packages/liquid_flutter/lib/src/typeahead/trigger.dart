@@ -1,15 +1,5 @@
+import 'query_types.dart';
 import 'suggestion.dart';
-
-/// Constraint controlling where a [LdTypeaheadTrigger] may activate.
-enum LdTypeaheadTriggerConstraint {
-  /// The trigger character may appear anywhere in a Token.
-  none,
-
-  /// The trigger character only activates at the start of a word, meaning it is
-  /// preceded by whitespace, punctuation, the start of the text, or a leading
-  /// `-` rather than a letter, digit, or underscore.
-  wordStart,
-}
 
 /// Formats the text inserted when accepting a Trigger [LdTypeaheadSuggestion].
 ///
@@ -33,7 +23,7 @@ typedef LdTypeaheadTriggerFormatter = String Function(
 /// fragment, or [asyncSuggestionGroups], which receives the typed fragment
 /// and owns matching. [formatter] turns the accepted Suggestion into the
 /// inserted text.
-class LdTypeaheadTrigger {
+class LdTypeaheadTrigger implements LdQueryTrigger {
   const LdTypeaheadTrigger({
     required this.characters,
     this.constraint = LdTypeaheadTriggerConstraint.none,
@@ -43,9 +33,11 @@ class LdTypeaheadTrigger {
   });
 
   /// Trigger character sequences that open this Trigger, such as `@` or `/`.
+  @override
   final List<String> characters;
 
   /// Optional constraint controlling where the trigger may activate.
+  @override
   final LdTypeaheadTriggerConstraint constraint;
 
   /// Static Suggestion Groups filtered locally by the typed fragment.

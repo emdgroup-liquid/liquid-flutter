@@ -8,7 +8,12 @@ import 'package:liquid_flutter_md/liquid_flutter_md.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _withTheme(Widget child, {LdPlatform? platform, LdPalette? palette}) {
+Widget _withTheme(
+  Widget child, {
+  LdPlatform? platform,
+  LdPalette? palette,
+  Locale? locale,
+}) {
   ldDisableAnimations = true;
   final theme = LdTheme();
   if (platform != null) theme.platform = platform;
@@ -18,11 +23,9 @@ Widget _withTheme(Widget child, {LdPlatform? platform, LdPalette? palette}) {
     lightPalette: palette,
     darkPalette: palette,
     child: MaterialApp(
-      localizationsDelegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-        LiquidLocalizations.delegate,
-      ],
+      locale: locale,
+      localizationsDelegates: liquidLocalizationsDelegates,
+      supportedLocales: LiquidLocalizations.supportedLocales,
       home: Scaffold(body: child),
     ),
   );
@@ -570,6 +573,44 @@ void main() {
     );
 
     testWidgets(
+      'query tokenizes trigger mentions Markdown-aware and excludes code, links, images, fences, and tables',
+      (tester) async {
+        final controller = LdMarkdownEditingController(
+          text: '',
+          triggers: [_mentionTrigger()],
+        );
+        addTearDown(controller.dispose);
+
+        for (final source in const [
+          '`@sam`',
+          '[@sam](https://x)',
+          '![@sam](https://x/a.png)',
+          '```\n@sam\n```',
+          '    @sam',
+          '| @sam |\n| --- |',
+        ]) {
+          controller.text = source;
+          expect(
+            controller.query.tokens.where((token) => token.isTriggerMention),
+            isEmpty,
+            reason: source,
+          );
+          expect(controller.query.text, source);
+        }
+
+        const source = 'Hi @sam and **@ali**';
+        controller.text = source;
+        final query = controller.query;
+        final mentions =
+            query.tokens.where((token) => token.isTriggerMention).toList();
+        expect(mentions.map((token) => token.raw).toList(), ['@sam', '@ali']);
+        expect(mentions[1].start, source.indexOf('@ali'));
+        expect(mentions[1].end, source.indexOf('@ali') + '@ali'.length);
+        expect(query.serialize(), source);
+      },
+    );
+
+    testWidgets(
       'preserves Markdown formatting around a # trigger in bold, code, and link constructs',
       (tester) async {
         const tagTrigger = LdTypeaheadTrigger(
@@ -661,6 +702,10 @@ void main() {
       LdTypeaheadAsyncSuggestionGroupSource? asyncGroups,
       LdQueryChipBuilder? chipBuilder,
       bool disabled = false,
+      Locale? locale,
+      String? loadingLabel,
+      String? retryLabel,
+      String? errorMessage,
     }) async {
       final resolvedTriggers =
           triggers ??
@@ -688,7 +733,11 @@ void main() {
             triggers: resolvedTriggers,
             onChanged: changes.add,
             disabled: disabled,
+            loadingLabel: loadingLabel,
+            retryLabel: retryLabel,
+            errorMessage: errorMessage,
           ),
+          locale: locale,
         ),
       );
       await tester.pump();
@@ -1241,8 +1290,25 @@ void main() {
 
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(fixture.controller.text, '**@alice **');
+        expect(fixture.controller.text, '**@alice** ');
         expect(find.byType(LdTypeaheadMenu), findsNothing);
+        final editorContext = tester.element(find.byType(LdMarkdownEditor));
+        final editorTheme = LdTheme.of(editorContext);
+        var span = fixture.controller.buildTextSpan(
+          context: editorContext,
+          style: const TextStyle(),
+          withComposing: false,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@alice',
+            (style) =>
+                style?.fontWeight == FontWeight.bold &&
+                style?.color == editorTheme.secondaryColor,
+          ),
+          isTrue,
+        );
 
         await tester.enterText(find.byType(TextField), '*@bo*');
         await tester.pumpAndSettle();
@@ -1251,7 +1317,58 @@ void main() {
 
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(fixture.controller.text, '*@bob *');
+        expect(fixture.controller.text, '*@bob* ');
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+        span = fixture.controller.buildTextSpan(
+          context: editorContext,
+          style: const TextStyle(),
+          withComposing: false,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@bob',
+            (style) =>
+                style?.fontStyle == FontStyle.italic &&
+                style?.color == editorTheme.secondaryColor,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'completes handles with multiple intraword underscores without closing the menu',
+      (tester) async {
+        final trigger = _mentionTrigger(
+          groups: const [
+            LdTypeaheadSuggestionGroup(
+              title: 'People',
+              suggestions: [
+                LdTypeaheadSuggestion(
+                  title: 'Sam Lee X',
+                  value: 'sam_lee_x',
+                  filterText: 'sam_lee_x',
+                ),
+              ],
+            ),
+          ],
+          formatter: (suggestion) => '@${suggestion.value}',
+        );
+        final fixture = await pumpEditor(
+          tester,
+          text: '',
+          triggers: [trigger],
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam_lee_x');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.text('Sam Lee X'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(fixture.controller.text, '@sam_lee_x ');
         expect(find.byType(LdTypeaheadMenu), findsNothing);
       },
     );
@@ -1391,6 +1508,66 @@ void main() {
         expect(find.text('Recovered'), findsOneWidget);
         expect(find.text('Samantha'), findsOneWidget);
         expect(fixture.controller.text, '@sam');
+      },
+    );
+
+    testWidgets(
+      'localizes async loading and error labels in the German locale',
+      (tester) async {
+        await pumpEditor(
+          tester,
+          text: '',
+          formatter: (suggestion) => '@${suggestion.value}',
+          locale: const Locale('de'),
+          asyncGroups: (fragment) =>
+              Future<List<LdTypeaheadSuggestionGroup>>.error(
+                StateError('offline'),
+              ),
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam');
+        await tester.pump();
+        expect(find.text('Vorschläge werden geladen...'), findsOneWidget);
+        expect(find.text('Loading suggestions'), findsNothing);
+
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Vorschläge konnten nicht geladen werden.'),
+          findsOneWidget,
+        );
+        expect(find.text('Erneut versuchen'), findsOneWidget);
+        expect(find.text('Could not load suggestions'), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'honors async loading and error label overrides in the Markdown editor',
+      (tester) async {
+        await pumpEditor(
+          tester,
+          text: '',
+          formatter: (suggestion) => '@${suggestion.value}',
+          loadingLabel: 'Looking up people',
+          retryLabel: 'Try again',
+          errorMessage: 'People unavailable',
+          asyncGroups: (fragment) =>
+              Future<List<LdTypeaheadSuggestionGroup>>.error(
+                StateError('offline'),
+              ),
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam');
+        await tester.pump();
+        expect(find.text('Looking up people'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(find.text('People unavailable'), findsOneWidget);
+        expect(find.text('Try again'), findsOneWidget);
+        expect(find.text('Could not load suggestions'), findsNothing);
+        expect(find.text('Retry'), findsNothing);
       },
     );
   });

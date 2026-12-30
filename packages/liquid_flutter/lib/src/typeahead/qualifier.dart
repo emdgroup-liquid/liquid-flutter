@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'query_types.dart';
 import 'suggestion.dart';
-
-/// Parses a raw Query Value into an app-defined typed value.
-typedef LdTypeaheadValueParser = Object? Function(String rawValue);
 
 /// Formats an opaque typed Value object into its raw Query Value text.
 typedef LdTypeaheadValueFormatter = String Function(Object? value);
@@ -18,7 +16,7 @@ typedef LdTypeaheadValueFormatter = String Function(Object? value);
 /// [label], [description], and [icon], a static [valueSuggestions] source,
 /// [valueParser] / [valueFormatter] for opaque Value objects, and whether the
 /// Qualifier may be repeated in the same Query ([multiple], true by default).
-class LdTypeaheadQualifier {
+class LdTypeaheadQualifier implements LdQueryQualifier {
   const LdTypeaheadQualifier({
     required this.id,
     this.aliases = const [],
@@ -34,9 +32,11 @@ class LdTypeaheadQualifier {
   });
 
   /// Canonical Qualifier id used in parsed tokens and serialized Queries.
+  @override
   final String id;
 
   /// Additional keys accepted in place of [id], matched case-insensitively.
+  @override
   final List<String> aliases;
 
   /// Human-readable Qualifier label. Falls back to [id] when omitted.
@@ -63,6 +63,7 @@ class LdTypeaheadQualifier {
   final LdTypeaheadAsyncSuggestionSource? asyncValueSuggestions;
 
   /// Optional mapper from the raw Value string to an opaque typed Value.
+  @override
   final LdTypeaheadValueParser? valueParser;
 
   /// Optional formatter from an opaque Value object to raw Value text.

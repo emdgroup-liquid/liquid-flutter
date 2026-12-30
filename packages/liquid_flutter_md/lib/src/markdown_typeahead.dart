@@ -23,6 +23,9 @@ class LdMarkdownTriggerSession {
     required this.focusNode,
     required this.anchorKey,
     required this.isEnabled,
+    this.loadingLabel,
+    this.retryLabel,
+    this.errorMessage,
   }) {
     controller.addListener(_handleControllerChanged);
     _lastText = controller.text;
@@ -35,6 +38,15 @@ class LdMarkdownTriggerSession {
   final FocusNode focusNode;
   final GlobalKey anchorKey;
   final bool Function() isEnabled;
+
+  /// Optional label override for the async loading indicator row.
+  String? loadingLabel;
+
+  /// Optional label override for the async error retry action.
+  String? retryLabel;
+
+  /// Optional inline error message override for failed async Suggestions.
+  String? errorMessage;
 
   final ValueNotifier<Rect?> _anchorRectNotifier = ValueNotifier(null);
   final FocusScopeNode _suggestionsFocusNode = FocusScopeNode();
@@ -82,6 +94,18 @@ class LdMarkdownTriggerSession {
   /// disabled.
   void refresh() {
     _recomputeCompletion(resetHighlight: true);
+  }
+
+  /// Updates localized label overrides and rebuilds an open menu.
+  void updateLabels({
+    String? loadingLabel,
+    String? retryLabel,
+    String? errorMessage,
+  }) {
+    this.loadingLabel = loadingLabel;
+    this.retryLabel = retryLabel;
+    this.errorMessage = errorMessage;
+    _overlayEntry?.markNeedsBuild();
   }
 
   void _requestAsync({
@@ -220,7 +244,7 @@ class LdMarkdownTriggerSession {
     _usesAsyncSuggestions = usesAsync;
     final groups = ldBuildTypeaheadSuggestionGroups(
       context: context,
-      query: LdQuery.parse(text, triggers: triggers),
+      query: controller.query,
       qualifiers: const [],
       asyncTriggerGroups: usesAsync
           ? _asyncGroups
@@ -380,18 +404,25 @@ class LdMarkdownTriggerSession {
       positionBuilder: _caretPosition,
       onBarrierDismiss: _dismissMenu,
       suggestionsFocusNode: _suggestionsFocusNode,
-      builder: (context) => TextFieldTapRegion(
-        child: LdTypeaheadMenu(
-          groups: _groups,
-          highlightedIndex: _highlightedIndex,
-          isLoading: showsLoading,
-          errorMessage: showsError ? 'Could not load suggestions' : null,
-          onRetry: showsError ? _retryAsyncSuggestions : null,
-          onSuggestionAccepted: _acceptSuggestion,
-          onSuggestionHighlighted: _setHighlighted,
-          onClose: _dismissMenu,
-        ),
-      ),
+      builder: (context) {
+        final localizations = LiquidLocalizations.of(context);
+        return TextFieldTapRegion(
+          child: LdTypeaheadMenu(
+            groups: _groups,
+            highlightedIndex: _highlightedIndex,
+            isLoading: showsLoading,
+            errorMessage: showsError
+                ? (errorMessage ?? localizations.couldNotLoadSuggestions)
+                : null,
+            loadingLabel: loadingLabel,
+            retryLabel: retryLabel,
+            onRetry: showsError ? _retryAsyncSuggestions : null,
+            onSuggestionAccepted: _acceptSuggestion,
+            onSuggestionHighlighted: _setHighlighted,
+            onClose: _dismissMenu,
+          ),
+        );
+      },
     );
   }
 
@@ -436,8 +467,17 @@ class LdMarkdownTriggerSession {
     final formatted = trigger.formatSuggestion(suggestion, character);
     final trimmed = formatted.trimRight();
     if (trimmed.isEmpty) return;
-    final replacement = '$trimmed ';
-    final newText = text.replaceRange(rangeStart, rangeEnd, replacement);
+    // Keep a trailing space outside any following closing emphasis delimiter
+    // so the delimiter remains right-flanking and Markdown emphasis stays
+    // intact, for example `**@ali**` becomes `**@alice** ` rather than
+    // `**@alice **`.
+    final closingEnd = _closingEmphasisDelimiterEnd(text, rangeEnd);
+    final closingDelimiters = text.substring(rangeEnd, closingEnd);
+    final rest = text.substring(closingEnd);
+    final needsTrailingSpace = rest.isEmpty || rest[0].trim().isNotEmpty;
+    final replacement =
+        '$trimmed$closingDelimiters${needsTrailingSpace ? ' ' : ''}';
+    final newText = text.replaceRange(rangeStart, closingEnd, replacement);
     final caret = rangeStart + replacement.length;
     _isDismissed = true;
     _accepting = true;
@@ -495,6 +535,30 @@ class LdMarkdownTriggerSession {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  int _closingEmphasisDelimiterEnd(String text, int offset) {
+    if (offset >= text.length) return offset;
+    final character = text[offset];
+    if (character != '*' && character != '_' && character != '~') {
+      return offset;
+    }
+    var end = offset;
+    while (end < text.length && text[end] == character) {
+      end++;
+    }
+    if (end < text.length && _isDelimiterWordCharacter(text[end])) {
+      return offset;
+    }
+    return end;
+  }
+
+  bool _isDelimiterWordCharacter(String character) {
+    final code = character.codeUnitAt(0);
+    final isDigit = code >= 0x30 && code <= 0x39;
+    final isUnderscore = code == 0x5F;
+    final isLetter = character.toLowerCase() != character.toUpperCase();
+    return isDigit || isUnderscore || isLetter;
   }
 
   void dispose() {

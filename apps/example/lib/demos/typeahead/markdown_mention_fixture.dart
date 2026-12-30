@@ -30,14 +30,43 @@ class MarkdownMentionFixture {
     );
   }
 
-  /// Parses canonical Markdown source using this fixture's Triggers.
-  LdQuery parse(String text) => LdQuery.parse(text, triggers: triggers);
+  /// Parses canonical Markdown source using Markdown-aware Trigger tokens.
+  LdQuery parse(String text) {
+    final controller = createController(text: text);
+    try {
+      return controller.query;
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Set<String> _mentionedHandles(String text) {
+    return {
+      for (final token in parse(text).tokens)
+        if (token.isTriggerMention)
+          token.raw.startsWith('-')
+              ? token.raw.substring(1).toLowerCase()
+              : token.raw.toLowerCase(),
+    };
+  }
 
   /// People mentioned as `@handle` Trigger Tokens in [text].
-  List<MentionPerson> mentionedPeople(String text) => mentions.mentionedPeople(text);
+  List<MentionPerson> mentionedPeople(String text) {
+    final handles = _mentionedHandles(text);
+    return [
+      for (final person in mentions.people)
+        if (handles.contains('@${person.handle.toLowerCase()}')) person,
+    ];
+  }
 
   /// Teams mentioned as `@handle` Trigger Tokens in [text].
-  List<MentionTeam> mentionedTeams(String text) => mentions.mentionedTeams(text);
+  List<MentionTeam> mentionedTeams(String text) {
+    final handles = _mentionedHandles(text);
+    return [
+      for (final team in mentions.teams)
+        if (handles.contains('@${team.handle.toLowerCase()}')) team,
+    ];
+  }
 
   /// Renders a Trigger mention Token as a compact inline chip.
   static WidgetSpan buildMentionChip(BuildContext context, LdQueryToken token) {

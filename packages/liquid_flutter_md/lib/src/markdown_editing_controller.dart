@@ -77,7 +77,11 @@ class LdMarkdownEditingController extends TextEditingController {
 
   /// The Query parsed from the current canonical Markdown [text] using
   /// [triggers].
-  LdQuery get query => LdQuery.parse(text, triggers: triggers);
+  ///
+  /// Trigger mention Tokens are derived from the Markdown-aware trigger scan,
+  /// so mentions inside code spans, links, images, fenced/indented code, and
+  /// table rows stay Free text just as they render and complete in the editor.
+  LdQuery get query => ldBuildMarkdownQuery(text, triggers);
 
   static bool _sameTriggers(
     List<LdTypeaheadTrigger> a,

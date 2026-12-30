@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-Widget _wrap(Widget child, {LdTheme? theme}) {
+Widget _wrap(Widget child, {LdTheme? theme, Locale? locale}) {
   return LdThemeProvider(
     theme: theme ?? (LdTheme()..platform = LdPlatform.macos),
     child: MaterialApp(
+      locale: locale,
       localizationsDelegates: liquidLocalizationsDelegates,
+      supportedLocales: LiquidLocalizations.supportedLocales,
       home: Scaffold(
         body: Center(child: child),
       ),
@@ -928,6 +930,69 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.text('Good first issue found'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('localizes async labels and honors loading, retry, and error overrides', (tester) async {
+      final qualifiers = qualifiersWithAsyncLabel(
+        (fragment) async =>
+            throw StateError('offline'),
+      );
+
+      final germanController = LdQueryEditingController(qualifiers: qualifiers);
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: germanController,
+            qualifiers: qualifiers,
+          ),
+          locale: const Locale('de'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:sam');
+      await tester.pump();
+      expect(find.text('Vorschläge werden geladen...'), findsOneWidget);
+      expect(find.text('Loading suggestions'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Vorschläge konnten nicht geladen werden.'),
+        findsOneWidget,
+      );
+      expect(find.text('Erneut versuchen'), findsOneWidget);
+      expect(find.text('Could not load suggestions'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+
+      final overrideController = LdQueryEditingController(qualifiers: qualifiers);
+      await tester.pumpWidget(
+        _wrap(
+          LdTypeahead(
+            hint: 'Filter issues',
+            controller: overrideController,
+            qualifiers: qualifiers,
+            loadingLabel: 'Looking up values',
+            retryLabel: 'Try again',
+            errorMessage: 'Values unavailable',
+          ),
+          locale: const Locale('de'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'label:sam');
+      await tester.pump();
+      expect(find.text('Looking up values'), findsOneWidget);
+      expect(find.text('Vorschläge werden geladen...'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Values unavailable'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Could not load suggestions'), findsNothing);
       expect(find.text('Retry'), findsNothing);
     });
 

@@ -46,6 +46,26 @@ void main() {
       expect(trigger.suggestionGroups.first.suggestions.first.leading, isA<LdAvatar>());
       expect(trigger.suggestionGroups.last.suggestions.first.trailing, isA<LdBadge>());
     });
+
+    test('Markdown-aware parsing and mention lookup skip code, links, and fences', () {
+      final fixture = MarkdownMentionFixture();
+      const excluded = '`@sam` [@ada](https://x)\n```\n@ada\n```';
+      expect(
+        fixture.parse(excluded).tokens.where((token) => token.isTriggerMention),
+        isEmpty,
+      );
+      expect(fixture.mentionedPeople(excluded), isEmpty);
+
+      expect(
+        fixture.mentionedPeople('Ping @ada and not `@sam`').map((person) => person.name),
+        ['Ada Chen'],
+      );
+      expect(
+        fixture.mentionedTeams('Ping @platform and not [@design-systems](https://x)')
+            .map((team) => team.name),
+        ['Platform'],
+      );
+    });
   });
 
   group('MarkdownMentionDemo', () {
@@ -93,6 +113,22 @@ void main() {
         expect(find.byKey(const ValueKey('markdownMentionTeam-design-systems')), findsOneWidget);
         expect(find.text('@design-systems (trigger mention)'), findsOneWidget);
         expect(find.byKey(const ValueKey('markdownMentionCanonicalSource')), findsOneWidget);
+
+        await tester.enterText(editorField, '`@sam` [@ada](https://x)');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+        expect(
+          find.textContaining('(trigger mention)'),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('markdownMentionPerson-sam')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('markdownMentionPerson-ada')),
+          findsNothing,
+        );
 
         await tester.enterText(editorField, 'email@sam');
         await tester.pumpAndSettle();

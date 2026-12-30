@@ -65,9 +65,9 @@ enum _InlinePatternKind {
 final _footnoteRefPattern = RegExp(r'\[\^([^\] \r\n\t]+)\](?!:)');
 final _imagePattern = RegExp(r'!\[([^\]]*)\]\(([^)]+)(?:\s+"[^"]*")?\)');
 final _linkPattern = RegExp(r'\[([^\]]+)\]\(([^)]+)(?:\s+"[^"]*")?\)');
-final _boldItalicPattern = RegExp(r'(\*{3}|_{3})(.*?)\1');
-final _boldPattern = RegExp(r'(\*{2}|_{2})(.*?)\1');
-final _italicPattern = RegExp(r'(\*|_)(.*?)\1');
+final _boldItalicPattern = RegExp(r'(\*{3})(.*?)\1');
+final _boldPattern = RegExp(r'(\*{2})(.*?)\1');
+final _italicPattern = RegExp(r'(\*)(.*?)\1');
 final _codePattern = RegExp(r'(`+)(.*?)\1');
 final _strikethroughPattern = RegExp(r'(~~)(.*?)\1');
 final _headingMarkerPattern = RegExp(r'^ {0,3}(#{1,6})');
@@ -82,6 +82,110 @@ bool _isWordCharacter(String character) {
   final isUnderscore = code == 0x5F;
   final isLetter = character.toLowerCase() != character.toUpperCase();
   return isDigit || isUnderscore || isLetter;
+}
+
+bool _isAlphanumeric(String character) {
+  final code = character.codeUnitAt(0);
+  final isDigit = code >= 0x30 && code <= 0x39;
+  final isLetter = character.toLowerCase() != character.toUpperCase();
+  return isDigit || isLetter;
+}
+
+bool _isPunctuation(String character) {
+  return !_isWhitespace(character) && !_isAlphanumeric(character);
+}
+
+class _UnderscoreEmphasisMatch {
+  const _UnderscoreEmphasisMatch({
+    required this.start,
+    required this.end,
+    required this.delimiterLength,
+  });
+
+  final int start;
+  final int end;
+  final int delimiterLength;
+}
+
+bool _underscoreFlanking(
+  String segment,
+  int runStart,
+  int runEnd, {
+  required bool opening,
+}) {
+  final before = runStart > 0 ? segment[runStart - 1] : null;
+  final after = runEnd < segment.length ? segment[runEnd] : null;
+  final beforeWhitespace = before == null || _isWhitespace(before);
+  final afterWhitespace = after == null || _isWhitespace(after);
+  final beforePunctuation = before != null && _isPunctuation(before);
+  final afterPunctuation = after != null && _isPunctuation(after);
+
+  final leftFlanking = !afterWhitespace &&
+      (!afterPunctuation || beforeWhitespace || beforePunctuation);
+  final rightFlanking = !beforeWhitespace &&
+      (!beforePunctuation || afterWhitespace || afterPunctuation);
+
+  if (opening) {
+    // CommonMark: `_` may open emphasis when left-flanking and either not
+    // right-flanking or preceded by punctuation. This prevents intraword
+    // underscores from acting as emphasis delimiters.
+    return leftFlanking && (!rightFlanking || beforePunctuation);
+  }
+  return rightFlanking && (!leftFlanking || afterPunctuation);
+}
+
+_UnderscoreEmphasisMatch? _findUnderscoreEmphasis(
+  String segment,
+  int from,
+) {
+  var index = from;
+  while (index < segment.length) {
+    if (segment[index] != '_') {
+      index++;
+      continue;
+    }
+    final runStart = index;
+    var runEnd = index + 1;
+    while (runEnd < segment.length && segment[runEnd] == '_') {
+      runEnd++;
+    }
+    final runLength = runEnd - runStart;
+    if (_underscoreFlanking(
+      segment,
+      runStart,
+      runEnd,
+      opening: true,
+    )) {
+      var closeIndex = runEnd;
+      while (closeIndex < segment.length) {
+        if (segment[closeIndex] != '_') {
+          closeIndex++;
+          continue;
+        }
+        final closeStart = closeIndex;
+        var closeEnd = closeIndex + 1;
+        while (closeEnd < segment.length && segment[closeEnd] == '_') {
+          closeEnd++;
+        }
+        if (closeEnd - closeStart == runLength &&
+            _underscoreFlanking(
+              segment,
+              closeStart,
+              closeEnd,
+              opening: false,
+            )) {
+          return _UnderscoreEmphasisMatch(
+            start: runStart,
+            end: closeEnd,
+            delimiterLength: runLength,
+          );
+        }
+        closeIndex = closeEnd;
+      }
+    }
+    index = runEnd;
+  }
+  return null;
 }
 
 bool _isTriggerAllowedAt(
@@ -187,6 +291,30 @@ void _collectInlineRanges(
     tryPattern(_codePattern, _InlinePatternKind.code);
     tryPattern(_strikethroughPattern, _InlinePatternKind.strikethrough);
 
+    final underscore = _findUnderscoreEmphasis(segment, cursor);
+    if (underscore != null && underscore.start < earliestStart) {
+      final absStart = baseOffset + underscore.start;
+      final delimiter = underscore.delimiterLength;
+      final matchLength = underscore.end - underscore.start;
+      delimiters.add(_MarkdownRange(absStart, absStart + delimiter));
+      delimiters.add(
+        _MarkdownRange(
+          absStart + matchLength - delimiter,
+          absStart + matchLength,
+        ),
+      );
+      final innerStart = underscore.start + delimiter;
+      final innerEnd = underscore.end - delimiter;
+      _collectInlineRanges(
+        segment.substring(innerStart, innerEnd),
+        baseOffset + innerStart,
+        excluded,
+        delimiters,
+      );
+      cursor = underscore.end;
+      continue;
+    }
+
     if (earliest == null) return;
     final absStart = baseOffset + earliestStart;
     final matchLength = earliest!.group(0)!.length;
@@ -218,6 +346,96 @@ void _collectInlineRanges(
     }
     cursor = earliestStart + matchLength;
   }
+}
+
+/// Builds a Markdown-aware [LdQuery] for the canonical Markdown [text].
+///
+/// Trigger mention Tokens match [ldScanMarkdownTriggerMentions], so mentions
+/// inside inline code, links, images, fenced or indented code blocks, and
+/// table rows are not reported as Trigger mentions. Non-mention source text
+/// stays Free text with exact source ranges, including Markdown delimiters
+/// surrounding a mention.
+LdQuery ldBuildMarkdownQuery(
+  String text,
+  Iterable<LdTypeaheadTrigger> triggers,
+) {
+  final triggerList = triggers.toList(growable: false);
+  final baseTokens = LdQuery.parse(text).tokens;
+  if (text.isEmpty || baseTokens.isEmpty) {
+    return LdQuery(text: text, tokens: const []);
+  }
+  if (triggerList.isEmpty) {
+    return LdQuery(text: text, tokens: List.unmodifiable(baseTokens));
+  }
+  final mentions = ldScanMarkdownTriggerMentions(text, triggerList);
+  if (mentions.isEmpty) {
+    return LdQuery(text: text, tokens: List.unmodifiable(baseTokens));
+  }
+
+  final tokens = <LdQueryToken>[];
+  var mentionIndex = 0;
+  for (final base in baseTokens) {
+    while (mentionIndex < mentions.length &&
+        mentions[mentionIndex].end <= base.start) {
+      mentionIndex++;
+    }
+    var cursor = base.start;
+    var nextMention = mentionIndex;
+    while (nextMention < mentions.length &&
+        mentions[nextMention].start < base.end) {
+      final mention = mentions[nextMention];
+      if (mention.start > cursor) {
+        tokens.add(
+          LdQueryToken(
+            start: cursor,
+            end: mention.start,
+            raw: text.substring(cursor, mention.start),
+            kind: LdQueryTokenKind.freeText,
+            isNegated: base.isNegated && cursor == base.start,
+          ),
+        );
+      }
+      tokens.add(
+        LdQueryToken(
+          start: mention.start,
+          end: mention.end,
+          raw: mention.raw,
+          kind: LdQueryTokenKind.triggerMention,
+        ),
+      );
+      cursor = mention.end;
+      nextMention++;
+    }
+    if (cursor < base.end) {
+      tokens.add(
+        LdQueryToken(
+          start: cursor,
+          end: base.end,
+          raw: text.substring(cursor, base.end),
+          kind: LdQueryTokenKind.freeText,
+          isNegated: base.isNegated && cursor == base.start,
+        ),
+      );
+    }
+    mentionIndex = nextMention;
+    if (base.isIncomplete && tokens.isNotEmpty) {
+      final last = tokens.removeLast();
+      tokens.add(
+        LdQueryToken(
+          start: last.start,
+          end: last.end,
+          raw: last.raw,
+          kind: last.kind,
+          isNegated: last.isNegated,
+          qualifierId: last.qualifierId,
+          rawValue: last.rawValue,
+          value: last.value,
+          isIncomplete: true,
+        ),
+      );
+    }
+  }
+  return LdQuery(text: text, tokens: List.unmodifiable(tokens));
 }
 
 /// Scans [text] for Markdown-aware Trigger mentions.

@@ -96,6 +96,9 @@ class LdTypeahead extends StatefulWidget {
     this.freeTextGroupHint,
     this.anchor = LdTypeaheadAnchor.auto,
     this.keyboardHintHeader,
+    this.loadingLabel,
+    this.retryLabel,
+    this.errorMessage,
   });
 
   /// Optional external controller. When omitted the field creates and owns one.
@@ -176,6 +179,22 @@ class LdTypeahead extends StatefulWidget {
   /// Ignored for other anchor modes.
   final String? keyboardHintHeader;
 
+  /// Optional label override for the async loading indicator row.
+  ///
+  /// Defaults to the localized loading suggestions text from
+  /// [LiquidLocalizations].
+  final String? loadingLabel;
+
+  /// Optional label override for the async error retry action.
+  ///
+  /// Defaults to the localized retry action from [LiquidLocalizations].
+  final String? retryLabel;
+
+  /// Optional inline error message override for failed async Suggestions.
+  ///
+  /// Defaults to the localized failure message from [LiquidLocalizations].
+  final String? errorMessage;
+
   @override
   State<LdTypeahead> createState() => _LdTypeaheadState();
 }
@@ -206,6 +225,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   bool _isDismissed = false;
   bool _syncOverlayScheduled = false;
   String _lastText = '';
+  Size? _lastMediaSize;
+  EdgeInsets? _lastMediaViewInsets;
 
   @override
   void initState() {
@@ -330,7 +351,10 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       _recomputeCompletion(resetHighlight: true);
     }
     if (widget.anchor != oldWidget.anchor ||
-        widget.keyboardHintHeader != oldWidget.keyboardHintHeader) {
+        widget.keyboardHintHeader != oldWidget.keyboardHintHeader ||
+        widget.loadingLabel != oldWidget.loadingLabel ||
+        widget.retryLabel != oldWidget.retryLabel ||
+        widget.errorMessage != oldWidget.errorMessage) {
       _syncOverlay();
     }
   }
@@ -581,7 +605,9 @@ class _LdTypeaheadState extends State<LdTypeahead> {
 
   static const double _compactViewportBreakpoint = 600;
 
-  LdSuggestionAnchor get _anchorMode {
+  LdSuggestionAnchor get _anchorMode => _anchorModeFor(context);
+
+  LdSuggestionAnchor _anchorModeFor(BuildContext context) {
     switch (widget.anchor) {
       case LdTypeaheadAnchor.auto:
         final mobile = LdTheme.maybeOf(context)?.platform.isMobile ?? false;
@@ -670,7 +696,7 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     final asyncState = _asyncSuggestionsController.state;
     final showsError = _usesAsyncSuggestions && asyncState.hasError;
     final showsLoading = _usesAsyncSuggestions && asyncState.isLoading;
-    final anchor = _anchorMode;
+    final anchor = _anchorModeFor(overlayContext);
     final caretAnchor = anchor == LdSuggestionAnchor.caret;
     final keyboardAnchor = anchor == LdSuggestionAnchor.keyboard;
     final maxHeight = keyboardAnchor
@@ -685,20 +711,27 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       maxHeight: maxHeight,
       onBarrierDismiss: _dismissMenu,
       suggestionsFocusNode: _suggestionsFocusNode,
-      builder: (context) => TextFieldTapRegion(
-        child: LdTypeaheadMenu(
-          groups: _groups,
-          highlightedIndex: _highlightedIndex,
-          isLoading: showsLoading,
-          errorMessage: showsError ? 'Could not load suggestions' : null,
-          onRetry: showsError ? _retryAsyncSuggestions : null,
-          hintHeader: keyboardAnchor ? widget.keyboardHintHeader : null,
-          maxHeight: maxHeight,
-          onSuggestionAccepted: _acceptSuggestion,
-          onSuggestionHighlighted: _setHighlighted,
-          onClose: _dismissMenu,
-        ),
-      ),
+      builder: (context) {
+        final localizations = LiquidLocalizations.of(context);
+        return TextFieldTapRegion(
+          child: LdTypeaheadMenu(
+            groups: _groups,
+            highlightedIndex: _highlightedIndex,
+            isLoading: showsLoading,
+            errorMessage: showsError
+                ? (widget.errorMessage ?? localizations.couldNotLoadSuggestions)
+                : null,
+            loadingLabel: widget.loadingLabel,
+            retryLabel: widget.retryLabel,
+            onRetry: showsError ? _retryAsyncSuggestions : null,
+            hintHeader: keyboardAnchor ? widget.keyboardHintHeader : null,
+            maxHeight: maxHeight,
+            onSuggestionAccepted: _acceptSuggestion,
+            onSuggestionHighlighted: _setHighlighted,
+            onClose: _dismissMenu,
+          ),
+        );
+      },
     );
   }
 
@@ -848,12 +881,24 @@ class _LdTypeaheadState extends State<LdTypeahead> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.maybeOf(context);
+    final mediaMetricsChanged = mediaQuery != null &&
+        (_lastMediaSize != mediaQuery.size ||
+            _lastMediaViewInsets != mediaQuery.viewInsets);
+    if (mediaQuery != null) {
+      _lastMediaSize = mediaQuery.size;
+      _lastMediaViewInsets = mediaQuery.viewInsets;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_overlayEntry != null) {
-        final rect = _computeAnchorRect();
-        if (rect != null) {
-          _anchorRectNotifier.value = rect;
+        if (mediaMetricsChanged) {
+          _syncOverlay();
+        } else {
+          final rect = _computeAnchorRect();
+          if (rect != null) {
+            _anchorRectNotifier.value = rect;
+          }
         }
       } else if (_focusNode.hasFocus &&
           !_isDismissed &&

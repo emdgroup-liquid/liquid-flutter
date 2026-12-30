@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-Widget _wrap(Widget child) {
+Widget _wrap(Widget child, {Locale? locale}) {
   return LdThemeProvider(
     child: MaterialApp(
+      locale: locale,
       localizationsDelegates: liquidLocalizationsDelegates,
+      supportedLocales: LiquidLocalizations.supportedLocales,
       home: Scaffold(
         body: Center(child: child),
       ),
@@ -214,6 +216,50 @@ void main() {
       expect(find.byType(LdLoader), findsOneWidget);
       expect(find.text('Loading suggestions'), findsOneWidget);
       expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('localizes loading and retry labels and honors label overrides', (tester) async {
+      Widget menu({String? loadingLabel, String? retryLabel}) {
+        return SizedBox(
+          width: 320,
+          child: LdTypeaheadMenu(
+            groups: const [
+              LdTypeaheadSuggestionGroup(
+                title: 'Label',
+                suggestions: [LdTypeaheadSuggestion(title: 'Open')],
+              ),
+            ],
+            highlightedIndex: 0,
+            isLoading: true,
+            errorMessage: 'Fehler beim Laden',
+            loadingLabel: loadingLabel,
+            retryLabel: retryLabel,
+            onRetry: () {},
+            onSuggestionAccepted: (_) {},
+          ),
+        );
+      }
+
+      await tester.pumpWidget(
+        _wrap(menu(), locale: const Locale('de')),
+      );
+      await tester.pump();
+      expect(find.text('Vorschläge werden geladen...'), findsOneWidget);
+      expect(find.text('Erneut versuchen'), findsOneWidget);
+      expect(find.text('Loading suggestions'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+
+      await tester.pumpWidget(
+        _wrap(
+          menu(loadingLabel: 'Custom loading', retryLabel: 'Custom retry'),
+          locale: const Locale('de'),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Custom loading'), findsOneWidget);
+      expect(find.text('Custom retry'), findsOneWidget);
+      expect(find.text('Vorschläge werden geladen...'), findsNothing);
+      expect(find.text('Erneut versuchen'), findsNothing);
     });
 
     testWidgets('shows an inline error with a retry action that keeps the menu usable', (tester) async {

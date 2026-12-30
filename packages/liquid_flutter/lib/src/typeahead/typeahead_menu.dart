@@ -36,8 +36,8 @@ class LdTypeaheadMenu extends StatefulWidget {
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
-    this.loadingLabel = 'Loading suggestions',
-    this.retryLabel = 'Retry',
+    this.loadingLabel,
+    this.retryLabel,
     this.hintHeader,
     this.maxHeight = LdSuggestionMenu.defaultMaxHeight,
     this.padding = EdgeInsets.zero,
@@ -70,11 +70,16 @@ class LdTypeaheadMenu extends StatefulWidget {
   /// Called when the inline error's retry action is pressed.
   final VoidCallback? onRetry;
 
-  /// Label of the loading indicator row.
-  final String loadingLabel;
+  /// Optional label of the loading indicator row.
+  ///
+  /// Defaults to the localized loading suggestions text from
+  /// [LiquidLocalizations].
+  final String? loadingLabel;
 
-  /// Label of the inline error retry action.
-  final String retryLabel;
+  /// Optional label of the inline error retry action.
+  ///
+  /// Defaults to the localized retry action from [LiquidLocalizations].
+  final String? retryLabel;
 
   /// Optional hint header rendered above the menu content, for example
   /// `Tagging friends...` on the keyboard-anchored card.
@@ -168,6 +173,9 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
   List<Widget> _buildGroupChildren(BuildContext context) {
     final children = <Widget>[];
     final theme = LdTheme.of(context, listen: true);
+    final localizations = LiquidLocalizations.of(context);
+    final loadingLabel = widget.loadingLabel ?? localizations.loadingSuggestions;
+    final retryLabel = widget.retryLabel ?? localizations.retry;
     if (widget.errorMessage != null) {
       children.add(
         _StatusRow(
@@ -186,7 +194,7 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
                   size: LdSize.s,
                   noFocusOnTap: true,
                   onPressed: () => widget.onRetry!(),
-                  child: Text(widget.retryLabel),
+                  child: Text(retryLabel),
                 ),
               ],
             ],
@@ -205,7 +213,7 @@ class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
               ldHSpacerM,
               Expanded(
                 child: LdText.ps(
-                  widget.loadingLabel,
+                  loadingLabel,
                   color: theme.textMuted,
                 ),
               ),
@@ -428,29 +436,19 @@ class _SuggestionRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              LdText.l(
                 suggestion.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ldBuildTextStyle(
-                  theme,
-                  LdTextType.label,
-                  LdSize.m,
-                  color: colors.text,
-                ),
+                color: colors.text,
               ),
               if (subtitle != null)
-                Text(
+                LdText.ps(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ldBuildTextStyle(
-                    theme,
-                    LdTextType.paragraph,
-                    LdSize.s,
-                    lineHeight: 1.5,
-                    color: theme.textMuted,
-                  ),
+                  lineHeight: 1.5,
+                  color: theme.textMuted,
                 ),
             ],
           ),

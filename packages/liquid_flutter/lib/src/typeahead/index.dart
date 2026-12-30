@@ -1,6 +1,7 @@
 export 'completion.dart';
 export 'qualifier.dart';
 export 'query.dart';
+export 'query_types.dart';
 export 'query_editing_controller.dart';
 export 'suggestion.dart';
 export 'suggestion_menu.dart';

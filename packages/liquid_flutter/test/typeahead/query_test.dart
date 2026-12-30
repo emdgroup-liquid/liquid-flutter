@@ -1,5 +1,35 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_flutter/liquid_flutter.dart';
+import 'package:liquid_flutter/src/typeahead/query.dart';
+import 'package:test/test.dart';
+
+class _Qualifier implements LdQueryQualifier {
+  const _Qualifier({
+    required this.id,
+    this.aliases = const [],
+    this.valueParser,
+  });
+
+  @override
+  final String id;
+
+  @override
+  final List<String> aliases;
+
+  @override
+  final LdTypeaheadValueParser? valueParser;
+}
+
+class _Trigger implements LdQueryTrigger {
+  const _Trigger({
+    required this.characters,
+    this.constraint = LdTypeaheadTriggerConstraint.none,
+  });
+
+  @override
+  final List<String> characters;
+
+  @override
+  final LdTypeaheadTriggerConstraint constraint;
+}
 
 void main() {
   group('LdQuery.parse', () {
@@ -28,7 +58,7 @@ void main() {
 
     test('parses a quoted qualifier value as one token', () {
       final qualifiers = [
-        LdTypeaheadQualifier(
+        _Qualifier(
           id: 'label',
           valueParser: (raw) => 'typed:$raw',
         ),
@@ -53,7 +83,7 @@ void main() {
     test('parses a negated qualifier token', () {
       final query = LdQuery.parse(
         '-state:open',
-        qualifiers: [const LdTypeaheadQualifier(id: 'state')],
+        qualifiers: [const _Qualifier(id: 'state')],
       );
 
       final token = query.tokens.single;
@@ -69,7 +99,7 @@ void main() {
     test('unknown key:value remains free text with no qualifier fields', () {
       final query = LdQuery.parse(
         'foo:bar',
-        qualifiers: [const LdTypeaheadQualifier(id: 'state')],
+        qualifiers: [const _Qualifier(id: 'state')],
       );
 
       final token = query.tokens.single;
@@ -82,7 +112,7 @@ void main() {
 
     test('qualifier keys match case-insensitively and normalize to lowercase', () {
       final qualifiers = [
-        const LdTypeaheadQualifier(id: 'state', aliases: ['st']),
+        const _Qualifier(id: 'state', aliases: ['st']),
       ];
       final query = LdQuery.parse(
         'STATE:open ST:draft',
@@ -100,7 +130,7 @@ void main() {
 
     test('supports typed values through the qualifier', () {
       final qualifiers = [
-        LdTypeaheadQualifier(
+        _Qualifier(
           id: 'priority',
           valueParser: (raw) => int.tryParse(raw),
         ),
@@ -117,7 +147,7 @@ void main() {
     });
 
     test('flags incomplete trailing tokens', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'state')];
+      final qualifiers = [const _Qualifier(id: 'state')];
 
       final trailing = LdQuery.parse('state:open', qualifiers: qualifiers);
       expect(trailing.tokens.single.isIncomplete, isTrue);
@@ -130,7 +160,7 @@ void main() {
 
       final onlyLast = LdQuery.parse(
         'state:open is:',
-        qualifiers: [const LdTypeaheadQualifier(id: 'state'), const LdTypeaheadQualifier(id: 'is')],
+        qualifiers: [const _Qualifier(id: 'state'), const _Qualifier(id: 'is')],
       );
       expect(onlyLast.tokens[0].isIncomplete, isFalse);
       expect(onlyLast.tokens[1].isIncomplete, isTrue);
@@ -143,7 +173,7 @@ void main() {
     });
 
     test('supports escaped quotes inside a quoted value', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'label')];
+      final qualifiers = [const _Qualifier(id: 'label')];
       final query = LdQuery.parse(
         r'label:"say \"hi\"" ',
         qualifiers: qualifiers,
@@ -155,7 +185,7 @@ void main() {
     });
 
     test('unclosed quote is parsed forgivingly as an incomplete token', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'label')];
+      final qualifiers = [const _Qualifier(id: 'label')];
       final query = LdQuery.parse(
         'label:"good first',
         qualifiers: qualifiers,
@@ -170,17 +200,17 @@ void main() {
 
   group('LdQuery serialization', () {
     test('canonical serializer round-trips Query text', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'state'), const LdTypeaheadQualifier(id: 'label')];
+      final qualifiers = [const _Qualifier(id: 'state'), const _Qualifier(id: 'label')];
       const canonical = 'is:issue state:open label:"good first issue" -draft';
       final query = LdQuery.parse(
         canonical,
-        qualifiers: [...qualifiers, const LdTypeaheadQualifier(id: 'is')],
+        qualifiers: [...qualifiers, const _Qualifier(id: 'is')],
       );
 
       expect(query.serialize(), canonical);
 
       final reparsed =
-          LdQuery.parse(query.serialize(), qualifiers: [...qualifiers, const LdTypeaheadQualifier(id: 'is')]);
+          LdQuery.parse(query.serialize(), qualifiers: [...qualifiers, const _Qualifier(id: 'is')]);
       expect(reparsed.tokens, hasLength(query.tokens.length));
       for (var i = 0; i < query.tokens.length; i++) {
         expect(reparsed.tokens[i].raw, query.tokens[i].raw);
@@ -192,10 +222,10 @@ void main() {
     });
 
     test('normalizes spacing and quotes values containing spaces', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'label')];
+      final qualifiers = [const _Qualifier(id: 'label')];
       final query = LdQuery.parse(
         '  foo   label:"good first issue"  -STATE:open ',
-        qualifiers: [...qualifiers, const LdTypeaheadQualifier(id: 'state')],
+        qualifiers: [...qualifiers, const _Qualifier(id: 'state')],
       );
 
       expect(
@@ -211,7 +241,7 @@ void main() {
     });
 
     test('escapes quotes and backslashes in serialized quoted values', () {
-      final qualifiers = [const LdTypeaheadQualifier(id: 'label')];
+      final qualifiers = [const _Qualifier(id: 'label')];
       final query = LdQuery.parse(
         r'label:"say \"hi\" \\ bye"',
         qualifiers: qualifiers,
@@ -229,6 +259,27 @@ void main() {
       );
 
       expect(LdQuery.serializeTokens([token]), '@sam');
+    });
+
+    test('parses word-start trigger mentions and applies negation', () {
+      const trigger = _Trigger(
+        characters: ['@'],
+        constraint: LdTypeaheadTriggerConstraint.wordStart,
+      );
+      final query = LdQuery.parse(
+        'hi @sam -@bob email@sam',
+        triggers: const [trigger],
+      );
+
+      expect(query.tokens, hasLength(4));
+      expect(query.tokens[1].kind, LdQueryTokenKind.triggerMention);
+      expect(query.tokens[1].raw, '@sam');
+      expect(query.tokens[1].isNegated, isFalse);
+      expect(query.tokens[2].kind, LdQueryTokenKind.triggerMention);
+      expect(query.tokens[2].raw, '-@bob');
+      expect(query.tokens[2].isNegated, isTrue);
+      expect(query.tokens[3].kind, LdQueryTokenKind.freeText);
+      expect(query.serialize(), 'hi @sam -@bob email@sam');
     });
   });
 }

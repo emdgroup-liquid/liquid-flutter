@@ -146,6 +146,22 @@ class LdMarkdownEditor extends StatefulWidget {
   /// span for a Token.
   final LdQueryChipBuilder? chipBuilder;
 
+  /// Optional label override for the async loading indicator row.
+  ///
+  /// Defaults to the localized loading suggestions text from
+  /// [LiquidLocalizations].
+  final String? loadingLabel;
+
+  /// Optional label override for the async error retry action.
+  ///
+  /// Defaults to the localized retry action from [LiquidLocalizations].
+  final String? retryLabel;
+
+  /// Optional inline error message override for failed async Suggestions.
+  ///
+  /// Defaults to the localized failure message from [LiquidLocalizations].
+  final String? errorMessage;
+
   const LdMarkdownEditor({
     super.key,
     this.controller,
@@ -174,6 +190,9 @@ class LdMarkdownEditor extends StatefulWidget {
     this.toolbarBuilder,
     this.triggers,
     this.chipBuilder,
+    this.loadingLabel,
+    this.retryLabel,
+    this.errorMessage,
   });
 
   @override
@@ -277,6 +296,15 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       _bindUndoController(widget.undoController);
     }
     _syncControllerCallbacks();
+    if (widget.loadingLabel != oldWidget.loadingLabel ||
+        widget.retryLabel != oldWidget.retryLabel ||
+        widget.errorMessage != oldWidget.errorMessage) {
+      _triggerSession?.updateLabels(
+        loadingLabel: widget.loadingLabel,
+        retryLabel: widget.retryLabel,
+        errorMessage: widget.errorMessage,
+      );
+    }
     if (widget.disabled != oldWidget.disabled) {
       _triggerSession?.refresh();
     }
@@ -308,6 +336,9 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       focusNode: _focusNode,
       anchorKey: _anchorKey,
       isEnabled: () => !widget.disabled,
+      loadingLabel: widget.loadingLabel,
+      retryLabel: widget.retryLabel,
+      errorMessage: widget.errorMessage,
     );
   }
 
