@@ -727,28 +727,33 @@ Call out if you want this expanded into a full changelog entry, a PR description
 
   LdToolCallOverride? _toolCallOverride(LdToolCallItem item) {
     return switch (item.name) {
-      'read_file' => (context) => _RichFileResult(item: item),
-      'run_subagent' => (context) => _SubAgentRow(
-        item: item,
-        onTap: () {
-          LdModalRoute(
-            context: context,
-            pageBuilder: (modalContext) => LdScaffold(
-              body: LdAppBar.top(
-                title: LdText.h('Subagent'),
-                child: LdScaffoldBody(
-                  addContainer: true,
-                  children: [
-                    LdText.p(
-                      item.resultPreview ??
-                          'Subagent is still running. This modal stands in for the nested conversation.',
-                    ),
-                  ],
+      'read_file' => LdToolCallOverride(
+        builder: (context) => _RichFileResult(item: item),
+      ),
+      'run_subagent' => LdToolCallOverride(
+        pinned: true,
+        builder: (context) => _SubAgentRow(
+          item: item,
+          onTap: () {
+            LdModalRoute(
+              context: context,
+              pageBuilder: (modalContext) => LdScaffold(
+                body: LdAppBar.top(
+                  title: LdText.h('Subagent'),
+                  child: LdScaffoldBody(
+                    addContainer: true,
+                    children: [
+                      LdText.p(
+                        item.resultPreview ??
+                            'Subagent is still running. This modal stands in for the nested conversation.',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ).show(context, useRootNavigator: true);
-        },
+            ).show(context, useRootNavigator: true);
+          },
+        ),
       ),
       _ => null,
     };

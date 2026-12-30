@@ -37,14 +37,38 @@ typedef LdConversationGroupBuilder =
     );
 
 /// Builds a custom tool-call row that replaces [LdToolCallCard].
-typedef LdToolCallOverride = Widget Function(BuildContext context);
+typedef LdToolCallRowBuilder = Widget Function(BuildContext context);
 
-/// Return non-null to replace [LdToolCallCard] and keep the item as a singleton
-/// (never folded into an activity group). Invoked for every [LdToolCallItem]
-/// regardless of [LdToolCallStatus] — including pending/running (e.g. inline
-/// subagents).
+/// A custom tool-call row and how it participates in activity grouping.
+class LdToolCallOverride {
+  /// Builds the row that replaces [LdToolCallCard].
+  final LdToolCallRowBuilder builder;
+
+  /// Whether the tool call is rendered as its own row outside activity groups.
+  ///
+  /// Defaults to false so the tool call participates in the normal activity
+  /// group, like any other tool call.
+  final bool pinned;
+
+  const LdToolCallOverride({required this.builder, this.pinned = false});
+}
+
+/// Return non-null to replace [LdToolCallCard]. The returned override's
+/// [LdToolCallOverride.pinned] flag declares whether the item stays a singleton
+/// row or folds into the normal activity group. Invoked for every
+/// [LdToolCallItem] regardless of [LdToolCallStatus] — including pending/running
+/// (e.g. inline subagents).
 typedef LdToolCallOverrideResolver =
     LdToolCallOverride? Function(LdToolCallItem item);
+
+/// Groups transcript items for display. Receives the items and the resolved
+/// predicate telling whether a tool call must stay a singleton row outside
+/// activity groups.
+typedef LdConversationGrouper =
+    List<LdConversationVisualGroup> Function(
+      List<LdConversationItem> items,
+      bool Function(LdToolCallItem item) pinToolCall,
+    );
 
 typedef LdToolCallPressedCallback =
     void Function(BuildContext context, LdToolCallItem item);
@@ -66,14 +90,14 @@ class LdConversation extends StatefulWidget {
   /// and bridges controller events to generic feedback cues.
   final LdConversationController controller;
   final bool group;
-  final List<LdConversationVisualGroup> Function(List<LdConversationItem>)?
-  grouper;
+  final LdConversationGrouper? grouper;
   final LdConversationItemBuilder? itemBuilder;
   final LdConversationGroupBuilder? groupBuilder;
 
-  /// When non-null for a tool call, replaces [LdToolCallCard] and pins that
-  /// item outside activity-group collapse. Used by the default grouper via
-  /// [groupConversationItems]'s `pinToolCall`.
+  /// When non-null for a tool call, replaces [LdToolCallCard]. The override's
+  /// [LdToolCallOverride.pinned] flag declares whether that item stays pinned
+  /// outside activity groups or participates in the normal activity group.
+  /// Resolved into the `pinToolCall` predicate passed to the grouper.
   final LdToolCallOverrideResolver? toolCallOverride;
 
   /// Host handlers for pending approvals. Wired into [LdApprovalCard] by
@@ -221,7 +245,7 @@ class LdConversation extends StatefulWidget {
           messageId: item.id,
         ),
       LdToolCallItem() =>
-        toolCallOverride?.call(item)?.call(context) ??
+        toolCallOverride?.call(item)?.builder(context) ??
             LdToolCallCard(
               item: item,
               animateAppear: isNew,
@@ -591,7 +615,7 @@ class _LdConversationState extends State<LdConversation> {
             if (item is LdToolCallItem) {
               final override = toolCallOverride?.call(item);
               if (override != null) {
-                return override(context);
+                return override.builder(context);
               }
             }
             if (widget.itemBuilder != null) {
@@ -626,9 +650,8 @@ class _LdConversationState extends State<LdConversation> {
       }
     }
 
-    final pinToolCall = toolCallOverride == null
-        ? null
-        : (LdToolCallItem item) => toolCallOverride(item) != null;
+    bool pinToolCall(LdToolCallItem item) =>
+        toolCallOverride?.call(item)?.pinned ?? false;
 
     final List<LdConversationVisualGroup> visualGroups;
     if (!widget.group) {
@@ -636,7 +659,7 @@ class _LdConversationState extends State<LdConversation> {
           .map<LdConversationVisualGroup>(LdConversationSingletonGroup.new)
           .toList();
     } else if (widget.grouper != null) {
-      visualGroups = widget.grouper!(pendingItems);
+      visualGroups = widget.grouper!(pendingItems, pinToolCall);
     } else {
       visualGroups = groupConversationItems(
         pendingItems,

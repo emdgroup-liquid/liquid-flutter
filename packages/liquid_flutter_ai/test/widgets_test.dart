@@ -1781,7 +1781,9 @@ void main() {
               if (item.name != 'show_chart') {
                 return null;
               }
-              return (context) => const Text('RICH_CHART');
+              return LdToolCallOverride(
+                builder: (context) => const Text('RICH_CHART'),
+              );
             },
           ),
         ),
@@ -1792,6 +1794,188 @@ void main() {
     expect(find.text('RICH_CHART'), findsOneWidget);
     expect(find.text('show_chart'), findsNothing);
     expect(find.text('search_docs'), findsOneWidget);
+  });
+
+  testWidgets('LdConversation toolCallOverride defaults to activity grouping', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          height: 600,
+          child: LdConversation(
+            controller: _conversationController(const [
+              LdToolCallItem(
+                id: 't1',
+                name: 'show_chart',
+                toolCallId: 'tc1',
+                status: LdToolCallStatus.done,
+              ),
+              LdToolCallItem(
+                id: 't2',
+                name: 'search_docs',
+                toolCallId: 'tc2',
+                status: LdToolCallStatus.done,
+              ),
+            ]),
+            toolCallOverride: (item) {
+              if (item.name != 'show_chart') {
+                return null;
+              }
+              return LdToolCallOverride(
+                builder: (context) => const Text('GROUPED_CHART'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(LdAgentActivityGroup), findsOneWidget);
+    final group = tester.widget<LdAgentActivityGroup>(
+      find.byType(LdAgentActivityGroup),
+    );
+    expect(group.group.items.map((e) => e.id), ['t1', 't2']);
+    expect(group.group.toolCallCount, 2);
+    expect(
+      find.descendant(
+        of: find.byType(LdAgentActivityGroup),
+        matching: find.text('GROUPED_CHART'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('LdConversation pinned toolCallOverride stays its own row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          height: 600,
+          child: LdConversation(
+            controller: _conversationController(const [
+              LdToolCallItem(
+                id: 't1',
+                name: 'search_docs',
+                toolCallId: 'tc1',
+                status: LdToolCallStatus.done,
+              ),
+              LdToolCallItem(
+                id: 't2',
+                name: 'run_subagent',
+                toolCallId: 'tc2',
+                status: LdToolCallStatus.running,
+              ),
+              LdToolCallItem(
+                id: 't3',
+                name: 'read_file',
+                toolCallId: 'tc3',
+                status: LdToolCallStatus.done,
+              ),
+            ]),
+            toolCallOverride: (item) {
+              if (item.name != 'run_subagent') {
+                return null;
+              }
+              return LdToolCallOverride(
+                pinned: true,
+                builder: (context) => const Text('PINNED_SUBAGENT'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final groups = tester
+        .widgetList<LdAgentActivityGroup>(find.byType(LdAgentActivityGroup))
+        .toList();
+    expect(groups, hasLength(2));
+    expect(groups[0].group.items.map((e) => e.id), ['t1']);
+    expect(groups[1].group.items.map((e) => e.id), ['t3']);
+    expect(find.text('PINNED_SUBAGENT'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(LdAgentActivityGroup),
+        matching: find.text('PINNED_SUBAGENT'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('LdConversation custom grouper receives pinToolCall predicate', (
+    tester,
+  ) async {
+    final pinnedByName = <String, bool>{};
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          height: 600,
+          child: LdConversation(
+            controller: _conversationController(const [
+              LdToolCallItem(
+                id: 't1',
+                name: 'run_subagent',
+                toolCallId: 'tc1',
+                status: LdToolCallStatus.done,
+              ),
+              LdToolCallItem(
+                id: 't2',
+                name: 'read_file',
+                toolCallId: 'tc2',
+                status: LdToolCallStatus.done,
+              ),
+              LdToolCallItem(
+                id: 't3',
+                name: 'search_docs',
+                toolCallId: 'tc3',
+                status: LdToolCallStatus.done,
+              ),
+            ]),
+            toolCallOverride: (item) => switch (item.name) {
+              'run_subagent' => LdToolCallOverride(
+                pinned: true,
+                builder: (context) => const Text('SUBAGENT'),
+              ),
+              'read_file' => LdToolCallOverride(
+                builder: (context) => const Text('FILE'),
+              ),
+              _ => null,
+            },
+            grouper: (items, pinToolCall) {
+              for (final item in items) {
+                if (item is LdToolCallItem) {
+                  pinnedByName[item.name] = pinToolCall(item);
+                }
+              }
+              return groupConversationItems(
+                items,
+                pinToolCall: pinToolCall,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(pinnedByName, {
+      'run_subagent': true,
+      'read_file': false,
+      'search_docs': false,
+    });
+    final groups = tester
+        .widgetList<LdAgentActivityGroup>(find.byType(LdAgentActivityGroup))
+        .toList();
+    expect(groups, hasLength(1));
+    expect(groups.single.group.items.map((e) => e.id), ['t2', 't3']);
   });
 
   testWidgets('LdConversation hideBeforeIndex reveals earlier items', (
