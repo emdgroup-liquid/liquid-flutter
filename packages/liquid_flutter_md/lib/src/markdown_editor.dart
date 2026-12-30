@@ -7,6 +7,7 @@ import 'package:liquid_flutter_md/src/markdown_editing_controller.dart';
 import 'package:liquid_flutter_md/src/markdown_insert_dialogs.dart';
 import 'package:liquid_flutter_md/src/markdown_platform.dart';
 import 'package:liquid_flutter_md/src/markdown_toolbar.dart';
+import 'package:liquid_flutter_md/src/markdown_typeahead.dart';
 import 'package:provider/provider.dart';
 
 int? _headingLevelForKey(LogicalKeyboardKey key) => switch (key) {
@@ -130,6 +131,21 @@ class LdMarkdownEditor extends StatefulWidget {
   /// Optional builder that can wrap or replace the generated toolbar content.
   final LdMarkdownToolbarBuilder? toolbarBuilder;
 
+  /// Opt-in inline Typeahead Triggers (for example `@` mentions).
+  ///
+  /// When omitted the editor keeps any Triggers configured on its controller
+  /// (or none for a managed controller). Typing a Trigger opens the shared
+  /// caret-anchored Suggestion Menu; accepting inserts formatted text plus a
+  /// trailing space into the canonical Markdown source.
+  final List<LdTypeaheadTrigger>? triggers;
+
+  /// Optional opt-in hook that renders Trigger Tokens as inline chips.
+  ///
+  /// When omitted the editor keeps any chip builder configured on its
+  /// controller. Return `null` from the builder to keep the default styled
+  /// span for a Token.
+  final LdQueryChipBuilder? chipBuilder;
+
   const LdMarkdownEditor({
     super.key,
     this.controller,
@@ -156,6 +172,8 @@ class LdMarkdownEditor extends StatefulWidget {
     this.toolbarLeading = const <Widget>[],
     this.toolbarTrailing = const <Widget>[],
     this.toolbarBuilder,
+    this.triggers,
+    this.chipBuilder,
   });
 
   @override
@@ -169,6 +187,8 @@ class _MarkdownControllerCallbacks {
     required this.imageBuilder,
     required this.onCheckboxChanged,
     required this.onChanged,
+    required this.triggers,
+    required this.chipBuilder,
   });
 
   final void Function(String url, String title)? onLinkTap;
@@ -176,6 +196,8 @@ class _MarkdownControllerCallbacks {
   final Widget? Function(String src, String alt)? imageBuilder;
   final ValueChanged<String>? onCheckboxChanged;
   final ValueChanged<String>? onChanged;
+  final List<LdTypeaheadTrigger> triggers;
+  final LdQueryChipBuilder? chipBuilder;
 }
 
 class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
@@ -185,6 +207,8 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
   late FocusNode _focusNode;
   bool _ownsFocusNode = false;
   TextSelection? _lastValidSelection;
+  final GlobalKey _anchorKey = GlobalKey();
+  LdMarkdownTriggerSession? _triggerSession;
 
   // Command-owned undo history. Flutter's EditableText UndoHistory throttles
   // pushes by 500ms and coalesces changes, which cannot represent one distinct
@@ -218,18 +242,16 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     } else {
       _controller = widget.controller!;
     }
-    _attachController();
-    _bindUndoController(widget.undoController);
-
     if (widget.focusNode == null) {
       _focusNode = FocusNode();
       _ownsFocusNode = true;
     } else {
       _focusNode = widget.focusNode!;
     }
-
     _focusNode.onKeyEvent = _handleKeyEvent;
     _focusNode.addListener(_onFocusChange);
+    _attachController();
+    _bindUndoController(widget.undoController);
   }
 
   @override
@@ -255,6 +277,9 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       _bindUndoController(widget.undoController);
     }
     _syncControllerCallbacks();
+    if (widget.disabled != oldWidget.disabled) {
+      _triggerSession?.refresh();
+    }
   }
 
   void _attachController() {
@@ -264,6 +289,8 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       imageBuilder: _controller.imageBuilder,
       onCheckboxChanged: _controller.onCheckboxChanged,
       onChanged: _controller.onChanged,
+      triggers: _controller.triggers,
+      chipBuilder: _controller.chipBuilder,
     );
     _lastValidSelection = null;
     _syncControllerCallbacks();
@@ -271,9 +298,26 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.addListener(_recordValidSelection);
     _resetUndoHistoryForController();
     _controller.addListener(_handleControllerHistoryChanged);
+    _attachTriggerSession();
+  }
+
+  void _attachTriggerSession() {
+    _triggerSession?.dispose();
+    _triggerSession = LdMarkdownTriggerSession(
+      controller: _controller,
+      focusNode: _focusNode,
+      anchorKey: _anchorKey,
+      isEnabled: () => !widget.disabled,
+    );
+  }
+
+  void _detachTriggerSession() {
+    _triggerSession?.dispose();
+    _triggerSession = null;
   }
 
   void _detachController() {
+    _detachTriggerSession();
     _controller.removeListener(_recordValidSelection);
     _controller.removeListener(_handleControllerHistoryChanged);
     final snapshot = _controllerCallbackSnapshot;
@@ -283,6 +327,10 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.imageBuilder = snapshot?.imageBuilder;
     _controller.onCheckboxChanged = snapshot?.onCheckboxChanged;
     _controller.onChanged = snapshot?.onChanged;
+    if (snapshot != null) {
+      _controller.triggers = snapshot.triggers;
+      _controller.chipBuilder = snapshot.chipBuilder;
+    }
   }
 
   static bool _isSelectionWithinText(TextSelection selection, int length) {
@@ -329,6 +377,22 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
     _controller.imageBuilder = widget.imageBuilder;
     _controller.onCheckboxChanged = widget.onChanged;
     _controller.onChanged = widget.onChanged;
+    final triggers = widget.triggers;
+    if (triggers != null) {
+      _controller.triggers = triggers;
+    } else if (_ownsController) {
+      _controller.triggers = const [];
+    } else {
+      _controller.triggers = _controllerCallbackSnapshot?.triggers ?? const [];
+    }
+    final chipBuilder = widget.chipBuilder;
+    if (chipBuilder != null) {
+      _controller.chipBuilder = chipBuilder;
+    } else if (_ownsController) {
+      _controller.chipBuilder = null;
+    } else {
+      _controller.chipBuilder = _controllerCallbackSnapshot?.chipBuilder;
+    }
   }
 
   void _resetUndoHistoryForController() {
@@ -538,6 +602,7 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
 
   void _onFocusChange() {
     _controller.isEditing = _focusNode.hasFocus;
+    _triggerSession?.handleFocusChanged();
     setState(() {});
   }
 
@@ -550,6 +615,10 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       return KeyEventResult.ignored;
     }
     if (widget.disabled) return KeyEventResult.ignored;
+
+    final triggerResult =
+        _triggerSession?.handleKeyEvent(event) ?? KeyEventResult.ignored;
+    if (triggerResult == KeyEventResult.handled) return triggerResult;
 
     final keyboard = HardwareKeyboard.instance;
     final isApple = isAppleMarkdownPlatform(LdTheme.of(context).platform);
@@ -713,72 +782,75 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
       LdSize.m,
     ).copyWith(letterSpacing: 0, wordSpacing: 0);
 
-    final textField = TextField(
-      controller: _controller,
-      focusNode: _focusNode,
-      undoController: widget.undoController,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        hintText: widget.hintText,
-        hintStyle: TextStyle(color: theme.palette.neutral.relative(false, 5)),
-        isCollapsed: true,
-        contentPadding: EdgeInsets.zero,
+    final textField = KeyedSubtree(
+      key: _anchorKey,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focusNode,
+        undoController: widget.undoController,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          hintText: widget.hintText,
+          hintStyle: TextStyle(color: theme.palette.neutral.relative(false, 5)),
+          isCollapsed: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+        maxLines: widget.expands ? null : widget.maxLines,
+        minLines: widget.minLines,
+        expands: widget.expands,
+        keyboardType: TextInputType.multiline,
+        textInputAction: widget.textInputAction,
+        enabled: !widget.disabled,
+        autofocus: widget.autofocus,
+        inputFormatters: widget.inputFormatters,
+        autocorrect: widget.autocorrect,
+        enableSuggestions: widget.enableSuggestions,
+        style: textStyle,
+        strutStyle: StrutStyle(forceStrutHeight: false),
+        readOnly: !_focusNode.hasFocus,
+        onChanged: _handleTextFieldChanged,
+        onSubmitted: widget.onSubmitted,
+        cursorColor: theme.primaryColor,
+        contextMenuBuilder: !widget.disabled
+            ? (context, editableTextState) {
+                final selection = editableTextState.textEditingValue.selection;
+                final baseOffset = selection.baseOffset;
+
+                final url = _controller.linkAtOffset(baseOffset);
+                final tag = _controller.hashtagAtOffset(baseOffset);
+
+                final buttons = <ContextMenuButtonItem>[
+                  ...editableTextState.contextMenuButtonItems,
+                ];
+
+                if (url != null && widget.onLinkTap != null) {
+                  buttons.insert(
+                    0,
+                    ContextMenuButtonItem(
+                      label: 'Open link',
+                      onPressed: () => widget.onLinkTap?.call(url, ''),
+                    ),
+                  );
+                }
+                if (tag != null && widget.onHashtagTap != null) {
+                  buttons.insert(
+                    0,
+                    ContextMenuButtonItem(
+                      label: 'Search tag',
+                      onPressed: () => widget.onHashtagTap?.call(tag),
+                    ),
+                  );
+                }
+
+                return AdaptiveTextSelectionToolbar.buttonItems(
+                  buttonItems: buttons,
+                  anchors: editableTextState.contextMenuAnchors,
+                );
+              }
+            : null,
       ),
-      maxLines: widget.expands ? null : widget.maxLines,
-      minLines: widget.minLines,
-      expands: widget.expands,
-      keyboardType: TextInputType.multiline,
-      textInputAction: widget.textInputAction,
-      enabled: !widget.disabled,
-      autofocus: widget.autofocus,
-      inputFormatters: widget.inputFormatters,
-      autocorrect: widget.autocorrect,
-      enableSuggestions: widget.enableSuggestions,
-      style: textStyle,
-      strutStyle: StrutStyle(forceStrutHeight: false),
-      readOnly: !_focusNode.hasFocus,
-      onChanged: _handleTextFieldChanged,
-      onSubmitted: widget.onSubmitted,
-      cursorColor: theme.primaryColor,
-      contextMenuBuilder: !widget.disabled
-          ? (context, editableTextState) {
-              final selection = editableTextState.textEditingValue.selection;
-              final baseOffset = selection.baseOffset;
-
-              final url = _controller.linkAtOffset(baseOffset);
-              final tag = _controller.hashtagAtOffset(baseOffset);
-
-              final buttons = <ContextMenuButtonItem>[
-                ...editableTextState.contextMenuButtonItems,
-              ];
-
-              if (url != null && widget.onLinkTap != null) {
-                buttons.insert(
-                  0,
-                  ContextMenuButtonItem(
-                    label: 'Open link',
-                    onPressed: () => widget.onLinkTap?.call(url, ''),
-                  ),
-                );
-              }
-              if (tag != null && widget.onHashtagTap != null) {
-                buttons.insert(
-                  0,
-                  ContextMenuButtonItem(
-                    label: 'Search tag',
-                    onPressed: () => widget.onHashtagTap?.call(tag),
-                  ),
-                );
-              }
-
-              return AdaptiveTextSelectionToolbar.buttonItems(
-                buttonItems: buttons,
-                anchors: editableTextState.contextMenuAnchors,
-              );
-            }
-          : null,
     );
 
     final field = LdWrapConditional(
@@ -796,6 +868,8 @@ class _LdMarkdownEditorState extends State<LdMarkdownEditor> {
         child: child,
       ),
     );
+
+    _triggerSession?.scheduleAnchorSync();
 
     if (!widget.toolbar) return field;
 

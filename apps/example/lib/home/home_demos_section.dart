@@ -57,6 +57,14 @@ class HomeDemosSection extends StatelessWidget {
               },
               child: const Text('Mention Typeahead'),
             ),
+            LdButton(
+              mode: LdButtonMode.outline,
+              trailing: const Icon(LucideIcons.arrowRight),
+              onPressed: () {
+                context.go('/typeahead/markdown-mention');
+              },
+              child: const Text('Markdown Mention Typeahead'),
+            ),
           ],
         ),
         const LdDivider(),
