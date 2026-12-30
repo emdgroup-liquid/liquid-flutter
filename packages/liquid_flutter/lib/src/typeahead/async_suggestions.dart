@@ -71,6 +71,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
   bool _disposed = false;
   String? _requestKey;
   String? _requestFragment;
+  Object? _source;
   Future<_AsyncSuggestionsResult> Function(String)? _loader;
 
   /// Key of the active request, or null when cleared.
@@ -97,6 +98,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _request(
       key: key,
       fragment: fragment,
+      source: loader,
       loader: (fragment) async {
         final suggestions = await loader(fragment);
         return _AsyncSuggestionsResult(
@@ -118,6 +120,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _request(
       key: key,
       fragment: fragment,
+      source: loader,
       loader: (fragment) async {
         final groups = List<LdTypeaheadSuggestionGroup>.unmodifiable(
           await loader(fragment),
@@ -133,10 +136,13 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
   void _request({
     required String key,
     required String fragment,
+    required Object source,
     required Future<_AsyncSuggestionsResult> Function(String) loader,
   }) {
     if (_disposed) return;
-    if (_requestKey == key && _requestFragment == fragment) return;
+    if (_requestKey == key && _requestFragment == fragment && _source == source) {
+      return;
+    }
 
     final sameKey = _requestKey == key;
     final staleSuggestions = sameKey
@@ -149,6 +155,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     final generation = ++_generation;
     _requestKey = key;
     _requestFragment = fragment;
+    _source = source;
     _loader = loader;
     _setState(
       LdTypeaheadAsyncSuggestionState(
@@ -228,6 +235,7 @@ class LdTypeaheadAsyncSuggestionController extends ChangeNotifier {
     _generation++;
     _requestKey = null;
     _requestFragment = null;
+    _source = null;
     _loader = null;
     _setState(LdTypeaheadAsyncSuggestionState.empty);
   }

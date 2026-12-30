@@ -36,10 +36,11 @@ class LdSuggestionMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context);
 
-    Widget content = child;
-    if (padding != EdgeInsets.zero) {
-      content = Padding(padding: padding, child: content);
-    }
+    final content = LdWrapConditional(
+      condition: padding != EdgeInsets.zero,
+      child: child,
+      builder: (context, padded) => Padding(padding: padding, child: padded),
+    );
 
     final shell = Container(
       clipBehavior: Clip.hardEdge,
@@ -49,15 +50,17 @@ class LdSuggestionMenu extends StatelessWidget {
         border: Border.all(color: theme.border, width: theme.borderWidth),
         boxShadow: [ldShadowSticky],
       ),
-      child: header == null
-          ? content
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                header!,
-                Flexible(child: content),
-              ],
-            ),
+      child: LdWrapConditional(
+        condition: header != null,
+        child: content,
+        builder: (context, body) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            header!,
+            Flexible(child: body),
+          ],
+        ),
+      ),
     );
 
     final maxHeight = this.maxHeight;

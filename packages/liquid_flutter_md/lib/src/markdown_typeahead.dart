@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'markdown_editing_controller.dart';
+import 'markdown_trigger_scanning.dart';
 
 /// Drives opt-in inline Trigger completion for [LdMarkdownEditor].
 ///
@@ -44,6 +46,7 @@ class LdMarkdownTriggerSession {
   bool _isDismissed = false;
   bool _accepting = false;
   bool _usesAsyncSuggestions = false;
+  bool _syncOverlayScheduled = false;
   String _lastText = '';
 
   Timer? _asyncDebounceTimer;
@@ -87,7 +90,11 @@ class LdMarkdownTriggerSession {
     required LdTypeaheadAsyncSuggestionGroupSource loader,
   }) {
     if (_disposed) return;
-    if (_asyncKey == key && _asyncFragment == fragment) return;
+    if (_asyncKey == key &&
+        _asyncFragment == fragment &&
+        _asyncLoader == loader) {
+      return;
+    }
     final sameKey = _asyncKey == key;
     if (!sameKey) {
       _asyncGroups = const [];
@@ -135,6 +142,7 @@ class LdMarkdownTriggerSession {
     final generation = ++_asyncGeneration;
     _asyncLoading = true;
     _asyncError = null;
+    _recomputeCompletion();
     _runAsync(generation, fragment, loader);
   }
 
@@ -173,15 +181,11 @@ class LdMarkdownTriggerSession {
         ? selection.extentOffset.clamp(0, text.length)
         : text.length;
     final triggers = controller.triggers;
-    final resolved = LdTypeaheadCompletionContext.resolve(
+    final context = ldResolveMarkdownTriggerCompletion(
       text: text,
       caret: caret,
-      qualifiers: const [],
       triggers: triggers,
     );
-    final context = resolved?.type == LdTypeaheadCompletionType.trigger
-        ? resolved
-        : null;
 
     String? asyncKey;
     String? asyncFragment;
@@ -235,6 +239,16 @@ class LdMarkdownTriggerSession {
 
   void _syncOverlay() {
     if (_disposed) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_syncOverlayScheduled) return;
+      _syncOverlayScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncOverlayScheduled = false;
+        if (!_disposed) _syncOverlay();
+      });
+      return;
+    }
     final shouldShow =
         focusNode.hasFocus &&
         isEnabled() &&
@@ -455,6 +469,13 @@ class LdMarkdownTriggerSession {
       return KeyEventResult.handled;
     }
     if (ldFlattenTypeaheadSuggestions(_groups).isEmpty) {
+      if (key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter) {
+        if (_usesAsyncSuggestions && _asyncError != null) {
+          _retryAsyncSuggestions();
+        }
+        return KeyEventResult.handled;
+      }
       return KeyEventResult.ignored;
     }
     final shift = HardwareKeyboard.instance.isShiftPressed;

@@ -143,13 +143,97 @@ void main() {
       });
     });
 
+    test('re-requests when the source changes for the same key and fragment', () {
+      fakeAsync((async) {
+        final controller = LdTypeaheadAsyncSuggestionController(
+          debounce: Duration.zero,
+        );
+        final firstCalls = <String>[];
+        final secondCalls = <String>[];
+        Future<List<LdTypeaheadSuggestion>> first(String fragment) async {
+          firstCalls.add(fragment);
+          return [_open];
+        }
+
+        Future<List<LdTypeaheadSuggestion>> second(String fragment) async {
+          secondCalls.add(fragment);
+          return [_closed];
+        }
+
+        controller.request(
+          key: 'values:state',
+          fragment: 'o',
+          loader: first,
+        );
+        async.flushMicrotasks();
+        expect(firstCalls, ['o']);
+        expect(controller.state.suggestions.map((s) => s.title), ['Open']);
+
+        controller.request(
+          key: 'values:state',
+          fragment: 'o',
+          loader: second,
+        );
+        expect(controller.state.isLoading, isTrue);
+        async.flushMicrotasks();
+        expect(firstCalls, ['o']);
+        expect(secondCalls, ['o']);
+        expect(controller.state.isLoading, isFalse);
+        expect(controller.state.suggestions.map((s) => s.title), ['Closed']);
+        controller.dispose();
+      });
+    });
+
+    test('retry uses the latest source when the source changed', () {
+      fakeAsync((async) {
+        final controller = LdTypeaheadAsyncSuggestionController(
+          debounce: Duration.zero,
+        );
+        var firstAttempts = 0;
+        var secondAttempts = 0;
+        Future<List<LdTypeaheadSuggestion>> first(String fragment) async {
+          firstAttempts++;
+          return [_open];
+        }
+
+        Future<List<LdTypeaheadSuggestion>> second(String fragment) async {
+          secondAttempts++;
+          if (secondAttempts == 1) throw StateError('offline');
+          return [_recovered];
+        }
+
+        controller.request(
+          key: 'values:state',
+          fragment: 'o',
+          loader: first,
+        );
+        async.flushMicrotasks();
+        controller.request(
+          key: 'values:state',
+          fragment: 'o',
+          loader: second,
+        );
+        async.flushMicrotasks();
+        expect(firstAttempts, 1);
+        expect(secondAttempts, 1);
+        expect(controller.state.hasError, isTrue);
+
+        controller.retry();
+        async.flushMicrotasks();
+        expect(firstAttempts, 1);
+        expect(secondAttempts, 2);
+        expect(controller.state.hasError, isFalse);
+        expect(controller.state.suggestions.map((s) => s.title), ['Recovered']);
+        controller.dispose();
+      });
+    });
+
     test('requestGroups preserves grouped suggestions and stale groups while revalidating', () {
       fakeAsync((async) {
         final controller = LdTypeaheadAsyncSuggestionController(
           debounce: Duration.zero,
         );
-        final completers =
-            <String, Completer<List<LdTypeaheadSuggestionGroup>>>{};
+        final completers = <String, Completer<List<LdTypeaheadSuggestionGroup>>>{};
         Future<List<LdTypeaheadSuggestionGroup>> load(String fragment) {
           final completer = Completer<List<LdTypeaheadSuggestionGroup>>();
           completers[fragment] = completer;

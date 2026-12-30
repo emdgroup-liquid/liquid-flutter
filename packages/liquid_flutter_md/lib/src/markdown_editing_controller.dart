@@ -3,6 +3,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'markdown_format_state.dart';
 import 'markdown_footnote_scanning.dart';
+import 'markdown_trigger_scanning.dart';
 
 part 'markdown_inline_spans.dart';
 part 'markdown_block_commands.dart';
@@ -320,9 +321,10 @@ class LdMarkdownEditingController extends TextEditingController {
 
     final triggerTokens = _triggers.isEmpty
         ? const <LdQueryToken>[]
-        : LdQuery.parse(source, triggers: _triggers).tokens
-              .where((token) => token.isTriggerMention)
-              .toList(growable: false);
+        : ldScanMarkdownTriggerMentions(
+            source,
+            _triggers,
+          ).map((mention) => mention.toQueryToken()).toList(growable: false);
 
     // Determine focused line (the line the cursor is on).
     final cursorPos = value.selection.isValid ? value.selection.baseOffset : -1;
@@ -1591,12 +1593,19 @@ class LdMarkdownEditingController extends TextEditingController {
       );
       body = body.substring(1);
     }
+    final triggerWeight = switch (lineStyle.fontWeight) {
+      FontWeight.w600 ||
+      FontWeight.w700 ||
+      FontWeight.w800 ||
+      FontWeight.w900 => lineStyle.fontWeight!,
+      _ => FontWeight.w500,
+    };
     out.add(
       TextSpan(
         text: body,
         style: lineStyle.copyWith(
           color: theme.secondaryColor,
-          fontWeight: FontWeight.w500,
+          fontWeight: triggerWeight,
         ),
       ),
     );

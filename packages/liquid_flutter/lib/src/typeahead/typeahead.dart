@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
@@ -182,6 +183,8 @@ class LdTypeahead extends StatefulWidget {
 class _LdTypeaheadState extends State<LdTypeahead> {
   late LdQueryEditingController _controller;
   late bool _ownsController;
+  List<LdTypeaheadQualifier>? _externalControllerQualifiers;
+  List<LdTypeaheadTrigger>? _externalControllerTriggers;
   late String _lastNotifiedText;
 
   late FocusNode _focusNode;
@@ -201,6 +204,7 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   LdTypeaheadCompletionContext? _context;
   int _highlightedIndex = 0;
   bool _isDismissed = false;
+  bool _syncOverlayScheduled = false;
   String _lastText = '';
 
   @override
@@ -216,6 +220,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     if (controller != null) {
       _controller = controller;
       _ownsController = false;
+      _externalControllerQualifiers = controller.qualifiers;
+      _externalControllerTriggers = controller.triggers;
       final qualifiers = widget.qualifiers;
       if (qualifiers != null) {
         _controller.qualifiers = qualifiers;
@@ -230,6 +236,8 @@ class _LdTypeaheadState extends State<LdTypeahead> {
         triggers: widget.triggers ?? const [],
       );
       _ownsController = true;
+      _externalControllerQualifiers = null;
+      _externalControllerTriggers = null;
     }
     _controller.addListener(_handleControllerChanged);
     _lastNotifiedText = _controller.text;
@@ -241,7 +249,18 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     controller.removeListener(_handleControllerChanged);
     if (_ownsController) {
       controller.dispose();
+    } else {
+      final qualifiers = _externalControllerQualifiers;
+      if (qualifiers != null) {
+        controller.qualifiers = qualifiers;
+      }
+      final triggers = _externalControllerTriggers;
+      if (triggers != null) {
+        controller.triggers = triggers;
+      }
     }
+    _externalControllerQualifiers = null;
+    _externalControllerTriggers = null;
   }
 
   void _attachFocusNode(FocusNode? external) {
@@ -268,33 +287,46 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   @override
   void didUpdateWidget(covariant LdTypeahead oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var needsRecompute = false;
+    if (widget.focusNode != oldWidget.focusNode) {
+      _detachFocusNode(_focusNode);
+      _attachFocusNode(widget.focusNode);
+      needsRecompute = true;
+    }
     if (widget.controller != oldWidget.controller) {
       final oldController = _controller;
       _detachController(oldController);
       _attachController(widget.controller);
-      return;
-    }
-    final qualifiers = widget.qualifiers;
-    if (qualifiers != null && qualifiers != oldWidget.qualifiers) {
-      _controller.qualifiers = qualifiers;
-    } else if (qualifiers == null &&
-        _ownsController &&
-        oldWidget.qualifiers != null) {
-      _controller.qualifiers = const [];
-    }
-    final triggers = widget.triggers;
-    if (triggers != null && triggers != oldWidget.triggers) {
-      _controller.triggers = triggers;
-    } else if (triggers == null &&
-        _ownsController &&
-        oldWidget.triggers != null) {
-      _controller.triggers = const [];
+    } else {
+      final qualifiers = widget.qualifiers;
+      if (qualifiers != oldWidget.qualifiers) {
+        if (qualifiers != null) {
+          _controller.qualifiers = qualifiers;
+        } else if (_ownsController) {
+          _controller.qualifiers = const [];
+        } else {
+          _controller.qualifiers = _externalControllerQualifiers ?? const <LdTypeaheadQualifier>[];
+        }
+      }
+      final triggers = widget.triggers;
+      if (triggers != oldWidget.triggers) {
+        if (triggers != null) {
+          _controller.triggers = triggers;
+        } else if (_ownsController) {
+          _controller.triggers = const [];
+        } else {
+          _controller.triggers = _externalControllerTriggers ?? const <LdTypeaheadTrigger>[];
+        }
+      }
     }
     if (widget.qualifierGroupTitle != oldWidget.qualifierGroupTitle ||
         widget.qualifierGroupHint != oldWidget.qualifierGroupHint ||
         widget.freeTextSuggestions != oldWidget.freeTextSuggestions ||
         widget.freeTextGroupTitle != oldWidget.freeTextGroupTitle ||
         widget.freeTextGroupHint != oldWidget.freeTextGroupHint) {
+      needsRecompute = true;
+    }
+    if (needsRecompute) {
       _recomputeCompletion(resetHighlight: true);
     }
     if (widget.anchor != oldWidget.anchor ||
@@ -324,8 +356,12 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   }
 
   void _handleSubmitted(String text) {
-    if (_overlayEntry != null && _groups.isNotEmpty) {
-      _acceptHighlighted();
+    if (_isMenuVisible) {
+      if (ldFlattenTypeaheadSuggestions(_groups).isNotEmpty) {
+        _acceptHighlighted();
+      } else if (_showsAsyncError) {
+        _retryAsyncSuggestions();
+      }
       return;
     }
     _lastNotifiedText = text;
@@ -475,6 +511,11 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     _syncOverlay();
   }
 
+  bool get _showsAsyncError {
+    if (!_usesAsyncSuggestions) return false;
+    return _asyncSuggestionsController.state.hasError;
+  }
+
   bool get _showsAsyncStatus {
     if (!_usesAsyncSuggestions) return false;
     final state = _asyncSuggestionsController.state;
@@ -486,6 +527,15 @@ class _LdTypeaheadState extends State<LdTypeahead> {
   bool get _isMenuVisible => _overlayEntry != null && _hasMenuContent;
 
   void _syncOverlay() {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      if (_syncOverlayScheduled) return;
+      _syncOverlayScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncOverlayScheduled = false;
+        if (mounted) _syncOverlay();
+      });
+      return;
+    }
     final shouldShow =
         _focusNode.hasFocus && !widget.disabled && !_isDismissed && _hasMenuContent;
     if (!shouldShow) {
@@ -769,6 +819,12 @@ class _LdTypeaheadState extends State<LdTypeahead> {
       return KeyEventResult.handled;
     }
     if (ldFlattenTypeaheadSuggestions(_groups).isEmpty) {
+      if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+        if (_showsAsyncError) {
+          _retryAsyncSuggestions();
+        }
+        return KeyEventResult.handled;
+      }
       return KeyEventResult.ignored;
     }
     final shift = HardwareKeyboard.instance.isShiftPressed;
@@ -810,7 +866,7 @@ class _LdTypeaheadState extends State<LdTypeahead> {
     return KeyedSubtree(
       key: _anchorKey,
       child: LdInput(
-        key: ObjectKey(_controller),
+        key: ValueKey((_controller, _focusNode)),
         hint: widget.hint,
         label: widget.label,
         controller: _controller,

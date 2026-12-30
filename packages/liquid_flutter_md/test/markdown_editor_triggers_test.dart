@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -425,6 +427,219 @@ void main() {
           LdQueryTokenKind.freeText,
         );
         expect(_flattenSpan(nonWordStartSpan), 'email@sam');
+      },
+    );
+
+    testWidgets(
+      'preserves bold, italic, and strikethrough Markdown formatting around trigger mentions',
+      (tester) async {
+        const source = '**@sam** *@bob* _@design_ ~~@team~~';
+        final controller = LdMarkdownEditingController(
+          text: source,
+          triggers: [_mentionTrigger()],
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        late LdTheme theme;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                theme = LdTheme.of(context);
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(controller.text, source);
+        expect(_flattenSpan(span), source);
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@sam',
+            (style) =>
+                style?.fontWeight == FontWeight.bold &&
+                style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@bob',
+            (style) =>
+                style?.fontStyle == FontStyle.italic &&
+                style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@design',
+            (style) =>
+                style?.fontStyle == FontStyle.italic &&
+                style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@team',
+            (style) =>
+                style?.decoration == TextDecoration.lineThrough &&
+                style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'does not turn trigger-like text inside inline code, links, or fenced code into trigger tokens',
+      (tester) async {
+        const source = '`@sam` [@sam](https://x)\n```\n@sam\n```';
+        final controller = LdMarkdownEditingController(
+          text: source,
+          triggers: [_mentionTrigger()],
+          chipBuilder: (context, token) => WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(key: ValueKey('unexpected-chip-${token.raw}')),
+          ),
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        late LdTheme theme;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                theme = LdTheme.of(context);
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(controller.text, source);
+        expect(_flattenSpan(span), source);
+        expect(_widgetSpanCount(span), 0);
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@sam',
+            (style) => style?.fontFamily?.contains('monospace') ?? false,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@sam',
+            (style) =>
+                style?.color == theme.primaryColor &&
+                style?.decoration == TextDecoration.underline,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '@sam',
+            (style) => style?.color == theme.secondaryColor,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'preserves Markdown formatting around a # trigger in bold, code, and link constructs',
+      (tester) async {
+        const tagTrigger = LdTypeaheadTrigger(
+          characters: ['#'],
+          constraint: LdTypeaheadTriggerConstraint.wordStart,
+          suggestionGroups: [
+            LdTypeaheadSuggestionGroup(
+              title: 'Tags',
+              suggestions: [
+                LdTypeaheadSuggestion(title: 'Flutter', value: 'flutter'),
+              ],
+            ),
+          ],
+        );
+        const source = '`#tag` [#tag](https://x)\n**#tag**';
+        final controller = LdMarkdownEditingController(
+          text: source,
+          triggers: const [tagTrigger],
+        );
+        addTearDown(controller.dispose);
+
+        late TextSpan span;
+        late LdTheme theme;
+        await tester.pumpWidget(
+          _withTheme(
+            palette: _distinctTriggerPalette,
+            Builder(
+              builder: (context) {
+                theme = LdTheme.of(context);
+                span = controller.buildTextSpan(
+                  context: context,
+                  style: const TextStyle(),
+                  withComposing: false,
+                );
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(controller.text, source);
+        expect(_flattenSpan(span), source);
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#tag',
+            (style) => style?.fontFamily?.contains('monospace') ?? false,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#tag',
+            (style) =>
+                style?.color == theme.primaryColor &&
+                style?.decoration == TextDecoration.underline,
+          ),
+          isTrue,
+        );
+        expect(
+          _hasTextSpanWith(
+            span,
+            '#tag',
+            (style) =>
+                style?.fontWeight == FontWeight.bold &&
+                style?.color == theme.secondaryColor,
+          ),
+          isTrue,
+        );
       },
     );
   });
@@ -1002,6 +1217,179 @@ void main() {
         expect(find.text('Could not load suggestions'), findsNothing);
         expect(find.text('Samantha Reed'), findsOneWidget);
         expect(find.text('Sam Lee'), findsNothing);
+        expect(fixture.controller.text, '@sam');
+      },
+    );
+
+    testWidgets(
+      'completes a trigger mention inside bold and italic Markdown while preserving delimiters',
+      (tester) async {
+        final fixture = await pumpEditor(
+          tester,
+          text: '',
+          formatter: (suggestion) => '@${suggestion.value}',
+        );
+
+        await tester.enterText(find.byType(TextField), '**@ali**');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.text('Alice'), findsOneWidget);
+
+        fixture.controller.selection = const TextSelection.collapsed(offset: 6);
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(fixture.controller.text, '**@alice **');
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+
+        await tester.enterText(find.byType(TextField), '*@bo*');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.text('Bob'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(fixture.controller.text, '*@bob *');
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'does not open trigger completion inside inline code, links, or fenced code',
+      (tester) async {
+        await pumpEditor(
+          tester,
+          text: '',
+          formatter: (suggestion) => '@${suggestion.value}',
+        );
+
+        for (final source in const [
+          '`@ali`',
+          '[@ali](https://x)',
+          '```\n@ali\n```',
+        ]) {
+          await tester.enterText(find.byType(TextField), source);
+          await tester.pumpAndSettle();
+          expect(find.byType(LdTypeaheadMenu), findsNothing, reason: source);
+        }
+      },
+    );
+
+    testWidgets(
+      're-queries an async trigger source when its callback changes for unchanged text',
+      (tester) async {
+        final firstCalls = <String>[];
+        final secondCalls = <String>[];
+        Future<List<LdTypeaheadSuggestionGroup>> firstSource(
+          String fragment,
+        ) async {
+          firstCalls.add(fragment);
+          return const [
+            LdTypeaheadSuggestionGroup(
+              title: 'First',
+              suggestions: [
+                LdTypeaheadSuggestion(title: 'First Person', value: 'first'),
+              ],
+            ),
+          ];
+        }
+
+        Future<List<LdTypeaheadSuggestionGroup>> secondSource(
+          String fragment,
+        ) async {
+          secondCalls.add(fragment);
+          return const [
+            LdTypeaheadSuggestionGroup(
+              title: 'Second',
+              suggestions: [
+                LdTypeaheadSuggestion(title: 'Second Person', value: 'second'),
+              ],
+            ),
+          ];
+        }
+
+        final fixture = await pumpEditor(
+          tester,
+          text: '',
+          triggers: [_mentionTrigger(asyncGroups: firstSource)],
+        );
+
+        await tester.enterText(find.byType(TextField), '@sa');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(firstCalls, ['sa']);
+        expect(find.text('First Person'), findsOneWidget);
+
+        await tester.pumpWidget(
+          _withTheme(
+            LdMarkdownEditor(
+              controller: fixture.controller,
+              focusNode: fixture.focusNode,
+              triggers: [_mentionTrigger(asyncGroups: secondSource)],
+            ),
+          ),
+        );
+        fixture.focusNode.requestFocus();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        expect(secondCalls, ['sa']);
+        expect(find.text('Second Person'), findsOneWidget);
+        expect(find.text('First Person'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'markdown async retry shows loading immediately and hides the error while pending',
+      (tester) async {
+        final calls = <String>[];
+        final retryCompleter = Completer<List<LdTypeaheadSuggestionGroup>>();
+        var attempts = 0;
+        final fixture = await pumpEditor(
+          tester,
+          text: '',
+          formatter: (suggestion) => '@${suggestion.value}',
+          asyncGroups: (fragment) {
+            calls.add(fragment);
+            attempts++;
+            if (attempts == 1) {
+              return Future<List<LdTypeaheadSuggestionGroup>>.error(
+                StateError('offline'),
+              );
+            }
+            return retryCompleter.future;
+          },
+        );
+
+        await tester.enterText(find.byType(TextField), '@sam');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(calls, ['sam']);
+        expect(find.text('Could not load suggestions'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
+        expect(calls, ['sam', 'sam']);
+        expect(find.text('Could not load suggestions'), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+        expect(find.byType(LdLoader), findsOneWidget);
+
+        retryCompleter.complete(const [
+          LdTypeaheadSuggestionGroup(
+            title: 'Recovered',
+            suggestions: [
+              LdTypeaheadSuggestion(title: 'Samantha', value: 'samantha'),
+            ],
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        expect(find.byType(LdLoader), findsNothing);
+        expect(find.text('Recovered'), findsOneWidget);
+        expect(find.text('Samantha'), findsOneWidget);
         expect(fixture.controller.text, '@sam');
       },
     );

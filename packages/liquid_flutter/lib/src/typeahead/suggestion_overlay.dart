@@ -109,13 +109,15 @@ class LdSuggestionMenuPosition {
 
     final alignment = this.alignment;
     final constraints = this.constraints;
-    if (alignment != null || constraints != null) {
-      positionedChild = alignment != null
-          ? Align(
-              alignment: alignment,
-              child: constraints != null ? ConstrainedBox(constraints: constraints, child: child) : child,
-            )
-          : ConstrainedBox(constraints: constraints!, child: child);
+    if (alignment != null && constraints != null) {
+      positionedChild = Align(
+        alignment: alignment,
+        child: ConstrainedBox(constraints: constraints, child: child),
+      );
+    } else if (alignment != null) {
+      positionedChild = Align(alignment: alignment, child: child);
+    } else if (constraints != null) {
+      positionedChild = ConstrainedBox(constraints: constraints, child: child);
     }
 
     return Positioned(

@@ -179,6 +179,142 @@ void main() {
       expect(controller.qualifiers, isEmpty);
       expect(controller.query.tokens.single.kind, LdQueryTokenKind.freeText);
     });
+
+    testWidgets('applies focusNode prop swaps and restores the previous node handler', (tester) async {
+      final first = FocusNode();
+      final second = FocusNode();
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      KeyEventResult originalHandler(FocusNode node, KeyEvent event) => KeyEventResult.ignored;
+      first.onKeyEvent = originalHandler;
+      const qualifiers = [
+        LdTypeaheadQualifier(
+          id: 'state',
+          valueSuggestions: [LdTypeaheadSuggestion(title: 'Open', value: 'open')],
+        ),
+      ];
+      final controller = LdQueryEditingController(qualifiers: qualifiers);
+
+      Widget build(FocusNode node) => _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              qualifiers: qualifiers,
+              focusNode: node,
+            ),
+          );
+
+      await tester.pumpWidget(build(first));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode,
+        same(first),
+      );
+      expect(identical(first.onKeyEvent, originalHandler), isFalse);
+
+      first.requestFocus();
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'state:');
+      await tester.pumpAndSettle();
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+
+      await tester.pumpWidget(build(second));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode,
+        same(second),
+      );
+      expect(identical(first.onKeyEvent, originalHandler), isTrue);
+      expect(find.byType(LdTypeaheadMenu), findsNothing);
+
+      second.requestFocus();
+      await tester.pumpAndSettle();
+      expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets(
+      'restores external controller qualifiers and triggers when widget overrides become null',
+      (tester) async {
+        const ownQualifier = LdTypeaheadQualifier(
+          id: 'state',
+          valueSuggestions: [
+            LdTypeaheadSuggestion(title: 'Open', value: 'open'),
+          ],
+        );
+        const ownTrigger = LdTypeaheadTrigger(
+          characters: ['@'],
+          suggestionGroups: [
+            LdTypeaheadSuggestionGroup(
+              title: 'People',
+              suggestions: [
+                LdTypeaheadSuggestion(title: 'Alice', value: 'alice'),
+              ],
+            ),
+          ],
+        );
+        final controller = LdQueryEditingController(
+          text: 'state:open @alice',
+          qualifiers: const [ownQualifier],
+          triggers: const [ownTrigger],
+        );
+        addTearDown(controller.dispose);
+
+        Widget build({
+          List<LdTypeaheadQualifier>? qualifiers,
+          List<LdTypeaheadTrigger>? triggers,
+        }) {
+          return _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              qualifiers: qualifiers,
+              triggers: triggers,
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          build(
+            qualifiers: const [LdTypeaheadQualifier(id: 'label')],
+            triggers: const [
+              LdTypeaheadTrigger(characters: ['#'])
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.qualifiers.single.id, 'label');
+        expect(controller.triggers.single.characters, ['#']);
+        expect(controller.query.tokens[0].kind, LdQueryTokenKind.freeText);
+        expect(controller.query.tokens[1].kind, LdQueryTokenKind.freeText);
+
+        await tester.pumpWidget(build());
+        await tester.pumpAndSettle();
+        expect(controller.qualifiers.single.id, 'state');
+        expect(controller.triggers.single.characters, ['@']);
+        expect(controller.query.tokens[0].kind, LdQueryTokenKind.qualifier);
+        expect(
+          controller.query.tokens[1].kind,
+          LdQueryTokenKind.triggerMention,
+        );
+
+        await tester.pumpWidget(
+          build(
+            qualifiers: const [LdTypeaheadQualifier(id: 'label')],
+            triggers: const [
+              LdTypeaheadTrigger(characters: ['#'])
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.qualifiers.single.id, 'label');
+
+        await tester.pumpWidget(_wrap(const SizedBox.shrink()));
+        await tester.pumpAndSettle();
+        expect(controller.qualifiers.single.id, 'state');
+        expect(controller.triggers.single.characters, ['@']);
+      },
+    );
   });
 
   group('LdTypeahead qualifier completion', () {
@@ -886,6 +1022,278 @@ void main() {
       expect(controller.text, 'statistics ');
       expect(find.byType(LdTypeaheadMenu), findsNothing);
     });
+
+    testWidgets(
+      'Enter and done are consumed while the menu is open with only loading content',
+      (tester) async {
+        final calls = <String>[];
+        final completer = Completer<List<LdTypeaheadSuggestion>>();
+        final qualifiers = qualifiersWithAsyncLabel((fragment) {
+          calls.add(fragment);
+          return completer.future;
+        });
+        final controller = LdQueryEditingController(qualifiers: qualifiers);
+        final submissions = <String>[];
+
+        await tester.pumpWidget(
+          _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              qualifiers: qualifiers,
+              onSubmitted: (text, query) => submissions.add(text),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'label:o');
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(calls, ['o']);
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        expect(find.byType(LdLoader), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(submissions, isEmpty);
+        expect(find.byType(LdTypeaheadMenu), findsOneWidget);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(submissions, isEmpty);
+
+        completer.complete(const []);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'Enter consumes and retries while the menu is open with only an error',
+      (tester) async {
+        final calls = <String>[];
+        final retryCompleter = Completer<List<LdTypeaheadSuggestion>>();
+        final qualifiers = qualifiersWithAsyncLabel((fragment) {
+          calls.add(fragment);
+          if (calls.length == 1) {
+            return Future<List<LdTypeaheadSuggestion>>.error(
+              StateError('offline'),
+            );
+          }
+          return retryCompleter.future;
+        });
+        final controller = LdQueryEditingController(qualifiers: qualifiers);
+        final submissions = <String>[];
+
+        await tester.pumpWidget(
+          _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              qualifiers: qualifiers,
+              onSubmitted: (text, query) => submissions.add(text),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'label:o');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(calls, ['o']);
+        expect(find.text('Could not load suggestions'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(submissions, isEmpty);
+        expect(calls, ['o', 'o']);
+        expect(find.byType(LdLoader), findsOneWidget);
+        expect(find.text('Could not load suggestions'), findsNothing);
+
+        retryCompleter.complete(const []);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      're-queries free-text source when its callback changes for unchanged text',
+      (tester) async {
+        final firstCalls = <String>[];
+        final secondCalls = <String>[];
+        final controller = LdQueryEditingController();
+
+        Widget build(LdTypeaheadAsyncSuggestionSource source) {
+          return _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              freeTextSuggestions: source,
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            firstCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestion(title: 'First free', value: 'first'),
+            ];
+          }),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'st');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(firstCalls, ['st']);
+        expect(find.text('First free'), findsOneWidget);
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            secondCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestion(title: 'Second free', value: 'second'),
+            ];
+          }),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(secondCalls, ['st']);
+        expect(find.text('Second free'), findsOneWidget);
+        expect(find.text('First free'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      're-queries qualifier async source when its callback changes for unchanged text',
+      (tester) async {
+        final firstCalls = <String>[];
+        final secondCalls = <String>[];
+        final controller = LdQueryEditingController();
+
+        Widget build(LdTypeaheadAsyncSuggestionSource source) {
+          final qualifiers = [
+            LdTypeaheadQualifier(
+              id: 'label',
+              label: 'Label',
+              asyncValueSuggestions: source,
+            ),
+          ];
+          return _wrap(
+            LdTypeahead(
+              hint: 'Filter issues',
+              controller: controller,
+              qualifiers: qualifiers,
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            firstCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestion(title: 'First label', value: 'first'),
+            ];
+          }),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'label:go');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(firstCalls, ['go']);
+        expect(find.text('First label'), findsOneWidget);
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            secondCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestion(title: 'Second label', value: 'second'),
+            ];
+          }),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(secondCalls, ['go']);
+        expect(find.text('Second label'), findsOneWidget);
+        expect(find.text('First label'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      're-queries trigger async source when its callback changes for unchanged text',
+      (tester) async {
+        final firstCalls = <String>[];
+        final secondCalls = <String>[];
+        final controller = LdQueryEditingController();
+
+        LdTypeaheadTrigger triggerFor(
+          LdTypeaheadAsyncSuggestionGroupSource source,
+        ) {
+          return LdTypeaheadTrigger(
+            characters: const ['@'],
+            constraint: LdTypeaheadTriggerConstraint.wordStart,
+            asyncSuggestionGroups: source,
+            formatter: (suggestion) => '@${suggestion.value}',
+          );
+        }
+
+        Widget build(LdTypeaheadAsyncSuggestionGroupSource source) {
+          return _wrap(
+            LdTypeahead(
+              hint: 'Mention someone',
+              controller: controller,
+              triggers: [triggerFor(source)],
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            firstCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestionGroup(
+                title: 'First group',
+                suggestions: [
+                  LdTypeaheadSuggestion(
+                    title: 'First Person',
+                    value: 'first',
+                  ),
+                ],
+              ),
+            ];
+          }),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '@sa');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(firstCalls, ['sa']);
+        expect(find.text('First Person'), findsOneWidget);
+
+        await tester.pumpWidget(
+          build((fragment) async {
+            secondCalls.add(fragment);
+            return const [
+              LdTypeaheadSuggestionGroup(
+                title: 'Second group',
+                suggestions: [
+                  LdTypeaheadSuggestion(
+                    title: 'Second Person',
+                    value: 'second',
+                  ),
+                ],
+              ),
+            ];
+          }),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(secondCalls, ['sa']);
+        expect(find.text('Second Person'), findsOneWidget);
+        expect(find.text('First Person'), findsNothing);
+      },
+    );
   });
 }
 
