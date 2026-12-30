@@ -102,6 +102,34 @@ void main() {
     expect(controller.entries, hasLength(3));
   });
 
+  testWidgets('the export dialog uses the large dialog size on wide screens',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final controller = LiquidLogController();
+    addTearDown(controller.dispose);
+    controller.log.record(_entry('One entry'));
+
+    final exporter = _FakeExporter();
+    await tester.pumpWidget(
+      _app(
+        controller: controller,
+        child: LiquidLogConsole(exporter: exporter),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('liquidLogConsoleExport')));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.getSize(
+      find.byKey(const ValueKey('liquidLogConsoleExportDialog')),
+    );
+    expect(dialog.width, closeTo(900, 1));
+  });
+
   testWidgets('the export dialog warns about sensitive information',
       (tester) async {
     final controller = LiquidLogController();

@@ -1,3 +1,158 @@
+## 0.0.1-12
+Released on: 12/30/2026, changelog automatically generated.
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` LdAgentTaskPanel** ([lib/src/tasks/agent_task_panel.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d29234af1c10eaeccd4276026f44447b1e7322c3565f0438fe3d77cb20daba0a))
+- ❌ Param removed in default constructor: `tasks` (named, required)
+- ❇️ Param added in default constructor: `controller` (named, required)
+- ❌ Property removed: `tasks`
+
+**`class` LdComposeBar** ([lib/src/compose/compose_bar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d04104682d6247ded49e232303bb5e9ed61a8e52d7545c7c140134d40f87781a))
+- 🔄 Param type changed in default constructor: `controller` (`TextEditingController?` → `LdComposeBarController`)
+- ⚠️ Param became required in default constructor: `controller` (named, optional)
+- 🔄 Property type changed: `controller`
+- ❌ Properties removed: `focusNode`, `attachments`, `onSend`, `onStop`, `isBusy`
+
+**`class` LdConversation** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❌ Param removed in default constructor: `items` (named, required)
+- ❇️ Param added in default constructor: `controller` (named, required)
+- ❌ Property removed: `items`
+
+**`class` LdSystemPromptCard** ([lib/src/bubbles/system_prompt.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-43035594631b3fb78c305d29d36a5d0f463e79285afd6a82a12b687845cf38c3))
+- 🔄 Superclass changed: `StatefulWidget` → `StatelessWidget`
+- ❌ Method removed: `createState`
+
+#### ✨ Minor changes
+
+**`class` LdAgentTaskOption** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Class added: `LdAgentTaskOption`
+
+**`class` LdAgentTaskPanel** ([lib/src/tasks/agent_task_panel.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d29234af1c10eaeccd4276026f44447b1e7322c3565f0438fe3d77cb20daba0a))
+- ❇️ Property added: `controller`
+
+**`class` LdAgentTaskPanelController** ([lib/src/tasks/agent_task_panel_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-a574ef6bf9f7015ce4730eb9da4d66dab3192312fb01b55e7bf59c62493544c9))
+- ❇️ Class added: `LdAgentTaskPanelController`
+
+**`class` LdAgentTaskPanelEvent** ([lib/src/tasks/agent_task_panel_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-a574ef6bf9f7015ce4730eb9da4d66dab3192312fb01b55e7bf59c62493544c9))
+- ❇️ Class added: `LdAgentTaskPanelEvent`
+
+**`class` LdChooseOptionTrigger<T extends Identifiable<IdType>, IdType>** ([lib/src/compose/compose_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-6118562e9ae54632ef364bfb207d630283afbb4c9db5911df5bea06632f4794a))
+- ❇️ Class added: `LdChooseOptionTrigger`
+
+**`class` LdCollapsibleSection** ([lib/src/bubbles/collapsible_section.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-b347e3739bc7990101726bb908442e10036e4b8cfdb2deb8a2d6e4d292c3397c))
+- ❇️ Class added: `LdCollapsibleSection`
+
+**`class` LdCompactionSummaryItem** ([lib/src/models/conversation_item.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-b6311485a1e7737cc9fca3fa6f467f70801e0140ebf9cea2035232ae77afbdfe))
+- ❇️ Class added: `LdCompactionSummaryItem`
+
+**`class` LdCompactionSummaryRow** ([lib/src/compaction/compaction_hint.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-c628415ad49b46c9f55fa8cbd55b53e818e75ac32f2d1c1e26f6009d513b7fca))
+- ❇️ Class added: `LdCompactionSummaryRow`
+
+**`class` LdCompactionView** ([lib/src/compaction/compaction_view.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-c6d4b56d6c6cbe3657428b39478fc92acb38a73a12876b80d9cb5880a17957b2))
+- ❇️ Class added: `LdCompactionView`
+
+**`class` LdComposeBar** ([lib/src/compose/compose_bar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d04104682d6247ded49e232303bb5e9ed61a8e52d7545c7c140134d40f87781a))
+- ❌ Params removed in default constructor: `focusNode` (named, optional), `attachments` (named, optional, default: const []), `onSend` (named, optional), `onStop` (named, optional), `isBusy` (named, optional, default: false)
+- ❇️ Param added in default constructor: `options` (named, optional, default: const [])
+- ❇️ Property added: `options`
+
+**`class` LdComposeBarController** ([lib/src/compose/compose_bar_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d25c74ed319dab44f64b4ff866e54e85f3e502df795740aedc5f0d35ca954323))
+- ❇️ Class added: `LdComposeBarController`
+
+**`class` LdComposeBarEvent** ([lib/src/compose/compose_bar_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d25c74ed319dab44f64b4ff866e54e85f3e502df795740aedc5f0d35ca954323))
+- ❇️ Class added: `LdComposeBarEvent`
+
+**`class` LdComposeMenuOption<T>** ([lib/src/compose/compose_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-6118562e9ae54632ef364bfb207d630283afbb4c9db5911df5bea06632f4794a))
+- ❇️ Class added: `LdComposeMenuOption`
+
+**`class` LdComposeOption** ([lib/src/compose/compose_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-6118562e9ae54632ef364bfb207d630283afbb4c9db5911df5bea06632f4794a))
+- ❇️ Class added: `LdComposeOption`
+
+**`class` LdConversation** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Property added: `controller`
+
+**`class` LdConversationController** ([lib/src/conversation/conversation_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-5d919feac18c94cd4b2ed904df2feacb48902cf290262292e8d5674c34ec1942))
+- ❇️ Class added: `LdConversationController`
+
+**`class` LdConversationEvent** ([lib/src/conversation/conversation_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-5d919feac18c94cd4b2ed904df2feacb48902cf290262292e8d5674c34ec1942))
+- ❇️ Class added: `LdConversationEvent`
+
+**`class` LdPieceAppended** ([lib/src/conversation/conversation_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-5d919feac18c94cd4b2ed904df2feacb48902cf290262292e8d5674c34ec1942))
+- ❇️ Class added: `LdPieceAppended`
+
+**`class` LdSystemPromptCard** ([lib/src/bubbles/system_prompt.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-43035594631b3fb78c305d29d36a5d0f463e79285afd6a82a12b687845cf38c3))
+- ❇️ Method added: `build`
+
+**`class` LdTurnFinished** ([lib/src/conversation/conversation_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-5d919feac18c94cd4b2ed904df2feacb48902cf290262292e8d5674c34ec1942))
+- ❇️ Class added: `LdTurnFinished`
+
+**`class` SendRequested** ([lib/src/compose/compose_bar_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d25c74ed319dab44f64b4ff866e54e85f3e502df795740aedc5f0d35ca954323))
+- ❇️ Class added: `SendRequested`
+
+**`class` StopRequested** ([lib/src/compose/compose_bar_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d25c74ed319dab44f64b4ff866e54e85f3e502df795740aedc5f0d35ca954323))
+- ❇️ Class added: `StopRequested`
+
+**`class` TaskAdded** ([lib/src/tasks/agent_task_panel_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-a574ef6bf9f7015ce4730eb9da4d66dab3192312fb01b55e7bf59c62493544c9))
+- ❇️ Class added: `TaskAdded`
+
+**`class` TaskCompleted** ([lib/src/tasks/agent_task_panel_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-a574ef6bf9f7015ce4730eb9da4d66dab3192312fb01b55e7bf59c62493544c9))
+- ❇️ Class added: `TaskCompleted`
+
+**`function` showLdCompaction** ([lib/src/compaction/compaction_modal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-3f9aab1d16276807950924a60fd71c2cadd53ec749918deff7c0c9c340cba835))
+- ❇️ Function added: `showLdCompaction`
+
+#### 👀 Patch changes
+
+**`class` _LdAgentTaskOptionState** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Class added: `_LdAgentTaskOptionState`
+
+**`class` _LdAgentTaskPanelState** ([lib/src/tasks/agent_task_panel.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d29234af1c10eaeccd4276026f44447b1e7322c3565f0438fe3d77cb20daba0a))
+- ❇️ Properties added: `_controllerEventsSub`, `_lastTaskIds`, `_tasks`
+- ❇️ Methods added: `_attachController`, `_detachController`, `_handleControllerEvent`, `_handleControllerChanged`, `_buildPanel`
+
+**`class` _LdCollapsibleSectionState** ([lib/src/bubbles/collapsible_section.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-b347e3739bc7990101726bb908442e10036e4b8cfdb2deb8a2d6e4d292c3397c))
+- ❇️ Class added: `_LdCollapsibleSectionState`
+
+**`class` _LdCompactionViewState** ([lib/src/compaction/compaction_view.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-c6d4b56d6c6cbe3657428b39478fc92acb38a73a12876b80d9cb5880a17957b2))
+- ❇️ Class added: `_LdCompactionViewState`
+
+**`class` _LdComposeBarState** ([lib/src/compose/compose_bar.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-d04104682d6247ded49e232303bb5e9ed61a8e52d7545c7c140134d40f87781a))
+- ❌ Properties removed: `_ownedController`, `_ownedFocusNode`
+- 🔄 Property type changed: `_controller`
+- ❇️ Properties added: `_controllerEventsSub`, `_textController`
+- ❌ Methods removed: `_handleTextChanged`, `_handleSendNow`
+- ❇️ Methods added: `_attachController`, `_detachController`, `_handleControllerChanged`, `_handleControllerEvent`, `_buildOptionsRow`
+
+**`class` _LdConversationState** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Properties added: `_trackedItems`, `_controllerEventsSub`, `_items`
+- ❌ Param removed in method `_trackNewItems`: `oldWidget` (positional, required)
+- ❇️ Params added in method `_trackNewItems`: `oldItems` (positional, required), `newItems` (positional, required)
+- ❇️ Methods added: `_attachController`, `_detachController`, `_handleControllerChanged`, `_handleControllerEvent`
+
+**`class` _LdSystemPromptCardState** ([lib/src/bubbles/system_prompt.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-43035594631b3fb78c305d29d36a5d0f463e79285afd6a82a12b687845cf38c3))
+- ❌ Class removed: `_LdSystemPromptCardState`
+
+**`class` _TaskMenu** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Class added: `_TaskMenu`
+
+**`class` _TaskMenuState** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Class added: `_TaskMenuState`
+
+**`meta` pubspec.yaml** ([pubspec.yaml](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-8b7e9df87668ffa6a04b32e1769a33434999e54ae081c52e5d943c541d4c0d25))
+- 📦 `liquid_flutter` version changed: from `^23.0.0-23` to `^23.0.0-30`
+
+**`function` _focusIndex** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Function added: `_focusIndex`
+
+**`function` _indicatorType** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Function added: `_indicatorType`
+
+**`function` _taskIndicator** ([lib/src/tasks/agent_task_option.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-11..liquid_flutter_ai/v0.0.1-12#diff-0fd626dd1071583a74b2197741ef3c22ac9fda8dd2516742c8855c6848f07dcb))
+- ❇️ Function added: `_taskIndicator`
+
 ## 0.0.1-11
 Released on: 12/26/2026, changelog automatically generated.
 

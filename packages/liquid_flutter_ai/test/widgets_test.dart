@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -2890,6 +2891,439 @@ void main() {
       expect(size.height, 120);
       expect(find.byType(LdReferenceChip), findsOneWidget);
     });
+  });
+
+  testWidgets('LdContextUsageIndicator renders an icon-only option pill', (
+    tester,
+  ) async {
+    const usage = LdContextUsage(estimatedTokens: 100, contextLimit: 0);
+
+    await tester.pumpWidget(
+      _wrap(LdContextUsageIndicator(contextUsage: usage, onTap: () {})),
+    );
+    await tester.pump();
+
+    final icon = tester.widget<Icon>(find.byType(Icon));
+    expect(icon.size, isNotNull);
+    expect(find.byType(LdComposeOption), findsOneWidget);
+    expect(find.byType(Text), findsNothing);
+
+    final shape = tester.widget<Container>(
+      find.byKey(const Key('ldButton_shape')),
+    );
+    expect((shape.decoration as BoxDecoration).shape, BoxShape.circle);
+  });
+
+  testWidgets('LdContextUsageIndicator shows progress ring with limit', (
+    tester,
+  ) async {
+    const usage = LdContextUsage(estimatedTokens: 64000, contextLimit: 128000);
+
+    await tester.pumpWidget(
+      _wrap(LdContextUsageIndicator(contextUsage: usage, onTap: () {})),
+    );
+    await tester.pump();
+
+    final indicator = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(indicator.value, 0.5);
+    expect(find.byType(Text), findsNothing);
+  });
+  testWidgets('LdConversation centers content at containerMaxWidth', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        LdConversation(
+          controller: _conversationController([
+            const LdUserMessageItem(id: 'u1', text: 'Hello'),
+          ]),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final padding = list.padding!.resolve(TextDirection.ltr);
+    expect(padding.left, closeTo((1600 - 768) / 2, 0.5));
+    expect(padding.right, closeTo((1600 - 768) / 2, 0.5));
+  });
+  testWidgets('LdAgentTaskOption shows the focused task as a compact option', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        const SizedBox(
+          width: 400,
+          child: LdAgentTaskOption(
+            tasks: [
+              LdAgentTask(
+                id: 't1',
+                label: 'Search docs',
+                status: LdAgentTaskStatus.done,
+              ),
+              LdAgentTask(
+                id: 't2',
+                label: 'Draft reply',
+                status: LdAgentTaskStatus.inProgress,
+              ),
+              LdAgentTask(
+                id: 't3',
+                label: 'Deliver',
+                status: LdAgentTaskStatus.pending,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Draft reply'), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.chevronDown), findsOneWidget);
+    expect(find.byType(AppBarFrame), findsNothing);
+    expect(find.byType(LdComposeOption), findsOneWidget);
+
+    await tester.tap(find.byType(LdComposeOption));
+    await tester.pumpAndSettle();
+
+    final menu = find.byKey(const ValueKey('ld-agent-task-menu'));
+    expect(menu, findsOneWidget);
+    expect(
+      find.descendant(of: menu, matching: find.text('Search docs')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: menu, matching: find.text('Deliver')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('LdAgentTaskOption scrolls its label to the focused task', (
+    tester,
+  ) async {
+    List<LdAgentTask> tasks(String focus) => [
+      LdAgentTask(
+        id: 't1',
+        label: 'Search docs',
+        status: focus == 't1'
+            ? LdAgentTaskStatus.inProgress
+            : LdAgentTaskStatus.done,
+      ),
+      LdAgentTask(
+        id: 't2',
+        label: 'Draft reply',
+        status: focus == 't2'
+            ? LdAgentTaskStatus.inProgress
+            : LdAgentTaskStatus.done,
+      ),
+      LdAgentTask(
+        id: 't3',
+        label: 'Deliver',
+        status: focus == 't3'
+            ? LdAgentTaskStatus.inProgress
+            : LdAgentTaskStatus.done,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      _wrap(SizedBox(width: 400, child: LdAgentTaskOption(tasks: tasks('t1')))),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    ScrollableState labelScrollable() => tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(LdComposeOption),
+        matching: find.byType(Scrollable),
+      ),
+    );
+
+    expect(labelScrollable().position.pixels, 0);
+
+    await tester.pumpWidget(
+      _wrap(SizedBox(width: 400, child: LdAgentTaskOption(tasks: tasks('t3')))),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(labelScrollable().position.pixels, greaterThan(0));
+  });
+  testWidgets('LdAgentTaskOption renders nothing when tasks are empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const LdAgentTaskOption(tasks: [])));
+    await tester.pump();
+
+    expect(find.byType(LdComposeOption), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('LdComposeOption supports disabled and active states', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      _wrap(
+        Row(
+          children: [
+            const LdComposeOption(
+              onPressed: null,
+              child: Text('Disabled option'),
+            ),
+            LdComposeOption(
+              active: true,
+              onPressed: () => taps++,
+              child: const Text('Active option'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Disabled option'));
+    await tester.pump();
+    expect(taps, 0);
+
+    await tester.tap(find.text('Active option'));
+    await tester.pump();
+    expect(taps, 1);
+  });
+  testWidgets('LdComposeBar renders options above the input row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        LdScaffold(
+          body: LdComposeBar(
+            controller: _compose(),
+            options: [
+              LdComposeOption(
+                key: const ValueKey('compose-option-a'),
+                onPressed: () {},
+                child: const Text('Model'),
+              ),
+              const LdContextUsageIndicator(
+                contextUsage: LdContextUsage(
+                  estimatedTokens: 1024,
+                  contextLimit: 8192,
+                ),
+              ),
+            ],
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final options = find.byKey(const ValueKey('compose-option-a'));
+    final input = find.byType(TextField);
+    expect(options, findsOneWidget);
+    expect(find.byType(LdContextUsageIndicator), findsOneWidget);
+    expect(
+      tester.getRect(options).bottom,
+      lessThanOrEqualTo(tester.getRect(input).top),
+    );
+    expect(
+      tester.getRect(find.byType(LdContextUsageIndicator)).bottom,
+      lessThanOrEqualTo(tester.getRect(input).top),
+    );
+    final rawAppBar = tester.widget<LdRawAppBar>(find.byType(LdRawAppBar));
+    expect(rawAppBar.outsideDecoration, isNotNull);
+    expect(
+      find.descendant(
+        of: find.byType(LdComposeBar),
+        matching: find.byType(Wrap),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LdComposeBar),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
+  });
+  testWidgets('LdChooseOptionTrigger selects through LdChoose', (tester) async {
+    Set<String>? value = {'smart'};
+
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return LdChoose.fromSelectItems<String>(
+              label: 'Model',
+              value: value,
+              items: const [
+                LdSelectItem(value: 'smart', child: Text('Smart')),
+                LdSelectItem(value: 'fast', child: Text('Fast')),
+              ],
+              onChanged: (next) => setState(() => value = next),
+              triggerBuilder: (context, config) =>
+                  LdChooseOptionTrigger<LdSelectItem<String>, String>(
+                    config: config,
+                    leading: const Icon(LucideIcons.cpu),
+                  ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(LdComposeOption), findsOneWidget);
+    expect(find.text('Smart'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.cpu), findsOneWidget);
+
+    await tester.tap(find.byType(LdComposeOption));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Fast'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ldChoose_done')));
+    await tester.pumpAndSettle();
+
+    expect(value, {'fast'});
+    expect(find.text('Fast'), findsOneWidget);
+    expect(find.text('Smart'), findsNothing);
+  });
+  testWidgets('LdComposeMenuOption selects an item from a context menu', (
+    tester,
+  ) async {
+    var value = 'high';
+
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return LdComposeMenuOption<String>(
+              value: value,
+              leading: const Icon(LucideIcons.brain),
+              items: const [
+                LdSelectItem(value: 'high', child: Text('Extra high')),
+                LdSelectItem(value: 'normal', child: Text('Normal')),
+                LdSelectItem(value: 'low', child: Text('Low')),
+              ],
+              onChanged: (next) => setState(() => value = next),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Extra high'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.brain), findsOneWidget);
+
+    await tester.tap(find.byType(LdComposeOption));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('ld-compose-menu-item-low')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-item-low')));
+    await tester.pumpAndSettle();
+
+    expect(value, 'low');
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('Extra high'), findsNothing);
+  });
+  testWidgets('LdComposeMenuOption ignores disabled items', (tester) async {
+    var value = 'high';
+
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return LdComposeMenuOption<String>(
+              value: value,
+              items: const [
+                LdSelectItem(value: 'high', child: Text('Extra high')),
+                LdSelectItem(
+                  value: 'low',
+                  child: Text('Low'),
+                  enabled: false,
+                ),
+              ],
+              onChanged: (next) => setState(() => value = next),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(LdComposeOption));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ld-compose-menu-item-low')));
+    await tester.pumpAndSettle();
+
+    expect(value, 'high');
+  });
+  testWidgets('LdCollapsibleSection follows activity group hover and reveal', (
+    tester,
+  ) async {
+    final theme = LdTheme();
+    await tester.pumpWidget(
+      LdThemeProvider(
+        theme: theme,
+        child: MaterialApp(
+          localizationsDelegates: const [LiquidLocalizations.delegate],
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: LdSystemPromptCard(
+                item: const LdSystemPromptItem(
+                  id: 's1',
+                  content: 'You are a helpful assistant.',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    AnimatedContainer container() => tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(LdCollapsibleSection),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    LdText title() => tester.widget<LdText>(
+      find.descendant(
+        of: find.byType(LdCollapsibleSection),
+        matching: find.byType(LdText),
+      ),
+    );
+
+    expect((container().decoration as BoxDecoration).color, theme.background);
+    expect(title().color, theme.textMuted);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('System prompt')));
+    await tester.pump();
+
+    expect(title().color, theme.primaryColor);
+    expect((container().decoration as BoxDecoration).color, theme.background);
+
+    await tester.tap(find.text('System prompt'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect((container().decoration as BoxDecoration).color, theme.surface);
+
+    await mouse.removePointer();
   });
 }
 

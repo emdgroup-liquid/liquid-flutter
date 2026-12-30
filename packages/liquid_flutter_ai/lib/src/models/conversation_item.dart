@@ -29,6 +29,65 @@ final class LdSystemPromptItem extends LdConversationItem {
   });
 }
 
+/// Summary produced by compacting older parts of a conversation.
+///
+/// Hosts can append this item to the transcript and emit it (in a list) on the
+/// stream passed to `showLdCompaction`. While [complete] is false, [content]
+/// is treated as the partial summary text; the compaction modal shows progress
+/// and updates the summary card as new chunks arrive. Once [complete] is true,
+/// the modal finishes and closes itself.
+final class LdCompactionSummaryItem extends LdConversationItem {
+  static const _unset = Object();
+
+  /// Summary text (partial while [complete] is false).
+  final String content;
+
+  /// Whether the compaction and summary generation have finished.
+  final bool complete;
+
+  /// Number of conversation pieces that were compacted into this summary.
+  final int? pieceCount;
+
+  /// Optional token badge label, e.g. `12.4k › 2.1k tokens`.
+  final String? tokenLabel;
+
+  /// Optional title overriding the default progress / completed captions.
+  ///
+  /// Defaults to "Compacting conversation…" while in progress and
+  /// "Conversation compacted" when [complete] is true.
+  final String? title;
+
+  const LdCompactionSummaryItem({
+    required super.id,
+    this.content = '',
+    this.complete = false,
+    this.pieceCount,
+    this.tokenLabel,
+    this.title,
+  });
+
+  LdCompactionSummaryItem copyWith({
+    String? content,
+    bool? complete,
+    Object? pieceCount = _unset,
+    Object? tokenLabel = _unset,
+    Object? title = _unset,
+  }) {
+    return LdCompactionSummaryItem(
+      id: id,
+      content: content ?? this.content,
+      complete: complete ?? this.complete,
+      pieceCount: identical(pieceCount, _unset)
+          ? this.pieceCount
+          : pieceCount as int?,
+      tokenLabel: identical(tokenLabel, _unset)
+          ? this.tokenLabel
+          : tokenLabel as String?,
+      title: identical(title, _unset) ? this.title : title as String?,
+    );
+  }
+}
+
 final class LdUserMessageItem extends LdConversationItem {
   static const _unset = Object();
 

@@ -125,7 +125,7 @@ class LdUserBubble extends StatelessWidget {
         ),
         if (deliveryChrome != null) ...[ldSpacerS, deliveryChrome],
       ],
-    );
+    ).insetBottom(size: LdSize.s);
   }
 
   Widget? _buildDelivery(BuildContext context) {

@@ -50,14 +50,21 @@ class LdModalRoute<T> extends PageRoute<T> {
 
   final String? _barrierLabel;
 
+  /// Whether the modal renders as a dialog, sheet, or automatically picks
+  /// based on screen size and the configured dialog size.
   final LdModalTypeMode modalTypeMode;
 
+  /// Preset dialog dimensions used in dialog mode and to decide the auto
+  /// dialog/sheet mode.
   final LdSize? dialogSize;
 
+  /// Explicit dialog dimensions overriding [dialogSize].
   final Size? fixedDialogSize;
 
   final double? sheetAspectRatio;
 
+  /// Width below which an auto-mode modal may become a sheet when its
+  /// configured dialog size does not fit the screen. Defaults to `900`.
   final double? sheetBreakpoint;
 
   final bool? scaleParent;
@@ -224,6 +231,9 @@ class LdModalRoute<T> extends PageRoute<T> {
   @override
   Color? get barrierColor {
     final theme = LdTheme.of(navigator!.context);
+    if (theme.isDark) {
+      return const Color(0xFF000000).withAlpha(150);
+    }
     return theme.palette.neutral.shades[8].withAlpha(150);
   }
 
@@ -243,18 +253,44 @@ class LdModalRoute<T> extends PageRoute<T> {
   }) =>
       (useRootNavigator ? Navigator.of(context, rootNavigator: true) : Navigator.of(context)).push<T>(this);
 
-  /// Determines if this route should behave as a sheet based on modalTypeMode and screen size.
-  bool _shouldBeSheet(BoxConstraints constraints) {
+  /// Determines if this route should behave as a sheet based on modalTypeMode
+  /// and screen size.
+  bool _shouldBeSheet(BuildContext context, BoxConstraints constraints) {
     return switch (modalTypeMode) {
       LdModalTypeMode.sheet => true,
       LdModalTypeMode.dialog => false,
-      LdModalTypeMode.auto => _autoShowsSheet(constraints),
+      LdModalTypeMode.auto => _autoShowsSheet(context, constraints),
     };
   }
 
-  bool _autoShowsSheet(BoxConstraints constraints) {
+  /// Resolves the dialog dimensions requested by [dialogSize] /
+  /// [fixedDialogSize], using the same defaults as dialog layout.
+  Size _configuredDialogSize() {
+    if (fixedDialogSize != null) {
+      return fixedDialogSize!;
+    }
+    return switch (dialogSize ?? LdSize.m) {
+      LdSize.xs => const Size(400, 300),
+      LdSize.s => const Size(300, 400),
+      LdSize.m => const Size(500, 500),
+      LdSize.l => const Size(900, 700),
+    };
+  }
+
+  /// Auto mode promotes a modal to a sheet only below [sheetBreakpoint] and
+  /// only when the configured dialog size no longer fits the screen with the
+  /// dialog margins. Tiny dialogs stay dialogs on narrow screens.
+  bool _autoShowsSheet(BuildContext context, BoxConstraints constraints) {
     final breakpoint = sheetBreakpoint ?? 900;
-    return constraints.maxWidth < breakpoint;
+    if (constraints.maxWidth >= breakpoint) {
+      return false;
+    }
+
+    final minPadding = LdTheme.of(context).pad(size: LdSize.l);
+    final dialogSize = _configuredDialogSize();
+    final availableWidth = constraints.maxWidth - minPadding.horizontal;
+    final availableHeight = constraints.maxHeight - minPadding.vertical;
+    return dialogSize.width > availableWidth || dialogSize.height > availableHeight;
   }
 
   double _topPadding(BuildContext context) {
@@ -370,27 +406,8 @@ class LdModalRoute<T> extends PageRoute<T> {
     final availableSize = MediaQuery.sizeOf(context);
     late Size configuredSize;
 
-    // Determine size based on dialogSize parameter or default to medium
-    final size = dialogSize ?? LdSize.m;
-    switch (size) {
-      case LdSize.xs:
-        configuredSize = const Size(400, 300);
-        break;
-      case LdSize.s:
-        configuredSize = const Size(300, 400);
-        break;
-      case LdSize.m:
-        configuredSize = const Size(500, 500);
-        break;
-      case LdSize.l:
-        configuredSize = const Size(900, 700);
-        break;
-    }
-
-    // Override with fixedDialogSize if provided
-    if (fixedDialogSize != null) {
-      configuredSize = fixedDialogSize!;
-    }
+    // Determine size based on fixedDialogSize / dialogSize or default to medium
+    configuredSize = _configuredDialogSize();
 
     final minPadding = theme.pad(size: LdSize.l);
 
@@ -455,7 +472,7 @@ class LdModalRoute<T> extends PageRoute<T> {
     // wrapped around it; doing that inside a layout callback is what trips
     // "a _RenderLayoutBuilder was mutated in _RenderLayoutBuilder.performLayout"
     // once an OverlayPortal in the page adopts its deferred child.
-    final bool isSheet = _shouldBeSheet(_screenConstraints(context));
+    final bool isSheet = _shouldBeSheet(context, _screenConstraints(context));
     final modalRouteInfo = LdModalRouteInfo(isSheet: isSheet);
 
     return Provider.value(
@@ -517,7 +534,7 @@ class LdModalRoute<T> extends PageRoute<T> {
       Tween<double>(begin: 0, end: 1),
     );
     final Animation<double> scaleAnimation = curvedAnimation.drive(
-      Tween<double>(begin: 0.8, end: 1.0),
+      Tween<double>(begin: 0.96, end: 1.0),
     );
     curvedAnimation.dispose();
 
@@ -539,7 +556,7 @@ class LdModalRoute<T> extends PageRoute<T> {
   ) {
     // See buildPage: deciding this under a LayoutBuilder puts the re-inflation
     // that comes with being covered inside a layout callback.
-    if (_shouldBeSheet(_screenConstraints(context))) {
+    if (_shouldBeSheet(context, _screenConstraints(context))) {
       return _buildSheetTransitions(context, animation, secondaryAnimation, child);
     }
     return _buildDialogTransitions(context, animation, secondaryAnimation, child);
@@ -608,7 +625,7 @@ class LdModalRoute<T> extends PageRoute<T> {
         maxWidth: screenSize.width,
         maxHeight: screenSize.height,
       );
-      final bool isDialog = !route._shouldBeSheet(constraints);
+      final bool isDialog = !route._shouldBeSheet(context, constraints);
       final modalRoute = ModalRoute.of(context);
       final parentIsModal = modalRoute is LdModalRoute;
 
@@ -650,12 +667,28 @@ class LdModalRoute<T> extends PageRoute<T> {
   @override
   bool get opaque => false;
 
-  @override
-  Duration get transitionDuration {
-    // Match CupertinoSheetRoute duration for sheet mode
-    // Default to dialog duration, will be effectively longer for sheets due to transition
-    return const Duration(milliseconds: 500);
+  static const _sheetTransitionDuration = Duration(milliseconds: 500);
+  static const _dialogTransitionDuration = Duration(milliseconds: 260);
+  static const _dialogReverseTransitionDuration = Duration(milliseconds: 220);
+
+  bool _isSheetForDuration() {
+    final resolvedContext = context.mounted ? context : navigator?.context;
+    final size = resolvedContext == null ? null : MediaQuery.maybeSizeOf(resolvedContext);
+    if (resolvedContext == null || size == null) {
+      return modalTypeMode == LdModalTypeMode.sheet;
+    }
+    return _shouldBeSheet(
+      resolvedContext,
+      BoxConstraints(maxWidth: size.width, maxHeight: size.height),
+    );
   }
+
+  @override
+  Duration get transitionDuration => _isSheetForDuration() ? _sheetTransitionDuration : _dialogTransitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      _isSheetForDuration() ? _sheetTransitionDuration : _dialogReverseTransitionDuration;
 }
 
 /// Gesture detector for drag-to-dismiss on sheet routes.

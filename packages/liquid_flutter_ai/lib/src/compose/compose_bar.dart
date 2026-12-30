@@ -63,6 +63,13 @@ class LdComposeBar extends StatefulWidget {
 
   final Widget? attachmentsExtra;
 
+  /// Compact option items shown in a horizontal row above the input (for
+  /// example context usage, task list, model and effort pickers).
+  ///
+  /// Wrap interactive options in [LdComposeOption] or use
+  /// [LdChooseOptionTrigger] as the trigger builder of an [LdChoose].
+  final List<Widget> options;
+
   /// When set, paste (keyboard and context menu) tries this first. Return true
   /// when paste was handled (e.g. image attachment). Otherwise plain text is
   /// pasted as usual.
@@ -89,6 +96,7 @@ class LdComposeBar extends StatefulWidget {
     this.hintText,
     this.overlay,
     this.attachmentsExtra,
+    this.options = const [],
     this.onCustomPaste,
     this.clipboardHasData,
   });
@@ -278,6 +286,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
   @override
   Widget build(BuildContext context) {
     final hasAttachments = _controller.attachments.isNotEmpty && !_isRecording;
+    final theme = LdTheme.of(context, listen: true);
     return ChangeNotifierProvider<LdComposeBarController>.value(
       value: widget.controller,
       child: LdRawAppBar(
@@ -286,6 +295,13 @@ class _LdComposeBarState extends State<LdComposeBar> {
 
         attached: false,
         scrollBehavior: LdAppBarScrollBehavior.static,
+        outsideDecoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [theme.surface.withAlpha(0), theme.surface],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
 
         content: Builder(
           builder: (context) {
@@ -293,6 +309,7 @@ class _LdComposeBarState extends State<LdComposeBar> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (widget.options.isNotEmpty) _buildOptionsRow(context),
                 if (hasAttachments) _buildAttachmentStrip(context),
                 _buildInputRow(context),
               ],
@@ -301,6 +318,13 @@ class _LdComposeBarState extends State<LdComposeBar> {
         ),
         child: widget.child,
       ),
+    );
+  }
+
+  Widget _buildOptionsRow(BuildContext context) {
+    return LdHorizontalScroll(
+      layout: LdHorizontalScrollLayout.wrap,
+      children: widget.options,
     );
   }
 
