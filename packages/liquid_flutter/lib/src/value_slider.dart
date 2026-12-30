@@ -382,11 +382,15 @@ class _LdSliderState extends State<LdSlider> {
   }
 
   void _emitDragUpdateHaptic({required bool thresholdCrossed}) {
-    if (thresholdCrossed) {
-      _emitThresholdHaptic();
-    } else {
-      _tryEmitDragHaptic(LdFeedbackEvent.sliderDrag);
+    if (widget.step > 0) {
+      // Stepped sliders only signal actual step transitions; updates that stay
+      // on the same snapped value must not emit drag haptics.
+      if (thresholdCrossed) {
+        _emitThresholdHaptic();
+      }
+      return;
     }
+    _tryEmitDragHaptic(LdFeedbackEvent.sliderDrag);
   }
 
   /// Anchor value at the start of a low-handle drag.

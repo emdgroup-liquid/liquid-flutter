@@ -134,6 +134,12 @@ each have five pre-generated humanized WAV variants. Every cue is available as
   registration; `flutter_soloud` bundles the audio engine for each platform.
   Haptics are delegated to the core `haptic_feedback` backend configured by
   `LdThemeProvider`.
+- **iOS audio session**: `flutter_soloud` does not configure `AVAudioSession`,
+  so the host app is responsible for setting its category to mix cues with
+  other audio (for example `.ambient`, which also respects the silent switch,
+  or `.playback` with `.mixWithOthers`). Configure it at launch before Flutter
+  audio starts; the example app sets `.ambient` with `.mixWithOthers` in its
+  `AppDelegate`.
 - **Foreground only**: the package never plays sounds or haptics while the app
   is backgrounded (`AppLifecycleState` other than `resumed`); dropped events are
   never queued for later.

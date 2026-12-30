@@ -283,6 +283,85 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('stepped slider emits no drag haptics within a step and thresholds on transitions', (tester) async {
+      final backend = _RecordingBackend();
+      double value = 0.3;
+
+      await tester.pumpWidget(
+        _app(
+          backend: backend,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  return LdSlider(
+                    value: value,
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.1,
+                    onChanged: (v) => setState(() => value = v),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(LucideIcons.gripVertical)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(4, 0));
+      await tester.pump();
+
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderDrag),
+        isEmpty,
+        reason: 'same-step updates must not emit sliderDrag',
+      );
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached),
+        isEmpty,
+        reason: 'staying on the current step must not emit a threshold haptic',
+      );
+
+      // Even after the drag throttle window, same-step updates emit nothing.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached), isEmpty);
+
+      // Crossing into the next step emits exactly one threshold haptic.
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+
+      // Moving within the new step stays silent.
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+    });
+
     testWidgets('disabled slider emits zero events', (tester) async {
       final backend = _RecordingBackend();
 
@@ -502,6 +581,203 @@ void main() {
           contains(LdFeedbackEvent.sliderThresholdReached),
         ),
       );
+    });
+
+    testWidgets('stepped range low handle emits threshold only on step transitions', (tester) async {
+      final backend = _RecordingBackend();
+      double low = 0.2;
+      double high = 0.8;
+
+      await tester.pumpWidget(
+        _app(
+          backend: backend,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  return LdSlider.range(
+                    lowValue: low,
+                    highValue: high,
+                    step: 0.1,
+                    onRangeChanged: (l, h) => setState(() {
+                      low = l;
+                      high = h;
+                    }),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(LucideIcons.gripVertical).at(0)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(4, 0));
+      await tester.pump();
+
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached), isEmpty);
+
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+    });
+
+    testWidgets('stepped range high handle emits threshold only on step transitions', (tester) async {
+      final backend = _RecordingBackend();
+      double low = 0.2;
+      double high = 0.8;
+
+      await tester.pumpWidget(
+        _app(
+          backend: backend,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  return LdSlider.range(
+                    lowValue: low,
+                    highValue: high,
+                    step: 0.1,
+                    onRangeChanged: (l, h) => setState(() {
+                      low = l;
+                      high = h;
+                    }),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(LucideIcons.gripVertical).at(1)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(4, 0));
+      await tester.pump();
+
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached), isEmpty);
+
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
+    });
+
+    testWidgets('stepped range fill drag emits threshold only on step transitions', (tester) async {
+      final backend = _RecordingBackend();
+      double low = 0.2;
+      double high = 0.8;
+
+      await tester.pumpWidget(
+        _app(
+          backend: backend,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  return LdSlider.range(
+                    lowValue: low,
+                    highValue: high,
+                    step: 0.1,
+                    allowRangeDrag: true,
+                    onRangeChanged: (l, h) => setState(() {
+                      low = l;
+                      high = h;
+                    }),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byType(LdSlider));
+      final gesture = await tester.startGesture(
+        Offset(rect.center.dx, rect.center.dy),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(4, 0));
+      await tester.pump();
+
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached), isEmpty);
+
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump();
+      expect(
+        backend.events.where((e) => e == LdFeedbackEvent.sliderThresholdReached).length,
+        1,
+      );
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderDrag), isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderStart).length, 1);
+      expect(backend.events.where((e) => e == LdFeedbackEvent.sliderComplete).length, 1);
     });
 
     testWidgets(
