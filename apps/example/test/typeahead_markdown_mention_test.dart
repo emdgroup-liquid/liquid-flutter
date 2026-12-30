@@ -50,21 +50,13 @@ void main() {
     test('Markdown-aware parsing and mention lookup skip code, links, and fences', () {
       final fixture = MarkdownMentionFixture();
       const excluded = '`@sam` [@ada](https://x)\n```\n@ada\n```';
-      expect(
-        fixture.parse(excluded).tokens.where((token) => token.isTriggerMention),
-        isEmpty,
-      );
+      expect(fixture.parse(excluded).tokens.where((token) => token.isTriggerMention), isEmpty);
       expect(fixture.mentionedPeople(excluded), isEmpty);
 
-      expect(
-        fixture.mentionedPeople('Ping @ada and not `@sam`').map((person) => person.name),
-        ['Ada Chen'],
-      );
-      expect(
-        fixture.mentionedTeams('Ping @platform and not [@design-systems](https://x)')
-            .map((team) => team.name),
-        ['Platform'],
-      );
+      expect(fixture.mentionedPeople('Ping @ada and not `@sam`').map((person) => person.name), ['Ada Chen']);
+      expect(fixture.mentionedTeams('Ping @platform and not [@design-systems](https://x)').map((team) => team.name), [
+        'Platform',
+      ]);
     });
   });
 
@@ -117,22 +109,20 @@ void main() {
         await tester.enterText(editorField, '`@sam` [@ada](https://x)');
         await tester.pumpAndSettle();
         expect(find.byType(LdTypeaheadMenu), findsNothing);
-        expect(
-          find.textContaining('(trigger mention)'),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('markdownMentionPerson-sam')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('markdownMentionPerson-ada')),
-          findsNothing,
-        );
+        expect(find.textContaining('(trigger mention)'), findsNothing);
+        expect(find.byKey(const ValueKey('markdownMentionPerson-sam')), findsNothing);
+        expect(find.byKey(const ValueKey('markdownMentionPerson-ada')), findsNothing);
 
         await tester.enterText(editorField, 'email@sam');
         await tester.pumpAndSettle();
         expect(find.byType(LdTypeaheadMenu), findsNothing);
+
+        await tester.enterText(editorField, 'Ping @ghost and @ada later');
+        await tester.pumpAndSettle();
+        expect(find.byType(LdTypeaheadMenu), findsNothing);
+        expect(find.byKey(const ValueKey('markdownMentionChip-@ghost')), findsNothing);
+        expect(find.byKey(const ValueKey('markdownMentionChip-@ada')), findsOneWidget);
+        expect(find.byKey(const ValueKey('markdownMentionPerson-ada')), findsOneWidget);
       },
     );
   });

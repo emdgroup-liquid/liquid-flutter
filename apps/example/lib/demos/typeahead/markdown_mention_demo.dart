@@ -57,7 +57,7 @@ class _MarkdownMentionDemoState extends State<MarkdownMentionDemo> {
           key: const ValueKey('markdownMentionEditor'),
           controller: _controller,
           triggers: _fixture.triggers,
-          chipBuilder: MarkdownMentionFixture.buildMentionChip,
+          chipBuilder: _fixture.buildMentionChip,
           minLines: 6,
           hintText: 'Write Markdown and mention teammates with @…',
           onChanged: (text) {

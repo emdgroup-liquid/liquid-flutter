@@ -66,8 +66,18 @@ class MarkdownMentionFixture {
     ];
   }
 
-  /// Renders a Trigger mention Token as a compact inline chip.
-  static WidgetSpan buildMentionChip(BuildContext context, LdQueryToken token) {
+  bool _isKnownHandle(String raw) {
+    final handle = (raw.startsWith('-') ? raw.substring(1) : raw).toLowerCase();
+    return mentions.people.any((person) => '@${person.handle.toLowerCase()}' == handle) ||
+        mentions.teams.any((team) => '@${team.handle.toLowerCase()}' == handle);
+  }
+
+  /// Renders a known Trigger mention Token as a compact inline chip.
+  ///
+  /// Returns `null` for unknown handles so they fall back to plain trigger
+  /// mention text instead of rendering as a chip.
+  WidgetSpan? buildMentionChip(BuildContext context, LdQueryToken token) {
+    if (!_isKnownHandle(token.raw)) return null;
     final theme = LdTheme.of(context);
     return WidgetSpan(
       alignment: PlaceholderAlignment.baseline,
