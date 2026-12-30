@@ -108,6 +108,45 @@ ListenableProvider<AuthService>(
 )
 ```
 
+### Documented Exceptions: `liquid_feedback` Runtime
+
+See [ADR 0003](../../docs/adr/0003-liquid-feedback-runtime-exceptions.md). The
+opt-in `liquid_feedback` package intentionally has three narrow exceptions
+mandated by issues #139/#265; they are accepted and no other service may use
+them:
+
+- `LdFeedbackController` is a plain host-owned class (not a `ChangeNotifier`
+  mounted via Provider). Toggles and volume are read live without rebuilds, and
+  its async audio lifecycle has no `BuildContext`. It owns its internal
+  sound-engine seam/asset loader supplied at construction; it never resolves or
+  caches widget-tree services.
+- `SoLoudEngine.instance` guards the process-wide one-time `SoLoud.init()`
+  native engine; only the in-flight initialization future is mutable.
+- `LdFeedbackProvider`'s internal `_CompositeFeedbackBackend` stores the
+  host-supplied controller, mapper, and the ancestor/override haptic backend
+  resolved at the Provider boundary because the `LdFeedbackBackend` contract has
+  no `BuildContext`. It is immutable DI composition, not a service-locator cache.
+
+Every other service must follow the Provider and context-lookup rules below. In
+particular, notification haptic dispatch is owned by `LdNotificationsController`
+through context-free callbacks registered by active feedback scopes:
+`LdThemeProvider`, `LdFeedbackProvider`, and `LdNotificationPortal` register
+dispatchers from widget lifecycle callbacks (never during build), detach them
+on dispose or controller change, and the most recently registered scope wins.
+Theme and feedback-provider dispatchers use their live backend and the current
+`LdTheme.feedbackConfig` composed with the add-time foreground flag; the portal
+dispatcher resolves the active backend/config (including any `liquid_feedback`
+composite) from its live `BuildContext` at invocation time. `addNotification`
+invokes the most recently registered dispatcher synchronously when active
+plumbing is attached. When no dispatcher is registered at add time, the haptic
+and add-time foreground flag are queued until a single post-frame flush, which
+uses a dispatcher attached in that frame or falls back to the default core
+direct primitive only when no active feedback plumbing exists. The pre-mount
+queue is cleared on flush and dispose, and the controller never accepts a
+`BuildContext`, stores no service instance, retains no dispatched-history
+tracking or other notification dispatch state, and uses no global mutable
+state.
+
 ### Service Dependencies: Context-Based Lookup
 Services that consume other services **must never store references** to service instances. Instead, look up services at evaluation time using `context`.
 

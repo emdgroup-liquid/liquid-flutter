@@ -91,17 +91,25 @@ class OutgoingPipelineDemo extends StatefulWidget {
 }
 
 class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
+  late final LdComposeBarController _composeController;
+  late final LdConversationController _conversationController;
   final _persistAttempts = <String, int>{};
   final _sendAttempts = <String, int>{};
 
   var _scenario = _scenarios.first;
   var _seq = 0;
-  var _attachments = <LdComposeAttachment>[];
-  var _items = <LdConversationItem>[_introItem(_scenarios.first)];
   var _logLines = <String>[];
   final _pendingFly = <String>{};
+
+  List<LdConversationItem> get _items => _conversationController.items;
+  List<LdComposeAttachment> get _attachments => _composeController.attachments;
+
+  @override
+  void initState() {
+    super.initState();
+    _composeController = LdComposeBarController();
+    _conversationController = LdConversationController(items: [_introItem(_scenarios.first)]);
+  }
 
   static LdSystemPromptItem _introItem(_OutgoingScenario scenario) {
     return LdSystemPromptItem(
@@ -116,18 +124,18 @@ class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
 
   @override
   void dispose() {
-    _controller.dispose();
-    _focusNode.dispose();
+    _conversationController.dispose();
+    _composeController.dispose();
     super.dispose();
   }
 
   void _selectScenario(_OutgoingScenario scenario) {
-    _controller.clear();
+    _composeController.clearText();
+    _composeController.clearAttachments();
+    _conversationController.setItems([_introItem(scenario)]);
     setState(() {
       _scenario = scenario;
       _seq = 0;
-      _attachments = [];
-      _items = [_introItem(scenario)];
       _logLines = [];
       _persistAttempts.clear();
       _sendAttempts.clear();
@@ -183,29 +191,25 @@ class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
   }
 
   void _upsertItem(LdUserMessageItem item) {
-    setState(() {
-      final index = _items.indexWhere((existing) => existing.id == item.id);
-      if (index < 0) {
-        _items = [..._items, item];
-      } else {
-        final next = [..._items];
-        next[index] = item;
-        _items = next;
-      }
-    });
+    final index = _items.indexWhere((existing) => existing.id == item.id);
+    if (index < 0) {
+      _conversationController.setItems([..._items, item]);
+    } else {
+      final next = [..._items];
+      next[index] = item;
+      _conversationController.setItems(next);
+    }
   }
 
   void _upsertDraft(LdComposeAttachment attachment) {
-    setState(() {
-      final index = _attachments.indexWhere((existing) => existing.id == attachment.id);
-      if (index < 0) {
-        _attachments = [..._attachments, attachment];
-      } else {
-        final next = [..._attachments];
-        next[index] = attachment;
-        _attachments = next;
-      }
-    });
+    final index = _attachments.indexWhere((existing) => existing.id == attachment.id);
+    if (index < 0) {
+      _composeController.setAttachments([..._attachments, attachment]);
+    } else {
+      final next = [..._attachments];
+      next[index] = attachment;
+      _composeController.setAttachments(next);
+    }
   }
 
   bool _shouldFail(_FailMode mode, int attempt) {
@@ -284,8 +288,8 @@ class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
             onMessage: (item) => _onMessage(item, fly),
             onDraftAttachment: _upsertDraft,
             onSubmitted: () {
-              _controller.clear();
-              setState(() => _attachments = []);
+              _composeController.clearText();
+              _composeController.clearAttachments();
             },
             child: Builder(
               builder: (context) {
@@ -302,9 +306,7 @@ class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
                     ],
                     bottom: _buildControls(context),
                     child: LdComposeBar(
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      attachments: _attachments,
+                      controller: _composeController,
                       hintText: 'Message',
                       leading: Row(
                         children: [
@@ -321,16 +323,8 @@ class _OutgoingPipelineDemoState extends State<OutgoingPipelineDemo> {
                           ),
                         ],
                       ),
-                      onRemoveAttachment: (attachment) {
-                        setState(() {
-                          _attachments = [
-                            for (final existing in _attachments)
-                              if (existing.id != attachment.id) existing,
-                          ];
-                        });
-                      },
                       child: LdConversation(
-                        items: _items,
+                        controller: _conversationController,
                         itemBuilder: _buildItem,
                         padding: LdTheme.of(context).pad(size: LdSize.m),
                       ),

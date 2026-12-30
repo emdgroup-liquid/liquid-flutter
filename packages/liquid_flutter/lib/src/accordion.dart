@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -377,7 +376,7 @@ class _LdAccordionState extends State<LdAccordion> {
   }
 
   void _onTap(int n) {
-    LdHaptics.vibrate(HapticsType.selection);
+    LdFeedback.emit(context, LdFeedbackEvent.selection);
     if (openIndex.contains(n)) {
       _applyOpenIndex(Set<int>.from(openIndex)..remove(n));
       return;

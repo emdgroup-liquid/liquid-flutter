@@ -29,6 +29,135 @@ previous behaviour.
 - Migrated the task demo to `LdMonkeyActionPaletteScope`; both task app bars
   now expose an Actions button that opens the palette without a keyboard.
 
+## 23.0.0-30
+Released on: 12/30/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **feedback:** silence same-step slider haptics and mix iOS cues with other audio ([1ba79ef](commit/1ba79ef))
+- **feedback:** route no-portal notification haptics through active feedback scopes ([#139](issues/139)) ([6f254c3](commit/6f254c3))
+- **feedback:** address cycle 6 review findings ([#139](issues/139)) ([c29da6e](commit/c29da6e))
+- **feedback:** address cycle 5 review findings ([#139](issues/139)) ([c590313](commit/c590313))
+- **feedback:** address cycle 4 review findings ([#139](issues/139)) ([e24f17f](commit/e24f17f))
+- **feedback:** address cycle 3 review findings ([#139](issues/139)) ([b716e5e](commit/b716e5e))
+- **feedback:** address cycle 2 review findings ([#139](issues/139)) ([cdb1238](commit/cdb1238))
+- **feedback:** single compose dispatch, slider haptics, stopped turns ([7552989](commit/7552989))
+- **feedback:** resolve notification plumbing, burst spacing, append after clear ([f002ae9](commit/f002ae9))
+- **liquid_flutter:** polish timeline rail and connector layout ([02ccb76](commit/02ccb76))
+- **liquid_flutter:** refine modal sizing and dialog motion ([e6f8769](commit/e6f8769))
+- **liquid_flutter_ai:** address compaction and compose option review findings ([c09b58f](commit/c09b58f))
+### Features
+
+- **liquid_flutter_ai:** add conversation compaction and compose options ([01aad44](commit/01aad44))
+- **feedback:** migrate remaining haptics, notifications, and LdSubmit ([#144](issues/144)) ([c89968b](commit/c89968b))
+- **feedback:** migrate slider haptics and throttle drag events ([#143](issues/143)) ([dfa44d6](commit/dfa44d6))
+- **feedback:** migrate bypass call sites and tab navigation to LdFeedback ([#142](issues/142)) ([9f8d3e0](commit/9f8d3e0))
+- **feedback:** wire feedbackConfig and feedbackBackend into LdThemeProvider ([#141](issues/141)) ([b83359e](commit/b83359e))
+- **feedback:** add core LdFeedback abstractions ([#140](issues/140)) ([4ad8e86](commit/4ad8e86))
+- **liquid_feedback:** add opt-in sounds and haptic cue package ([#265](issues/265)) ([c40dc25](commit/c40dc25))
+- **liquid_flutter:** rework LdTimeline visual style ([de7b702](commit/de7b702))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` LdNotificationPortal** ([lib/src/notifications/notification_portal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-5ecbf35c381d0c71f97cc9da48294271c95cf4655da1f141b5a297e4f94765d1))
+- 🔄 Superclass changed: `StatelessWidget` → `StatefulWidget`
+- ❌ Method removed: `build`
+
+#### ✨ Minor changes
+
+**`class` HapticFeedbackBackend** ([lib/src/feedback/feedback_backend.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-e35ed9e677df2ba1efe863e2b9c532e9c543393f1e8c6a03edf894618aae2626))
+- ❇️ Class added: `HapticFeedbackBackend`
+
+**`class` LdFeedback** ([lib/src/feedback/feedback.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-fd2a69c007ad7c784f275ef72059ea1bd713eb1dea18394bbe5118dd3fa2bc8a))
+- ❇️ Class added: `LdFeedback`
+
+**`class` LdFeedbackBackend** ([lib/src/feedback/feedback_backend.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-e35ed9e677df2ba1efe863e2b9c532e9c543393f1e8c6a03edf894618aae2626))
+- ❇️ Class added: `LdFeedbackBackend`
+
+**`class` LdFeedbackConfig** ([lib/src/feedback/feedback_config.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-d109785d46d3308f87c7e1a91b9c8ba4802f7cbb042a6df6a89084bc0ab1607a))
+- ❇️ Class added: `LdFeedbackConfig`
+
+**`enum` LdFeedbackEvent** ([lib/src/feedback/feedback_event.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-f23de9b8e0f1ab6d909f71e5e6c63822fa75509fb5c34968d1e8f12339560a40))
+- ❇️ Enum added: `LdFeedbackEvent`
+
+**`class` LdHaptics** ([lib/src/feedback/feedback.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-fd2a69c007ad7c784f275ef72059ea1bd713eb1dea18394bbe5118dd3fa2bc8a))
+- ❇️ Class added: `LdHaptics`
+
+**`typedef` LdNotificationHapticDispatcher** ([lib/src/notifications/notifications_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-7473196fa6b569fc3a6cdb5236987f2f7abd38e3216144e037039ad7a759e982))
+- ❇️ Typedef added: `LdNotificationHapticDispatcher`
+
+**`class` LdNotificationPortal** ([lib/src/notifications/notification_portal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-5ecbf35c381d0c71f97cc9da48294271c95cf4655da1f141b5a297e4f94765d1))
+- ❇️ Method added: `createState`
+
+**`class` LdNotificationsController** ([lib/src/notifications/notifications_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-7473196fa6b569fc3a6cdb5236987f2f7abd38e3216144e037039ad7a759e982))
+- ❇️ Methods added: `attachNotificationHapticDispatcher`, `detachNotificationHapticDispatcher`
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Property added: `feedbackConfig`
+
+**`class` LdThemeProvider** ([lib/src/theme/theme_provider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-bb56e3df14103825a8edc59aa7689986b2bface5596870727b1ab28297f86e57))
+- ❇️ Params added in default constructor: `feedbackConfig` (named, optional), `feedbackBackend` (named, optional)
+- ❇️ Properties added: `feedbackConfig`, `feedbackBackend`
+
+**`class` NullFeedbackBackend** ([lib/src/feedback/feedback_backend.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-e35ed9e677df2ba1efe863e2b9c532e9c543393f1e8c6a03edf894618aae2626))
+- ❇️ Class added: `NullFeedbackBackend`
+
+**`function` ldTimelinePreview** ([lib/src/timeline.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-79c106f74d8f461be24a03c4d86f8b5b070d4cc5344cb33f7fd477309cc2d3d0))
+- ❇️ Function added: `ldTimelinePreview`
+
+#### 👀 Patch changes
+
+**`class` LdModalRoute<T>** ([lib/src/modal/modal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-2d55c400b021d628a7e92bc6d07673f3775bac69b40c544c8332ae622d0f715d))
+- ❇️ Properties added: `_sheetTransitionDuration`, `_dialogTransitionDuration`, `_dialogReverseTransitionDuration`
+- 🔢 Param reordered in method `_shouldBeSheet`: `constraints` (positional, required)
+- ❇️ Param added in method `_shouldBeSheet`: `context` (positional, required)
+- 🔢 Param reordered in method `_autoShowsSheet`: `constraints` (positional, required)
+- ❇️ Param added in method `_autoShowsSheet`: `context` (positional, required)
+- ❇️ Methods added: `_configuredDialogSize`, `_isSheetForDuration`
+
+**`class` LdNotificationsController** ([lib/src/notifications/notifications_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-7473196fa6b569fc3a6cdb5236987f2f7abd38e3216144e037039ad7a759e982))
+- ❇️ Properties added: `_hapticDispatchers`, `_pendingHaptics`, `_pendingFlushScheduled`
+- ❇️ Methods added: `_dispatchNotificationHaptic`, `_schedulePendingHapticFlush`, `_flushPendingHaptics`
+
+**`class` LdTheme** ([lib/src/theme/theme.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-e230b3066fca6361167b035927f3d5e83cda9a34212c86e2a307ed82bcf0d99e))
+- ❇️ Property added: `_feedbackConfig`
+
+**`class` LdTimeline** ([lib/src/timeline.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-79c106f74d8f461be24a03c4d86f8b5b070d4cc5344cb33f7fd477309cc2d3d0))
+- ❇️ Method added: `_effectiveLineType`
+
+**`class` LdTimelineItem** ([lib/src/timeline.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-79c106f74d8f461be24a03c4d86f8b5b070d4cc5344cb33f7fd477309cc2d3d0))
+- ❌ Methods removed: `_fadeStart`, `_solid`, `_fadeEnd`
+- ❇️ Methods added: `_buildNode`, `_buildConnectorRow`, `_buildRow`, `_hasSeparateConnectorRow`, `_lineHeight`, `_connectorTextStyle`
+
+**`class` _LdConfirmationSliderState** ([lib/src/confirmation_slider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-ec2344118d7dbc6d8165ae190441df8dcea16e1a05d1a0863deb4797608b7453))
+- ❇️ Properties added: `_wasAboveThreshold`, `_dragHapticInterval`, `_lastHapticTime`
+- ❇️ Methods added: `_emitFeedback`, `_emitDirectHaptic`, `_tryEmitDragHaptic`, `_emitThresholdHaptic`
+
+**`class` _LdNotificationPortalState** ([lib/src/notifications/notification_portal.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-5ecbf35c381d0c71f97cc9da48294271c95cf4655da1f141b5a297e4f94765d1))
+- ❇️ Class added: `_LdNotificationPortalState`
+
+**`class` _LdSliderState** ([lib/src/value_slider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-7547e7e705402d81a528691826a522e6f9f4d8483b3f74be559aa653090961c8))
+- ❇️ Properties added: `_prevRangeLowStepIndex`, `_prevRangeHighStepIndex`, `_dragHapticInterval`, `_lastHapticTime`
+- ❇️ Methods added: `_emitFeedback`, `_tryEmitDragHaptic`, `_emitThresholdHaptic`, `_emitDragUpdateHaptic`
+
+**`class` _LdThemeProviderState** ([lib/src/theme/theme_provider.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-bb56e3df14103825a8edc59aa7689986b2bface5596870727b1ab28297f86e57))
+- ❇️ Properties added: `_feedbackBackend`, `_notificationController`, `_notificationDispatcher`, `_baseFeedbackConfig`, `_hasFeedbackOverride`
+- ➖ Methods annotation removed: `didChangeDependencies` (@protected), `didChangeDependencies` (@mustCallSuper)
+- ➕ Method annotation added: `didChangeDependencies` (@override)
+- ❇️ Methods added: `_resolveFeedbackBackend`, `_refreshDefaultFeedbackBackend`, `_applyFeedbackConfig`, `_syncNotificationDispatcher`, `_dispatchNotificationHaptic`
+
+**`class` _LdTimelineMetrics** ([lib/src/timeline.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-79c106f74d8f461be24a03c4d86f8b5b070d4cc5344cb33f7fd477309cc2d3d0))
+- ❇️ Class added: `_LdTimelineMetrics`
+
+**`class` _LdTimelineRailPainter** ([lib/src/timeline.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-79c106f74d8f461be24a03c4d86f8b5b070d4cc5344cb33f7fd477309cc2d3d0))
+- ❇️ Class added: `_LdTimelineRailPainter`
+
+**`class` _PendingNotificationHaptic** ([lib/src/notifications/notifications_controller.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter/v23.0.0-29..liquid_flutter/v23.0.0-30#diff-7473196fa6b569fc3a6cdb5236987f2f7abd38e3216144e037039ad7a759e982))
+- ❇️ Class added: `_PendingNotificationHaptic`
+
 ## 23.0.0-29
 Released on: 12/28/2026, changelog automatically generated.
 

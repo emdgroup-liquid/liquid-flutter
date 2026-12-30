@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:provider/provider.dart';
 
 // a switch that can be turned on and off
@@ -71,7 +70,7 @@ class _LdToggleState extends State<LdToggle> with SingleTickerProviderStateMixin
           captureValue: widget.captureValue,
         );
       }
-      LdHaptics.vibrate(HapticsType.selection);
+      LdFeedback.emit(context, LdFeedbackEvent.selection);
       widget.onChanged!(next);
     }
   }

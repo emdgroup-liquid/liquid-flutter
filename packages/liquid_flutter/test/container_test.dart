@@ -8,7 +8,7 @@ void main() {
 
     var containerKey = GlobalKey();
 
-    // max width is 1200
+    // max width is 768
     await test.binding.setSurfaceSize(const Size(1300, 800));
     await test.pumpWidget(LdThemeProvider(
         theme: theme,
@@ -27,10 +27,10 @@ void main() {
         )));
     await test.pumpAndSettle();
 
-    // check if the container is 1000 wide
+    // check if the container is 768 wide
 
     var containerSize = test.getSize(find.byKey(containerKey));
 
-    expect(containerSize.width, 1200);
+    expect(containerSize.width, 768);
   });
 }

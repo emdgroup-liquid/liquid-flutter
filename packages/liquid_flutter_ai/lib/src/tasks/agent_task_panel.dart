@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/src/models/agent_task.dart';
+import 'package:liquid_flutter_ai/src/tasks/agent_task_panel_controller.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 /// How long the list stays fully open after tasks are added or removed.
 const _kTaskPeekHold = Duration(milliseconds: 1100);
@@ -17,9 +19,16 @@ const _kTaskPeekHold = Duration(milliseconds: 1100);
 /// When tasks are added or removed, the list briefly peeks open then collapses.
 class LdAgentTaskPanel extends StatefulWidget {
   final Widget child;
-  final List<LdAgentTask> tasks;
 
-  const LdAgentTaskPanel({super.key, required this.child, required this.tasks});
+  /// Host-owned task state. The widget listens for state changes and bridges
+  /// [TaskAdded] / [TaskCompleted] events to generic feedback cues.
+  final LdAgentTaskPanelController controller;
+
+  const LdAgentTaskPanel({
+    super.key,
+    required this.child,
+    required this.controller,
+  });
 
   @override
   State<LdAgentTaskPanel> createState() => _LdAgentTaskPanelState();
@@ -31,17 +40,23 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
   Timer? _peekTimer;
   final _scrollController = ScrollController();
   final _rowKeys = <String, GlobalKey>{};
+  StreamSubscription<LdAgentTaskPanelEvent>? _controllerEventsSub;
+  List<String> _lastTaskIds = const [];
 
   bool get _expanded => _userExpanded || _peeking;
+
+  List<LdAgentTask> get _tasks => widget.controller.tasks;
 
   @override
   void initState() {
     super.initState();
+    _lastTaskIds = _tasks.map((task) => task.id).toList();
+    _attachController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      if (widget.tasks.length > 1) {
+      if (_tasks.length > 1) {
         _startPeek();
       } else {
         _scrollToFocus();
@@ -51,6 +66,7 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
 
   @override
   void dispose() {
+    _detachController();
     _peekTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -59,31 +75,83 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
   @override
   void didUpdateWidget(covariant LdAgentTaskPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldIds = oldWidget.tasks.map((t) => t.id).join('|');
-    final newIds = widget.tasks.map((t) => t.id).join('|');
+    if (oldWidget.controller != widget.controller) {
+      _detachController(oldWidget.controller);
+      _lastTaskIds = _tasks.map((task) => task.id).toList();
+      _attachController();
+      _pruneKeys();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        if (_tasks.length > 1) {
+          _startPeek();
+        } else {
+          _scrollToFocus();
+        }
+      });
+    }
+  }
+
+  void _attachController() {
+    widget.controller.addListener(_handleControllerChanged);
+    _controllerEventsSub = widget.controller.events.listen(
+      _handleControllerEvent,
+    );
+  }
+
+  void _detachController([LdAgentTaskPanelController? controller]) {
+    final target = controller ?? widget.controller;
+    target.removeListener(_handleControllerChanged);
+    unawaited(_controllerEventsSub?.cancel());
+    _controllerEventsSub = null;
+  }
+
+  void _handleControllerEvent(LdAgentTaskPanelEvent event) {
+    if (!mounted) {
+      return;
+    }
+    switch (event) {
+      case TaskAdded():
+      case TaskCompleted():
+        unawaited(LdFeedback.emit(context, LdFeedbackEvent.tap));
+    }
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted) {
+      return;
+    }
+    final oldIds = _lastTaskIds.join('|');
+    final newTaskIds = _tasks.map((task) => task.id).toList();
+    final newIds = newTaskIds.join('|');
+    _lastTaskIds = newTaskIds;
     if (oldIds == newIds) {
       // Status may have moved the focus target — keep scroll in sync even while
       // peeking (sticky user expand leaves offset alone).
       if (!_userExpanded) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFocus());
       }
+      setState(() {});
       return;
     }
 
     _pruneKeys();
     if (_userExpanded) {
+      setState(() {});
       return;
     }
-    if (widget.tasks.length > 1) {
+    if (_tasks.length > 1) {
       _startPeek();
     } else {
       _cancelPeek();
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFocus());
     }
+    setState(() {});
   }
 
   void _pruneKeys() {
-    final ids = widget.tasks.map((t) => t.id).toSet();
+    final ids = _tasks.map((t) => t.id).toSet();
     _rowKeys.removeWhere((id, _) => !ids.contains(id));
   }
 
@@ -136,17 +204,17 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
   void _scrollToFocus() async {
     // Sticky user expand: leave their scroll alone. Peeking still updates so
     // membership / status changes retarget before collapse.
-    if (!mounted || _userExpanded || widget.tasks.isEmpty) {
+    if (!mounted || _userExpanded || _tasks.isEmpty) {
       return;
     }
     if (!_scrollController.hasClients) {
       return;
     }
-    final index = ldAgentTaskFocusIndex(widget.tasks);
+    final index = ldAgentTaskFocusIndex(_tasks);
     if (index < 0) {
       return;
     }
-    final rowContext = _keyFor(widget.tasks[index].id).currentContext;
+    final rowContext = _keyFor(_tasks[index].id).currentContext;
     if (rowContext == null) {
       return;
     }
@@ -179,11 +247,18 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.tasks.isEmpty) {
+    return ChangeNotifierProvider<LdAgentTaskPanelController>.value(
+      value: widget.controller,
+      child: Builder(builder: _buildPanel),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context) {
+    if (_tasks.isEmpty) {
       return widget.child;
     }
 
-    final theme = LdTheme.of(context,listen: true);
+    final theme = LdTheme.of(context, listen: true);
 
     return LdRawAppBar(
       addContainer: true,
@@ -207,11 +282,11 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
 
   Widget _buildBody(BuildContext context) {
     final theme = LdTheme.of(context);
-    final canExpand = widget.tasks.length > 1;
+    final canExpand = _tasks.length > 1;
     final rowHeight = _taskRowHeight(theme);
     final gap = theme.paddingSize(size: LdSize.s);
     final animate = !ldDisableAnimations;
-    final taskCount = widget.tasks.length;
+    final taskCount = _tasks.length;
     final contentHeight =
         rowHeight * taskCount + gap * (taskCount > 1 ? taskCount - 1 : 0);
 
@@ -233,7 +308,7 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: gap,
             children: [
-              for (final task in widget.tasks)
+              for (final task in _tasks)
                 KeyedSubtree(
                   key: _keyFor(task.id),
                   child: _TaskRow(task: task),
@@ -270,7 +345,7 @@ class _LdAgentTaskPanelState extends State<LdAgentTaskPanel> {
             leading: Icon(
               _expanded ? LucideIcons.chevronDown : LucideIcons.chevronUp,
             ),
-            child: Text("${widget.tasks.length} Tasks"),
+            child: Text("${_tasks.length} Tasks"),
           ),
         ],
       ],

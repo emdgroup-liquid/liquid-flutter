@@ -2,12 +2,25 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:liquid_feedback/liquid_feedback.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 import 'package:liquid_flutter_ai/liquid_flutter_ai.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+const _compactionSummaryText =
+    'Compacted conversation — You asked for the 23.0.0 release notes. '
+    'search_docs found 3 matching documents; read_file opened CHANGELOG.md with '
+    'conversation UI and send-fly animation; run_subagent is still exploring '
+    'CHANGELOG history; a pull request approval is pending.';
+
+const _compactionTokenLabel = '12.4k › 2.1k tokens';
+
 class ConversationDemo extends StatefulWidget {
-  const ConversationDemo({super.key});
+  /// Optional host-owned feedback controller; when omitted the demo creates
+  /// and disposes its own.
+  final LdFeedbackController? feedbackController;
+
+  const ConversationDemo({super.key, this.feedbackController});
 
   @override
   State<ConversationDemo> createState() => _ConversationDemoState();
@@ -18,9 +31,12 @@ enum _SimStreamKind { reasoning, reply }
 class _ConversationDemoState extends State<ConversationDemo> {
   final _controller = LdReferenceEditingController();
   final _focusNode = FocusNode();
-  final _attachments = <LdComposeAttachment>[];
   final _random = Random();
-  var _isBusy = false;
+  late final LdFeedbackController _feedbackController;
+  late final bool _ownsFeedbackController;
+  late final LdConversationController _conversationController;
+  late final LdAgentTaskPanelController _taskController;
+  late final LdComposeBarController _composeController;
   var _runToken = 0;
 
   var _messageSeq = 0;
@@ -29,13 +45,38 @@ class _ConversationDemoState extends State<ConversationDemo> {
   final _pendingFly = <String>{};
   LdOutgoingScopeState? _outgoing;
 
-  late List<LdConversationItem> _items = _seedItems();
-  var _tasks = <LdAgentTask>[];
   LdToolAllowRule? _seedAllowRule;
-  int? _hideBeforeIndex;
+
+  var _compactionSeq = 0;
+  var _compactionRunning = false;
+
+  var _model = 'smart';
+  var _effort = 'high';
+
+  List<LdConversationItem> get _items => _conversationController.items;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsFeedbackController = widget.feedbackController == null;
+    _feedbackController = widget.feedbackController ?? LdFeedbackController();
+    _conversationController = LdConversationController(items: _seedItems());
+    _taskController = LdAgentTaskPanelController();
+    _composeController = LdComposeBarController(
+      textController: _controller,
+      focusNode: _focusNode,
+      onStop: _stopRun,
+    );
+  }
 
   @override
   void dispose() {
+    _composeController.dispose();
+    _taskController.dispose();
+    _conversationController.dispose();
+    if (_ownsFeedbackController) {
+      _feedbackController.dispose();
+    }
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -191,53 +232,48 @@ class _ConversationDemoState extends State<ConversationDemo> {
   void _beginTasks(String prompt, {required int seq}) {
     final topic = prompt.trim().isEmpty ? 'your request' : prompt.trim();
     final short = topic.length > 42 ? '${topic.substring(0, 42)}…' : topic;
-    setState(() {
-      _tasks = [
-        LdAgentTask(id: 'task-$seq-understand', label: 'Understand “$short”', status: LdAgentTaskStatus.inProgress),
-        LdAgentTask(id: 'task-$seq-draft', label: 'Draft reply', status: LdAgentTaskStatus.pending),
-        LdAgentTask(id: 'task-$seq-check', label: 'Check draft', status: LdAgentTaskStatus.pending),
-        LdAgentTask(id: 'task-$seq-deliver', label: 'Deliver response', status: LdAgentTaskStatus.pending),
-      ];
-    });
+    _taskController.setTasks([
+      LdAgentTask(id: 'task-$seq-understand', label: 'Understand “$short”', status: LdAgentTaskStatus.inProgress),
+      LdAgentTask(id: 'task-$seq-draft', label: 'Draft reply', status: LdAgentTaskStatus.pending),
+      LdAgentTask(id: 'task-$seq-check', label: 'Check draft', status: LdAgentTaskStatus.pending),
+      LdAgentTask(id: 'task-$seq-deliver', label: 'Deliver response', status: LdAgentTaskStatus.pending),
+    ]);
   }
 
   void _advanceTask(String fromId, {String? toId}) {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _tasks = [
-        for (final task in _tasks)
-          if (task.id == fromId)
-            LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)
-          else if (toId != null && task.id == toId)
-            LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.inProgress)
-          else
-            task,
-      ];
-    });
+    _taskController.setTasks([
+      for (final task in _taskController.tasks)
+        if (task.id == fromId)
+          LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)
+        else if (toId != null && task.id == toId)
+          LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.inProgress)
+        else
+          task,
+    ]);
   }
 
   void _finishTasks() {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _tasks = [for (final task in _tasks) LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done)];
-    });
+    _taskController.setTasks([
+      for (final task in _taskController.tasks)
+        LdAgentTask(id: task.id, label: task.label, status: LdAgentTaskStatus.done),
+    ]);
   }
 
   void _upsertItem(LdUserMessageItem item) {
-    setState(() {
-      final index = _items.indexWhere((existing) => existing.id == item.id);
-      if (index < 0) {
-        _items = [..._items, item];
-      } else {
-        final next = [..._items];
-        next[index] = item;
-        _items = next;
-      }
-    });
+    final index = _items.indexWhere((existing) => existing.id == item.id);
+    if (index < 0) {
+      _conversationController.setItems([..._items, item]);
+    } else {
+      final next = [..._items];
+      next[index] = item;
+      _conversationController.setItems(next);
+    }
   }
 
   void _onMessage(LdUserMessageItem item, LdSendFlyScopeState fly) {
@@ -259,7 +295,8 @@ class _ConversationDemoState extends State<ConversationDemo> {
     }
 
     if (item.delivery == LdMessageDelivery.sent && _replied.add(item.id)) {
-      setState(() => _isBusy = true);
+      _composeController.setBusy(true);
+      _conversationController.beginTurn();
       _simulateAgentReply(item.id, item.text.trim());
     }
   }
@@ -269,29 +306,29 @@ class _ConversationDemoState extends State<ConversationDemo> {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _isBusy = false;
-      _items = [
-        for (final item in _items)
-          if (item is LdReasoningItem && item.isStreaming)
-            LdReasoningItem(id: item.id, content: item.content, duration: item.duration)
-          else if (item is LdAgentMarkdownItem && item.isStreaming)
-            LdAgentMarkdownItem(id: item.id, markdown: item.markdown)
-          else
-            item,
-      ];
-    });
+    _composeController.setBusy(false);
+    _conversationController.finishTurn(cancelled: true);
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdReasoningItem && item.isStreaming)
+          LdReasoningItem(id: item.id, content: item.content, duration: item.duration)
+        else if (item is LdAgentMarkdownItem && item.isStreaming)
+          LdAgentMarkdownItem(id: item.id, markdown: item.markdown)
+        else
+          item,
+    ]);
   }
 
   void _upsertDraft(LdComposeAttachment attachment) {
-    setState(() {
-      final index = _attachments.indexWhere((existing) => existing.id == attachment.id);
-      if (index < 0) {
-        _attachments.add(attachment);
-      } else {
-        _attachments[index] = attachment;
-      }
-    });
+    final attachments = _composeController.attachments;
+    final index = attachments.indexWhere((existing) => existing.id == attachment.id);
+    if (index < 0) {
+      _composeController.setAttachments([...attachments, attachment]);
+    } else {
+      final next = [...attachments];
+      next[index] = attachment;
+      _composeController.setAttachments(next);
+    }
   }
 
   Stream<LdPersistEvent> _persistAttachment(LdComposeAttachment attachment) async* {
@@ -503,10 +540,8 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     _finishTasks();
-
-    if (mounted) {
-      setState(() => _isBusy = false);
-    }
+    _composeController.setBusy(false);
+    _conversationController.finishTurn();
     _releaseNextQueuedMessage();
   }
 
@@ -550,15 +585,13 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     final id = _nextId(kind.name);
-    setState(() {
-      _items = [
-        ..._items,
-        switch (kind) {
-          _SimStreamKind.reasoning => LdReasoningItem(id: id, content: '', isStreaming: true),
-          _SimStreamKind.reply => LdAgentMarkdownItem(id: id, markdown: '', isStreaming: true),
-        },
-      ];
-    });
+    _conversationController.setItems([
+      ..._items,
+      switch (kind) {
+        _SimStreamKind.reasoning => LdReasoningItem(id: id, content: '', isStreaming: true),
+        _SimStreamKind.reply => LdAgentMarkdownItem(id: id, markdown: '', isStreaming: true),
+      },
+    ]);
 
     if (initialDelay != null) {
       await Future<void>.delayed(initialDelay);
@@ -578,22 +611,20 @@ Call out if you want this expanded into a full changelog entry, a PR description
       final slice = full.substring(0, offset);
       final done = offset >= full.length;
 
-      setState(() {
-        _items = [
-          for (final item in _items)
-            if (kind == _SimStreamKind.reasoning && item is LdReasoningItem && item.id == id)
-              LdReasoningItem(
-                id: item.id,
-                content: slice,
-                isStreaming: !done,
-                duration: done ? Duration(milliseconds: 4200 + _random.nextInt(3200)) : null,
-              )
-            else if (kind == _SimStreamKind.reply && item is LdAgentMarkdownItem && item.id == id)
-              LdAgentMarkdownItem(id: item.id, markdown: slice, isStreaming: !done)
-            else
-              item,
-        ];
-      });
+      _conversationController.setItems([
+        for (final item in _items)
+          if (kind == _SimStreamKind.reasoning && item is LdReasoningItem && item.id == id)
+            LdReasoningItem(
+              id: item.id,
+              content: slice,
+              isStreaming: !done,
+              duration: done ? Duration(milliseconds: 4200 + _random.nextInt(3200)) : null,
+            )
+          else if (kind == _SimStreamKind.reply && item is LdAgentMarkdownItem && item.id == id)
+            LdAgentMarkdownItem(id: item.id, markdown: slice, isStreaming: !done)
+          else
+            item,
+      ]);
     }
   }
 
@@ -611,61 +642,55 @@ Call out if you want this expanded into a full changelog entry, a PR description
     }
 
     final id = _nextId('tool');
-    setState(() {
-      _items = [
-        ..._items,
-        LdToolCallItem(
-          id: id,
-          name: name,
-          toolCallId: toolCallId,
-          status: LdToolCallStatus.running,
-          argsPreview: argsPreview,
-        ),
-      ];
-    });
+    _conversationController.setItems([
+      ..._items,
+      LdToolCallItem(
+        id: id,
+        name: name,
+        toolCallId: toolCallId,
+        status: LdToolCallStatus.running,
+        argsPreview: argsPreview,
+      ),
+    ]);
 
     await Future<void>.delayed(duration ?? _jitter(900, 2800));
     if (!_isRunActive(runToken)) {
       return;
     }
 
-    setState(() {
-      _items = [
-        for (final item in _items)
-          if (item is LdToolCallItem && item.id == id)
-            LdToolCallItem(
-              id: item.id,
-              name: item.name,
-              toolCallId: item.toolCallId,
-              status: LdToolCallStatus.done,
-              argsPreview: item.argsPreview,
-              resultPreview: resultPreview,
-            )
-          else
-            item,
-      ];
-    });
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdToolCallItem && item.id == id)
+          LdToolCallItem(
+            id: item.id,
+            name: item.name,
+            toolCallId: item.toolCallId,
+            status: LdToolCallStatus.done,
+            argsPreview: item.argsPreview,
+            resultPreview: resultPreview,
+          )
+        else
+          item,
+    ]);
   }
 
   void _setApproval(String id, LdApprovalStatus status) {
-    setState(() {
-      _items = [
-        for (final item in _items)
-          if (item is LdApprovalItem && item.id == id)
-            LdApprovalItem(
-              id: item.id,
-              title: item.title,
-              description: item.description,
-              toolCallId: item.toolCallId,
-              toolName: item.toolName,
-              arguments: item.arguments,
-              inputSchema: item.inputSchema,
-              status: status,
-            )
-          else
-            item,
-      ];
-    });
+    _conversationController.setItems([
+      for (final item in _items)
+        if (item is LdApprovalItem && item.id == id)
+          LdApprovalItem(
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            toolCallId: item.toolCallId,
+            toolName: item.toolName,
+            arguments: item.arguments,
+            inputSchema: item.inputSchema,
+            status: status,
+          )
+        else
+          item,
+    ]);
   }
 
   LdConversationApprovalActions get _approvalActions => LdConversationApprovalActions(
@@ -742,42 +767,159 @@ Call out if you want this expanded into a full changelog entry, a PR description
     };
   }
 
-  void _compactHistory() {
-    // Hide preparation / older transcript; leave the last few items visible.
-    final cut = (_items.length - 3).clamp(0, _items.length);
-    setState(() => _hideBeforeIndex = cut > 0 ? cut : null);
+  Future<void> _compactHistory() async {
+    if (_compactionRunning) return;
+    final pieces = _items
+        .where((item) => item is! LdCompactionSummaryItem)
+        .toList();
+    if (pieces.isEmpty) return;
+    _compactionRunning = true;
+    final seq = ++_compactionSeq;
+    final summaryId = 'compaction-summary-$seq';
+    final controller = StreamController<List<LdConversationItem>>.broadcast();
+    final originalItems = List<LdConversationItem>.of(_items);
+    final summary = LdCompactionSummaryItem(
+      id: summaryId,
+      content: '',
+      complete: false,
+      pieceCount: pieces.length,
+      tokenLabel: _compactionTokenLabel,
+    );
+    _conversationController.setItems([...originalItems, summary]);
+    final drive = _driveCompactionStream(seq, summaryId, controller);
+    try {
+      final completed = await showLdCompaction(
+        context,
+        controller.stream,
+        items: pieces,
+      );
+      if (!mounted) return;
+      if (!completed) {
+        _compactionSeq++;
+        _conversationController.setItems(originalItems);
+        return;
+      }
+      await drive;
+      if (!mounted || seq != _compactionSeq) return;
+      LdCompactionSummaryItem? finalSummary;
+      for (final item in _items) {
+        if (item is LdCompactionSummaryItem && item.id == summaryId) {
+          finalSummary = item;
+        }
+      }
+      if (finalSummary != null) {
+        _conversationController.setItems([finalSummary]);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _compactionSeq++;
+      _conversationController.setItems(originalItems);
+      _showCompactionError(error);
+    } finally {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+      _compactionRunning = false;
+    }
+  }
+
+  Future<void> _driveCompactionStream(
+    int seq,
+    String summaryId,
+    StreamController<List<LdConversationItem>> controller,
+  ) async {
+    try {
+      // Simulate the model streaming the summary in word-sized chunks while
+      // the press animation runs (draining starts around 5.2s).
+      await Future<void>.delayed(const Duration(milliseconds: 5200));
+      final words = _compactionSummaryText.split(' ');
+      const streamDurationMs = 4700;
+      final step = Duration(milliseconds: (streamDurationMs / words.length).round());
+      var text = '';
+      for (var i = 0; i < words.length; i++) {
+        if (!mounted || seq != _compactionSeq) return;
+        text = text.isEmpty ? words[i] : '$text ${words[i]}';
+        _updateCompactionSummary(controller, summaryId, content: text);
+        if (i < words.length - 1) {
+          await Future<void>.delayed(step);
+        }
+      }
+      if (!mounted || seq != _compactionSeq) return;
+      _updateCompactionSummary(controller, summaryId, complete: true);
+    } finally {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+    }
+  }
+
+  void _showCompactionError(Object error) {
+    final notifications = LdNotificationsController.maybeOf(context);
+    if (notifications != null) {
+      notifications.addNotification(
+        LdNotification(
+          message: 'Compaction failed: $error',
+          type: LdNotificationType.error,
+        ),
+      );
+      return;
+    }
+    debugPrint('Compaction failed: $error');
+  }
+
+  void _updateCompactionSummary(
+    StreamController<List<LdConversationItem>> controller,
+    String id, {
+    String? content,
+    bool? complete,
+  }) {
+    if (!mounted) return;
+    final updated = [
+      for (final item in _items)
+        if (item is LdCompactionSummaryItem && item.id == id)
+          item.copyWith(content: content, complete: complete)
+        else
+          item,
+    ];
+    _conversationController.setItems(updated);
+    if (!controller.isClosed) {
+      controller.add(List.of(updated));
+    }
   }
 
   void _insertFileReference() {
     _controller.insertFileReference('lib/src/event.tl', line: 19);
-    _focusNode.requestFocus();
+    _composeController.requestFocus();
   }
 
   void _addTextReference(LdTextReference reference) {
     _controller.insertTextReference(reference);
-    _focusNode.requestFocus();
+    _composeController.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LdSendFlyScope(
-      child: Builder(
-        builder: (context) {
-          final fly = LdSendFlyScope.of(context);
-          final outgoing = LdOutgoingScope(
-            persistWhen: _persistWhen,
-            persistAttachment: _persistAttachment,
-            send: _sendMessage,
-            onMessage: (item) => _onMessage(item, fly),
-            onDraftAttachment: _upsertDraft,
-            onSubmitted: () {
-              _controller.clear();
-              setState(() => _attachments.clear());
-            },
-            child: Builder(builder: (context) => _buildScaffold(context)),
-          );
-          return outgoing;
-        },
+    return LdFeedbackProvider(
+      controller: _feedbackController,
+      child: LdSendFlyScope(
+        child: Builder(
+          builder: (context) {
+            final fly = LdSendFlyScope.of(context);
+            final outgoing = LdOutgoingScope(
+              persistWhen: _persistWhen,
+              persistAttachment: _persistAttachment,
+              send: _sendMessage,
+              onMessage: (item) => _onMessage(item, fly),
+              onDraftAttachment: _upsertDraft,
+              onSubmitted: () {
+                _composeController.clearText();
+                _composeController.clearAttachments();
+              },
+              child: Builder(builder: (context) => _buildScaffold(context)),
+            );
+            return outgoing;
+          },
+        ),
       ),
     );
   }
@@ -785,21 +927,116 @@ Call out if you want this expanded into a full changelog entry, a PR description
   Widget _buildScaffold(BuildContext context) {
     _outgoing = LdOutgoingScope.of(context, listen: false);
     final conversation = LdAgentTaskPanel(
-      tasks: _tasks,
+      controller: _taskController,
       child: LdConversation(
-        items: _items,
+        controller: _conversationController,
         approval: _approvalActions,
         itemBuilder: _buildItem,
         toolCallOverride: _toolCallOverride,
-        hideBeforeIndex: _hideBeforeIndex,
         onAddReference: _addTextReference,
       ),
     );
     final composeBar = LdComposeBar(
-      controller: _controller,
-      focusNode: _focusNode,
-      attachments: _attachments,
-      isBusy: _isBusy,
+      controller: _composeController,
+      options: [
+        LdContextUsageIndicator(
+          contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
+          onTap: () {
+            final pricing = ldModelPricingLookup(const [
+              LdModelPricing(
+                modelId: 'openai/gpt-4o-mini',
+                displayName: 'GPT-4o Mini',
+                promptPricePerToken: 0.00000015,
+                completionPricePerToken: 0.0000006,
+              ),
+            ]);
+            final totals = ldComputeUsage(
+              pricingByModelId: pricing,
+              records: const [
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 2200,
+                  totalTokens: 2200,
+                  kind: LdUsageKind.user,
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 1200,
+                  totalTokens: 1200,
+                  kind: LdUsageKind.tools,
+                  toolName: 'bash',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 450,
+                  totalTokens: 450,
+                  kind: LdUsageKind.tools,
+                  toolName: 'read_file',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 150,
+                  totalTokens: 150,
+                  kind: LdUsageKind.tools,
+                  toolName: 'grep',
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 4800,
+                  completionTokens: 900,
+                  totalTokens: 5700,
+                  kind: LdUsageKind.agent,
+                ),
+                LdTokenUsageRecord(
+                  modelId: 'openai/gpt-4o-mini',
+                  promptTokens: 1000,
+                  completionTokens: 300,
+                  totalTokens: 1300,
+                  kind: LdUsageKind.reasoning,
+                ),
+              ],
+            );
+            LdModalRoute(
+              context: context,
+              pageBuilder: (modalContext) => LdUsageCostModal(
+                totals: totals,
+                contextUsage: const LdContextUsage(
+                  estimatedTokens: 12400,
+                  contextLimit: 128000,
+                  lastPromptTokens: 9800,
+                ),
+              ),
+            ).show(context, useRootNavigator: true);
+          },
+        ),
+        LdChoose.fromSelectItems<String>(
+          label: 'Model',
+          value: {_model},
+          items: const [
+            LdSelectItem(value: 'smart', child: Text('Model Super Smart plus')),
+            LdSelectItem(value: 'fast', child: Text('Model Fast and Furious')),
+          ],
+          onChanged: (selection) {
+            if (selection.isEmpty) return;
+            setState(() => _model = selection.first);
+          },
+          triggerBuilder: (context, config) => LdChooseOptionTrigger<LdSelectItem<String>, String>(
+            config: config,
+            leading: const Icon(LucideIcons.cpu),
+            maxWidth: 180,
+          ),
+        ),
+        LdComposeMenuOption<String>(
+          value: _effort,
+          leading: const Icon(LucideIcons.brain),
+          items: const [
+            LdSelectItem(value: 'high', child: Text('Extra high')),
+            LdSelectItem(value: 'normal', child: Text('Normal')),
+            LdSelectItem(value: 'low', child: Text('Low')),
+          ],
+          onChanged: (value) => setState(() => _effort = value),
+        ),
+      ],
       attachmentsExtra: LdAutoSpace(
         children: [
           LdSelect<LdAttachmentPersistWhen>(
@@ -811,98 +1048,13 @@ Call out if you want this expanded into a full changelog entry, a PR description
             ],
             onChanged: (value) => setState(() => _persistWhen = value),
           ),
-          LdSelect(
-            label: 'Model',
-            value: "smart",
-            items: [
-              LdSelectItem(value: 'smart', child: Text('Model Super Smart plus')),
-              LdSelectItem(value: 'fast', child: Text('Model Fast and Furious')),
-            ],
-            onChanged: (value) {},
-          ),
-          LdSelect(
-            label: 'Effort',
-            value: 'high',
-            items: [
-              LdSelectItem(child: Text('Extra high'), value: 'high'),
-              LdSelectItem(child: Text('Normal'), value: 'normal'),
-              LdSelectItem(child: Text('Low'), value: 'low'),
-            ],
-            onChanged: (value) {},
-          ),
         ],
       ),
-      leading: LdContextUsageIndicator(
-        contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
-        onTap: () {
-          final pricing = ldModelPricingLookup(const [
-            LdModelPricing(
-              modelId: 'openai/gpt-4o-mini',
-              displayName: 'GPT-4o Mini',
-              promptPricePerToken: 0.00000015,
-              completionPricePerToken: 0.0000006,
-            ),
-          ]);
-          final totals = ldComputeUsage(
-            pricingByModelId: pricing,
-            records: const [
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 2200,
-                totalTokens: 2200,
-                kind: LdUsageKind.user,
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 1200,
-                totalTokens: 1200,
-                kind: LdUsageKind.tools,
-                toolName: 'bash',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 450,
-                totalTokens: 450,
-                kind: LdUsageKind.tools,
-                toolName: 'read_file',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 150,
-                totalTokens: 150,
-                kind: LdUsageKind.tools,
-                toolName: 'grep',
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 4800,
-                completionTokens: 900,
-                totalTokens: 5700,
-                kind: LdUsageKind.agent,
-              ),
-              LdTokenUsageRecord(
-                modelId: 'openai/gpt-4o-mini',
-                promptTokens: 1000,
-                completionTokens: 300,
-                totalTokens: 1300,
-                kind: LdUsageKind.reasoning,
-              ),
-            ],
-          );
-          LdModalRoute(
-            context: context,
-            pageBuilder: (modalContext) => LdUsageCostModal(
-              totals: totals,
-              contextUsage: const LdContextUsage(estimatedTokens: 12400, contextLimit: 128000, lastPromptTokens: 9800),
-            ),
-          ).show(context, useRootNavigator: true);
-        },
-      ),
-      onStop: _stopRun,
       onAttachmentsPicked: (picked) {
-        setState(() {
-          _attachments.addAll(picked.map(LdComposeAttachment.fromPicked));
-        });
+        _composeController.setAttachments([
+          ..._composeController.attachments,
+          ...picked.map(LdComposeAttachment.fromPicked),
+        ]);
       },
       onCustomPaste: () async {
         // Intercept paste to handle image data from clipboard.
@@ -912,11 +1064,6 @@ Call out if you want this expanded into a full changelog entry, a PR description
         // Returning false falls back to default text paste.
         return false;
       },
-      onRemoveAttachment: (attachment) {
-        setState(() {
-          _attachments.removeWhere((a) => a.id == attachment.id);
-        });
-      },
       onVoiceRecorded: (recording) => _handleVoiceRecorded(recording, LdOutgoingScope.of(context)),
       child: conversation,
     );
@@ -925,6 +1072,20 @@ Call out if you want this expanded into a full changelog entry, a PR description
       body: LdAppBar.top(
         title: LdText.h('Conversation'),
         actions: [
+          LdToggle(
+            key: const ValueKey('conversation-sounds-toggle'),
+            label: 'Sounds',
+            checked: _feedbackController.soundsEnabled,
+            size: LdSize.s,
+            onChanged: (value) => setState(() => _feedbackController.soundsEnabled = value),
+          ),
+          LdToggle(
+            key: const ValueKey('conversation-haptics-toggle'),
+            label: 'Haptics',
+            checked: _feedbackController.hapticsEnabled,
+            size: LdSize.s,
+            onChanged: (value) => setState(() => _feedbackController.hapticsEnabled = value),
+          ),
           Tooltip(
             message: 'Reference a file',
             child: LdButton.ghost(

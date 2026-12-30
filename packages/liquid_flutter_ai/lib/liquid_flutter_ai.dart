@@ -7,6 +7,7 @@ export 'src/models/conversation_item.dart';
 export 'src/models/outgoing.dart';
 export 'src/conversation/group_items.dart';
 export 'src/conversation/conversation.dart';
+export 'src/conversation/conversation_controller.dart';
 export 'src/conversation/new_messages_indicator.dart'
     show
         LdConversationNewMessagesBuilder,
@@ -14,7 +15,12 @@ export 'src/conversation/new_messages_indicator.dart'
         LdConversationNewMessagesIndicator;
 export 'src/conversation/approval_actions.dart';
 export 'src/conversation/appear.dart';
+export 'src/compaction/compaction_hint.dart' show LdCompactionSummaryRow;
+export 'src/compaction/compaction_modal.dart' show showLdCompaction;
+export 'src/compaction/compaction_view.dart' show LdCompactionView;
 export 'src/compose/compose_bar.dart';
+export 'src/compose/compose_bar_controller.dart';
+export 'src/compose/compose_option.dart';
 export 'src/references/ld_reference_capture.dart';
 export 'src/references/ld_reference_chip.dart';
 export 'src/references/ld_reference_editing_controller.dart';
@@ -57,7 +63,10 @@ export 'src/bubbles/reasoning.dart';
 export 'src/bubbles/system_prompt.dart';
 export 'src/bubbles/turn_error.dart';
 export 'src/bubbles/agent_activity_group.dart';
+export 'src/bubbles/collapsible_section.dart';
 export 'src/tasks/agent_task_panel.dart';
+export 'src/tasks/agent_task_panel_controller.dart';
+export 'src/tasks/agent_task_option.dart';
 export 'src/send/outgoing_scope.dart';
 export 'src/send/send_fly_scope.dart'
     show

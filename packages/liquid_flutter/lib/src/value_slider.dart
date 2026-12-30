@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_flutter/liquid_flutter.dart';
 
-import 'package:liquid_flutter/src/haptics.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 // ---------------------------------------------------------------------------
@@ -349,6 +347,52 @@ class _LdSliderState extends State<LdSlider> {
   /// Step-index tracking for haptics — high handle.
   int? _prevHighStepIndex;
 
+  /// Step-index tracking for haptics — range fill drag.
+  int? _prevRangeLowStepIndex;
+  int? _prevRangeHighStepIndex;
+
+  /// Minimum interval between throttled slider drag haptic emissions.
+  static const Duration _dragHapticInterval = Duration(milliseconds: 40);
+
+  /// Timestamp of the last throttled drag/threshold haptic emission.
+  DateTime? _lastHapticTime;
+
+  void _emitFeedback(LdFeedbackEvent event) {
+    if (!mounted) return;
+    LdFeedback.emit(context, event);
+  }
+
+  /// Emits [event] if at least 40 ms have passed since the last drag haptic.
+  bool _tryEmitDragHaptic(LdFeedbackEvent event) {
+    final now = DateTime.now();
+    final last = _lastHapticTime;
+    if (last != null && now.difference(last) < _dragHapticInterval) {
+      return false;
+    }
+    _lastHapticTime = now;
+    _emitFeedback(event);
+    return true;
+  }
+
+  /// Threshold crossings fire immediately on state transition (not throttled),
+  /// but reset the drag throttle window so drag motion does not double up.
+  void _emitThresholdHaptic() {
+    _lastHapticTime = DateTime.now();
+    _emitFeedback(LdFeedbackEvent.sliderThresholdReached);
+  }
+
+  void _emitDragUpdateHaptic({required bool thresholdCrossed}) {
+    if (widget.step > 0) {
+      // Stepped sliders only signal actual step transitions; updates that stay
+      // on the same snapped value must not emit drag haptics.
+      if (thresholdCrossed) {
+        _emitThresholdHaptic();
+      }
+      return;
+    }
+    _tryEmitDragHaptic(LdFeedbackEvent.sliderDrag);
+  }
+
   /// Anchor value at the start of a low-handle drag.
   double? _lowDragAnchorValue;
 
@@ -431,7 +475,7 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onDragStart(DragStartDetails details) {
     if (widget.disabled) return;
-    HapticFeedback.mediumImpact();
+    _emitFeedback(LdFeedbackEvent.sliderStart);
     setState(() {
       _isDragging = true;
       _prevStepIndex = widget.step > 0 ? (_clampedValue / widget.step).round() : null;
@@ -457,14 +501,16 @@ class _LdSliderState extends State<LdSlider> {
     final raw = _fractionToValue(fraction, widget.min, widget.max);
     final snapped = _snapToStep(raw, widget.min, widget.max, widget.step);
 
-    // Haptics on step change
+    // Haptics on step change (threshold transition), otherwise throttled drag
+    var thresholdCrossed = false;
     if (widget.step > 0) {
       final currentStepIndex = (snapped / widget.step).round();
       if (_prevStepIndex != null && currentStepIndex != _prevStepIndex) {
-        LdHaptics.vibrate(HapticsType.selection);
+        thresholdCrossed = true;
       }
       _prevStepIndex = currentStepIndex;
     }
+    _emitDragUpdateHaptic(thresholdCrossed: thresholdCrossed);
 
     if (snapped != widget.value) {
       widget.onChanged!(snapped);
@@ -473,6 +519,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onDragEnd(DragEndDetails details) {
     if (!mounted) return;
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDragging = false;
       _prevStepIndex = null;
@@ -484,7 +533,7 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onLowDragStart(DragStartDetails details) {
     if (widget.disabled) return;
-    HapticFeedback.mediumImpact();
+    _emitFeedback(LdFeedbackEvent.sliderStart);
     setState(() {
       _isDraggingLow = true;
       _lowDragAnchorValue = _clampedLow;
@@ -518,13 +567,15 @@ class _LdSliderState extends State<LdSlider> {
     final snapped = _snapToStep(clamped, widget.min, ceiling, widget.step);
 
     // Haptics
+    var thresholdCrossed = false;
     if (widget.step > 0) {
       final currentStepIndex = (snapped / widget.step).round();
       if (_prevLowStepIndex != null && currentStepIndex != _prevLowStepIndex) {
-        LdHaptics.vibrate(HapticsType.selection);
+        thresholdCrossed = true;
       }
       _prevLowStepIndex = currentStepIndex;
     }
+    _emitDragUpdateHaptic(thresholdCrossed: thresholdCrossed);
 
     if (snapped != widget.lowValue) {
       widget.onRangeChanged!(snapped, widget.highValue!);
@@ -533,6 +584,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onLowDragEnd(DragEndDetails details) {
     if (!mounted) return;
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingLow = false;
       _prevLowStepIndex = null;
@@ -544,7 +598,7 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onHighDragStart(DragStartDetails details) {
     if (widget.disabled) return;
-    HapticFeedback.mediumImpact();
+    _emitFeedback(LdFeedbackEvent.sliderStart);
     setState(() {
       _isDraggingHigh = true;
       _highDragAnchorValue = _clampedHigh;
@@ -577,13 +631,15 @@ class _LdSliderState extends State<LdSlider> {
     final snapped = _snapToStep(clamped, floor, widget.max, widget.step);
 
     // Haptics
+    var thresholdCrossed = false;
     if (widget.step > 0) {
       final currentStepIndex = (snapped / widget.step).round();
       if (_prevHighStepIndex != null && currentStepIndex != _prevHighStepIndex) {
-        LdHaptics.vibrate(HapticsType.selection);
+        thresholdCrossed = true;
       }
       _prevHighStepIndex = currentStepIndex;
     }
+    _emitDragUpdateHaptic(thresholdCrossed: thresholdCrossed);
 
     if (snapped != widget.highValue) {
       widget.onRangeChanged!(widget.lowValue!, snapped);
@@ -592,6 +648,9 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onHighDragEnd(DragEndDetails details) {
     if (!mounted) return;
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingHigh = false;
       _prevHighStepIndex = null;
@@ -605,12 +664,14 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onRangeDragStart(DragStartDetails details) {
     if (widget.disabled) return;
-    HapticFeedback.mediumImpact();
+    _emitFeedback(LdFeedbackEvent.sliderStart);
     setState(() {
       _isDraggingRange = true;
       _rangeDragAnchorLow = _clampedLow;
       _rangeDragAnchorHigh = _clampedHigh;
       _rangeDragStartGlobal = details.globalPosition;
+      _prevRangeLowStepIndex = widget.step > 0 ? (_clampedLow / widget.step).round() : null;
+      _prevRangeHighStepIndex = widget.step > 0 ? (_clampedHigh / widget.step).round() : null;
     });
   }
 
@@ -628,8 +689,7 @@ class _LdSliderState extends State<LdSlider> {
     final double totalPixelDelta;
     if (_isVertical) {
       // Inverted: drag up (current.dy < start.dy) increases value.
-      totalPixelDelta =
-          _rangeDragStartGlobal!.dy - details.globalPosition.dy;
+      totalPixelDelta = _rangeDragStartGlobal!.dy - details.globalPosition.dy;
     } else {
       totalPixelDelta = details.globalPosition.dx - _rangeDragStartGlobal!.dx;
     }
@@ -659,6 +719,19 @@ class _LdSliderState extends State<LdSlider> {
       result = (low: snappedLow, high: snappedHigh);
     }
 
+    var thresholdCrossed = false;
+    if (widget.step > 0) {
+      final currentLowStepIndex = (result.low / widget.step).round();
+      final currentHighStepIndex = (result.high / widget.step).round();
+      if ((_prevRangeLowStepIndex != null && currentLowStepIndex != _prevRangeLowStepIndex) ||
+          (_prevRangeHighStepIndex != null && currentHighStepIndex != _prevRangeHighStepIndex)) {
+        thresholdCrossed = true;
+      }
+      _prevRangeLowStepIndex = currentLowStepIndex;
+      _prevRangeHighStepIndex = currentHighStepIndex;
+    }
+    _emitDragUpdateHaptic(thresholdCrossed: thresholdCrossed);
+
     if (result.low != widget.lowValue || result.high != widget.highValue) {
       widget.onRangeChanged!(result.low, result.high);
     }
@@ -666,11 +739,16 @@ class _LdSliderState extends State<LdSlider> {
 
   void _onRangeDragEnd(DragEndDetails details) {
     if (!mounted) return;
+    if (!widget.disabled) {
+      _emitFeedback(LdFeedbackEvent.sliderComplete);
+    }
     setState(() {
       _isDraggingRange = false;
       _rangeDragAnchorLow = null;
       _rangeDragAnchorHigh = null;
       _rangeDragStartGlobal = null;
+      _prevRangeLowStepIndex = null;
+      _prevRangeHighStepIndex = null;
     });
     widget.onRangeChangeEnd?.call();
   }
@@ -952,7 +1030,9 @@ class _LdSliderState extends State<LdSlider> {
 
                             // Fill drag overlay (allowRangeDrag, vertical)
                             // Rendered BEFORE handles so handles are above in Z-order.
-                            if (widget.allowRangeDrag && !widget.disabled && fillHitHeight > 0)
+                            if (widget.allowRangeDrag &&
+                                (!widget.disabled || _isDraggingLow || _isDraggingHigh || _isDraggingRange) &&
+                                fillHitHeight > 0)
                               Positioned(
                                 top: fillHitTop,
                                 height: fillHitHeight,
@@ -1092,7 +1172,9 @@ class _LdSliderState extends State<LdSlider> {
 
                             // Fill drag overlay (allowRangeDrag, horizontal)
                             // Rendered BEFORE handles so handles are above in Z-order.
-                            if (widget.allowRangeDrag && !widget.disabled && fillHitWidth > 0)
+                            if (widget.allowRangeDrag &&
+                                (!widget.disabled || _isDraggingLow || _isDraggingHigh || _isDraggingRange) &&
+                                fillHitWidth > 0)
                               Positioned(
                                 left: fillHitLeft,
                                 width: fillHitWidth,

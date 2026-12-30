@@ -54,3 +54,6 @@ version_output.json
 # API snapshot — generated on demand by `melos run generate_api`, not committed
 packages/liquid_flutter/api_guard/api.json
 apps/example/.api_guard/
+
+# Local OpenCode project config
+opencode.jsonc
