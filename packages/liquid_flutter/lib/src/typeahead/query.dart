@@ -209,6 +209,11 @@ class LdQuery {
   /// whitespace, quotes, or backslashes.
   String serialize() => serializeTokens(tokens);
 
+  /// Serializes one raw Qualifier Value, quoting it only when needed.
+  static String serializeValue(String rawValue) {
+    return _requiresQuoting(rawValue) ? '"${_escapeValue(rawValue)}"' : rawValue;
+  }
+
   /// Serializes [tokens] to canonical flat Query text joined by single spaces.
   static String serializeTokens(Iterable<LdQueryToken> tokens) {
     return tokens.map(_serializeToken).join(' ');
@@ -225,7 +230,7 @@ class LdQuery {
       case LdQueryTokenKind.qualifier:
         final key = token.qualifierId ?? '';
         final rawValue = token.rawValue ?? '';
-        final value = _requiresQuoting(rawValue) ? '"${_escapeValue(rawValue)}"' : rawValue;
+        final value = serializeValue(rawValue);
         return '${token.isNegated ? '-' : ''}$key:$value';
     }
   }

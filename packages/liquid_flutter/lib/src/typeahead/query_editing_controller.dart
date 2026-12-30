@@ -61,9 +61,32 @@ class LdQueryEditingController extends TextEditingController {
       if (identical(left, right)) continue;
       if (left.id != right.id) return false;
       if (left.valueParser != right.valueParser) return false;
+      if (left.valueFormatter != right.valueFormatter) return false;
+      if (left.label != right.label) return false;
+      if (left.description != right.description) return false;
+      if (left.icon != right.icon) return false;
+      if (left.hint != right.hint) return false;
+      if (left.multiple != right.multiple) return false;
       if (left.aliases.length != right.aliases.length) return false;
       for (var j = 0; j < left.aliases.length; j++) {
         if (left.aliases[j] != right.aliases[j]) return false;
+      }
+      if (left.valueSuggestions.length != right.valueSuggestions.length) {
+        return false;
+      }
+      for (var j = 0; j < left.valueSuggestions.length; j++) {
+        final leftSuggestion = left.valueSuggestions[j];
+        final rightSuggestion = right.valueSuggestions[j];
+        if (identical(leftSuggestion, rightSuggestion)) continue;
+        if (leftSuggestion.title != rightSuggestion.title ||
+            leftSuggestion.subtitle != rightSuggestion.subtitle ||
+            leftSuggestion.leading != rightSuggestion.leading ||
+            leftSuggestion.trailing != rightSuggestion.trailing ||
+            leftSuggestion.value != rightSuggestion.value ||
+            leftSuggestion.filterText != rightSuggestion.filterText ||
+            leftSuggestion.rowBuilder != rightSuggestion.rowBuilder) {
+          return false;
+        }
       }
     }
     return true;

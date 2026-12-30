@@ -1,0 +1,324 @@
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:liquid_flutter/liquid_flutter.dart';
+
+/// Flattens [groups] into their Suggestions in display order.
+List<LdTypeaheadSuggestion> ldFlattenTypeaheadSuggestions(
+  Iterable<LdTypeaheadSuggestionGroup> groups,
+) {
+  return [
+    for (final group in groups) ...group.suggestions,
+  ];
+}
+
+/// The rich Suggestion Menu for a Typeahead.
+///
+/// Renders titled [LdTypeaheadSuggestionGroup]s with optional hint headers and
+/// rich [LdTypeaheadSuggestion] rows inside the shared [LdSuggestionMenu]
+/// surface. Each Suggestion supports a leading widget, title, subtitle,
+/// trailing widget (such as a badge), and a custom row builder. The highlighted
+/// Suggestion is scrolled into view whenever [highlightedIndex] changes.
+class LdTypeaheadMenu extends StatefulWidget {
+  const LdTypeaheadMenu({
+    super.key,
+    required this.groups,
+    required this.highlightedIndex,
+    required this.onSuggestionAccepted,
+    this.onClose,
+    this.onSuggestionHighlighted,
+    this.maxHeight = LdSuggestionMenu.defaultMaxHeight,
+    this.padding = EdgeInsets.zero,
+  });
+
+  /// Groups to render, in order.
+  final List<LdTypeaheadSuggestionGroup> groups;
+
+  /// Flat index of the highlighted Suggestion across [groups].
+  final int highlightedIndex;
+
+  /// Called when a Suggestion is tapped, activated, or accepted.
+  final ValueChanged<LdTypeaheadSuggestion> onSuggestionAccepted;
+
+  /// Called when the user requests closing the menu via semantics.
+  final VoidCallback? onClose;
+
+  /// Called when the pointer hovers a Suggestion.
+  final ValueChanged<int>? onSuggestionHighlighted;
+
+  /// Maximum menu height.
+  final double maxHeight;
+
+  /// Padding around the menu content.
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<LdTypeaheadMenu> createState() => _LdTypeaheadMenuState();
+}
+
+class _LdTypeaheadMenuState extends State<LdTypeaheadMenu> {
+  final Map<int, GlobalKey> _rowKeys = {};
+  int _previousHighlightedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _previousHighlightedIndex = widget.highlightedIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant LdTypeaheadMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previous = _previousHighlightedIndex;
+    _previousHighlightedIndex = widget.highlightedIndex;
+    if (previous != widget.highlightedIndex || oldWidget.groups != widget.groups) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _ensureHighlightedVisible(
+          movingForward: widget.highlightedIndex >= previous,
+        );
+      });
+    }
+  }
+
+  GlobalKey _rowKey(int index) => _rowKeys.putIfAbsent(index, GlobalKey.new);
+
+  void _ensureHighlightedVisible({required bool movingForward}) {
+    final context = _rowKeys[widget.highlightedIndex]?.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: Duration.zero,
+      alignmentPolicy: movingForward
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+          : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalSuggestions = ldFlattenTypeaheadSuggestions(widget.groups).length;
+    // Drop stale keys when the suggestion list shrinks.
+    _rowKeys.removeWhere((index, _) => index >= totalSuggestions);
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Suggestions',
+      hint: 'Use arrow keys to navigate, Enter to accept, Escape to close',
+      onDismiss: widget.onClose,
+      customSemanticsActions: widget.onClose == null
+          ? null
+          : {
+              const CustomSemanticsAction(label: 'Close suggestions'):
+                  widget.onClose!,
+            },
+      child: LdSuggestionMenu(
+        maxHeight: widget.maxHeight,
+        padding: widget.padding,
+        child: SingleChildScrollView(
+          primary: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _buildGroupChildren(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildGroupChildren(BuildContext context) {
+    final children = <Widget>[];
+    var flatIndex = 0;
+    for (var groupIndex = 0; groupIndex < widget.groups.length; groupIndex++) {
+      final group = widget.groups[groupIndex];
+      final groupChildren = <Widget>[
+        ExcludeSemantics(child: _GroupHeader(group: group)),
+      ];
+      for (final suggestion in group.suggestions) {
+        final index = flatIndex++;
+        final isHighlighted = index == widget.highlightedIndex;
+        groupChildren.add(
+          KeyedSubtree(
+            key: _rowKey(index),
+            child: _SuggestionRow(
+              suggestion: suggestion,
+              isHighlighted: isHighlighted,
+              onAccept: () => widget.onSuggestionAccepted(suggestion),
+              onHighlighted: widget.onSuggestionHighlighted == null
+                  ? null
+                  : () => widget.onSuggestionHighlighted!(index),
+            ),
+          ),
+        );
+      }
+      children.add(
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          header: true,
+          label: group.title,
+          hint: group.hint,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: groupChildren,
+          ),
+        ),
+      );
+    }
+    return children;
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.group});
+
+  final LdTypeaheadSuggestionGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    final padding = theme.paddingSize(size: LdSize.m);
+    final hint = group.hint;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding,
+        theme.paddingSize(size: LdSize.s) / 2,
+        padding,
+        theme.paddingSize(size: LdSize.xs) / 2,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LdText.ls(
+            group.title,
+            color: theme.textMuted,
+          ),
+          if (hint != null) ...[
+            ldSpacerXS,
+            LdText.ps(
+              hint,
+              color: theme.textMuted,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.suggestion,
+    required this.isHighlighted,
+    required this.onAccept,
+    this.onHighlighted,
+  });
+
+  final LdTypeaheadSuggestion suggestion;
+  final bool isHighlighted;
+  final VoidCallback onAccept;
+  final VoidCallback? onHighlighted;
+
+  String get _semanticsLabel {
+    final subtitle = suggestion.subtitle;
+    return subtitle == null ? suggestion.title : '${suggestion.title}, $subtitle';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = LdTheme.of(context, listen: true);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: isHighlighted,
+      liveRegion: isHighlighted,
+      label: _semanticsLabel,
+      hint: 'Press Enter to accept, Escape to close',
+      onTap: onAccept,
+      child: ExcludeSemantics(
+        child: ExcludeFocus(
+          child: LdTouchableSurface(
+            noFocusOnTap: true,
+            active: isHighlighted,
+            onPressed: onAccept,
+            onHover: (hovering) {
+              if (hovering) onHighlighted?.call();
+            },
+            builder: (context, status, _) {
+              final colors = neutralGhostColor(theme, status);
+              final rowContent = suggestion.rowBuilder?.call(
+                    context,
+                    suggestion,
+                    isHighlighted,
+                  ) ??
+                  _buildDefaultContent(theme, colors);
+              return Container(
+                color: colors.surface,
+                padding: theme.balPad(LdSize.m),
+                child: rowContent,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultContent(LdTheme theme, LdColorBundle colors) {
+    final leading = suggestion.leading;
+    final trailing = suggestion.trailing;
+    final subtitle = suggestion.subtitle;
+    final iconTheme = IconThemeData(
+      color: colors.icon,
+      size: theme.labelSize(LdSize.l),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (leading != null) ...[
+          IconTheme(data: iconTheme, child: leading),
+          ldSpacerM,
+        ],
+        Flexible(
+          fit: FlexFit.tight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                suggestion.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ldBuildTextStyle(
+                  theme,
+                  LdTextType.label,
+                  LdSize.m,
+                  color: colors.text,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ldBuildTextStyle(
+                    theme,
+                    LdTextType.paragraph,
+                    LdSize.s,
+                    color: theme.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          ldSpacerM,
+          IconTheme(data: iconTheme, child: trailing),
+        ],
+      ],
+    );
+  }
+}
