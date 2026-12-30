@@ -41,38 +41,6 @@ class HomeDemosSection extends StatelessWidget {
               },
               child: const Text('Widget Gallery'),
             ),
-            LdButton(
-              mode: LdButtonMode.outline,
-              trailing: const Icon(LucideIcons.arrowRight),
-              onPressed: () {
-                context.go('/typeahead/issue-filter');
-              },
-              child: const Text('Issue Filter Typeahead'),
-            ),
-            LdButton(
-              mode: LdButtonMode.outline,
-              trailing: const Icon(LucideIcons.arrowRight),
-              onPressed: () {
-                context.go('/typeahead/mention');
-              },
-              child: const Text('Mention Typeahead'),
-            ),
-            LdButton(
-              mode: LdButtonMode.outline,
-              trailing: const Icon(LucideIcons.arrowRight),
-              onPressed: () {
-                context.go('/typeahead/markdown-mention');
-              },
-              child: const Text('Markdown Mention Typeahead'),
-            ),
-            LdButton(
-              mode: LdButtonMode.outline,
-              trailing: const Icon(LucideIcons.arrowRight),
-              onPressed: () {
-                context.go('/typeahead/mobile-keyboard');
-              },
-              child: const Text('Mobile Keyboard Typeahead'),
-            ),
           ],
         ),
         const LdDivider(),

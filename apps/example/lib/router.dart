@@ -51,10 +51,6 @@ import 'package:liquid/demos/task_demo/repository.dart';
 import 'package:liquid/demos/task_demo/task.dart';
 import 'package:liquid/demos/task_demo/task_demo.dart';
 import 'package:liquid/demos/theme.dart';
-import 'package:liquid/demos/typeahead/issue_filter_demo.dart';
-import 'package:liquid/demos/typeahead/markdown_mention_demo.dart';
-import 'package:liquid/demos/typeahead/mention_demo.dart';
-import 'package:liquid/demos/typeahead/mobile_keyboard_demo.dart';
 import 'package:liquid/demos/typography_documentation.dart';
 import 'package:liquid/home.dart';
 import 'package:liquid/log/log_demo.dart';
@@ -78,6 +74,7 @@ import 'components/form_elements/checkbox.dart';
 
 import 'components/form_elements/input.dart';
 import 'components/form_elements/input_group.dart';
+import 'components/form_elements/typeahead.dart';
 
 import 'components/interaction/breadcrumb.dart';
 import 'components/layout/accordion.dart';
@@ -210,26 +207,6 @@ class AppRouter {
             path: "/material",
             pageBuilder: (context, state) =>
                 NoTransitionPage<void>(key: state.pageKey, child: const MaterialDocumentation()),
-          ),
-          GoRoute(
-            path: "/typeahead/issue-filter",
-            pageBuilder: (context, state) =>
-                NoTransitionPage<void>(key: state.pageKey, child: const IssueFilterDemo()),
-          ),
-          GoRoute(
-            path: "/typeahead/mention",
-            pageBuilder: (context, state) =>
-                NoTransitionPage<void>(key: state.pageKey, child: const MentionDemo()),
-          ),
-          GoRoute(
-            path: "/typeahead/markdown-mention",
-            pageBuilder: (context, state) =>
-                NoTransitionPage<void>(key: state.pageKey, child: const MarkdownMentionDemo()),
-          ),
-          GoRoute(
-            path: "/typeahead/mobile-keyboard",
-            pageBuilder: (context, state) =>
-                NoTransitionPage<void>(key: state.pageKey, child: const MobileKeyboardDemo()),
           ),
           GoRoute(
             path: "/patterns/monkey",
@@ -399,7 +376,8 @@ class AppRouter {
           ),
           GoRoute(
             path: "/components/tooltip",
-            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
           ),
           GoRoute(
             path: "/components/avatar",
@@ -428,6 +406,10 @@ class AppRouter {
           GoRoute(
             path: "/components/input-group",
             pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const InputGroupDemo()),
+          ),
+          GoRoute(
+            path: "/components/typeahead",
+            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const TypeaheadDemo()),
           ),
           GoRoute(
             path: "/components/spring",

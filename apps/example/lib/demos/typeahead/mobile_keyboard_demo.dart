@@ -11,10 +11,14 @@ import 'package:material_ui/material_ui.dart';
 /// "Tagging friends..." hint header, about four scrollable rows, and rich
 /// `LdListItem`-consistent rows.
 class MobileKeyboardDemo extends StatefulWidget {
-  const MobileKeyboardDemo({super.key, this.fixture});
+  const MobileKeyboardDemo({super.key, this.fixture, this.embedded = false});
 
   /// Fixture used for mention Triggers and mention lookup.
   final MobileKeyboardFixture? fixture;
+
+  /// Whether to render only the example content for embedding in a component
+  /// page instead of a full scaffold body with its own heading.
+  final bool embedded;
 
   @override
   State<MobileKeyboardDemo> createState() => _MobileKeyboardDemoState();
@@ -52,6 +56,63 @@ class _MobileKeyboardDemoState extends State<MobileKeyboardDemo> {
       child: Builder(
         builder: (context) {
           final theme = LdTheme.of(context);
+          final examples = <Widget>[
+            LdTypeahead(
+              key: const ValueKey('mobileKeyboardTypeahead'),
+              controller: _controller,
+              triggers: _fixture.triggers,
+              keyboardHintHeader: MobileKeyboardFixture.hintHeader,
+              label: 'Tag friends',
+              hint: 'Try @sam or @ada',
+              leading: const Icon(LucideIcons.atSign),
+              showClear: true,
+              onChanged: (text, query) {
+                setState(() => _query = query);
+              },
+              onCleared: () {
+                setState(() => _query = _controller.query);
+              },
+            ),
+            LdCard(
+              padding: theme.pad(size: LdSize.m),
+              child: LdAutoSpace(
+                children: [
+                  LdText.caption('Canonical query'),
+                  LdText.p(
+                    canonicalQuery.isEmpty ? '(empty)' : canonicalQuery,
+                    key: const ValueKey('mobileKeyboardCanonicalQuery'),
+                  ),
+                  if (_query.tokens.isNotEmpty)
+                    Wrap(
+                      key: const ValueKey('mobileKeyboardParsedTokens'),
+                      spacing: theme.paddingSize(size: LdSize.s),
+                      runSpacing: theme.paddingSize(size: LdSize.s),
+                      children: [for (final token in _query.tokens) LdTag(child: Text(_tokenSummary(token)))],
+                    )
+                  else
+                    LdMute(child: LdText.ps('No parsed tokens')),
+                ],
+              ),
+            ),
+            if (friends.isNotEmpty) ...[
+              LdText.caption('Tagged friends'),
+              LdCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final friend in friends)
+                      LdListItem(
+                        key: ValueKey('mobileKeyboardFriend-${friend.id}'),
+                        title: Text(friend.name),
+                        subtitle: Text('@${friend.handle} · ${friend.role}'),
+                        leading: LdAvatar(circular: true, size: LdSize.s, child: Text(friend.initials)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ];
+          if (widget.embedded) return LdAutoSpace(children: examples);
           return LdScaffoldBody(
             addContainer: true,
             children: [
@@ -63,67 +124,7 @@ class _MobileKeyboardDemoState extends State<MobileKeyboardDemo> {
                 'tall while scrolling, keeps the keyboard open, and supports '
                 'Arrow/Tab navigation with Enter to accept and Escape to close.',
               ),
-              LdTypeahead(
-                key: const ValueKey('mobileKeyboardTypeahead'),
-                controller: _controller,
-                triggers: _fixture.triggers,
-                keyboardHintHeader: MobileKeyboardFixture.hintHeader,
-                label: 'Tag friends',
-                hint: 'Try @sam or @ada',
-                leading: const Icon(LucideIcons.atSign),
-                showClear: true,
-                onChanged: (text, query) {
-                  setState(() => _query = query);
-                },
-                onCleared: () {
-                  setState(() => _query = _controller.query);
-                },
-              ),
-              LdCard(
-                padding: theme.pad(size: LdSize.m),
-                child: LdAutoSpace(
-                  children: [
-                    LdText.caption('Canonical query'),
-                    LdText.p(
-                      canonicalQuery.isEmpty ? '(empty)' : canonicalQuery,
-                      key: const ValueKey('mobileKeyboardCanonicalQuery'),
-                    ),
-                    if (_query.tokens.isNotEmpty)
-                      Wrap(
-                        key: const ValueKey('mobileKeyboardParsedTokens'),
-                        spacing: theme.paddingSize(size: LdSize.s),
-                        runSpacing: theme.paddingSize(size: LdSize.s),
-                        children: [
-                          for (final token in _query.tokens)
-                            LdTag(child: Text(_tokenSummary(token))),
-                        ],
-                      )
-                    else
-                      LdMute(child: LdText.ps('No parsed tokens')),
-                  ],
-                ),
-              ),
-              if (friends.isNotEmpty) ...[
-                LdText.caption('Tagged friends'),
-                LdCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final friend in friends)
-                        LdListItem(
-                          key: ValueKey('mobileKeyboardFriend-${friend.id}'),
-                          title: Text(friend.name),
-                          subtitle: Text('@${friend.handle} · ${friend.role}'),
-                          leading: LdAvatar(
-                            circular: true,
-                            size: LdSize.s,
-                            child: Text(friend.initials),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+              ...examples,
             ],
           );
         },
@@ -136,8 +137,7 @@ class _MobileKeyboardDemoState extends State<MobileKeyboardDemo> {
     return switch (token.kind) {
       LdQueryTokenKind.freeText =>
         '$negation${token.raw.startsWith('-') ? token.raw.substring(1) : token.raw} (free text)',
-      LdQueryTokenKind.qualifier =>
-        '$negation${token.qualifierId}:${token.rawValue ?? ''} (qualifier)',
+      LdQueryTokenKind.qualifier => '$negation${token.qualifierId}:${token.rawValue ?? ''} (qualifier)',
       LdQueryTokenKind.triggerMention => '${token.raw} (trigger mention)',
     };
   }

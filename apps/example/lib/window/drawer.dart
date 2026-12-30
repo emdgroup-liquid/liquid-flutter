@@ -57,6 +57,7 @@ const components = [
   _Component("Recurrence Picker", "/components/recurrence-picker", LucideIcons.repeat, ComponentCategory.formElements),
   _Component("Input", "/components/input", LucideIcons.textCursorInput, ComponentCategory.formElements),
   _Component("Input Group", "/components/input-group", LucideIcons.unfoldHorizontal, ComponentCategory.formElements),
+  _Component("Typeahead", "/components/typeahead", LucideIcons.atSign, ComponentCategory.formElements),
   _Component("Radio", "/components/radio", LucideIcons.circle, ComponentCategory.formElements),
   _Component("Select", "/components/select", LucideIcons.arrowDown, ComponentCategory.formElements),
   _Component(
