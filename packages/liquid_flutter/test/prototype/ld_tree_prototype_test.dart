@@ -25,7 +25,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _outDir = '../../docs/prototypes/ld-tree';
-const int _maxIndentDepth = 6;
+const int _indentCompressionDepth = 4;
+
+/// Horizontal offset of a row's chevron slot from the content edge.
+///
+/// Levels 0..4 use the full indent step; deeper levels are compressed to half a
+/// step so deep trees keep moving right without eating the whole pane.
+double _indentOffset(int depth, _Density density) {
+  if (depth <= _indentCompressionDepth) {
+    return depth * density.indentStep;
+  }
+  return _indentCompressionDepth * density.indentStep +
+      (depth - _indentCompressionDepth) * density.compressedIndentStep;
+}
 
 Future<void> _capture(
   WidgetTester tester, {
@@ -353,6 +365,7 @@ class _Density {
     required this.rowHeight,
     required this.subtitleRowHeight,
     required this.indentStep,
+    required this.compressedIndentStep,
     required this.edgeInset,
     required this.iconSize,
     required this.chevronSize,
@@ -364,6 +377,7 @@ class _Density {
   final double rowHeight;
   final double subtitleRowHeight;
   final double indentStep;
+  final double compressedIndentStep;
   final double edgeInset;
   final double iconSize;
   final double chevronSize;
@@ -380,6 +394,7 @@ class _Density {
         rowHeight: 44,
         subtitleRowHeight: 56,
         indentStep: 24,
+        compressedIndentStep: 12,
         edgeInset: 12,
         iconSize: 20,
         chevronSize: 18,
@@ -392,6 +407,7 @@ class _Density {
       rowHeight: 32,
       subtitleRowHeight: 44,
       indentStep: 20,
+      compressedIndentStep: 10,
       edgeInset: 8,
       iconSize: 16,
       chevronSize: 16,
@@ -495,8 +511,6 @@ class _ProtoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final density = _Density.of(theme);
-    final visualDepth = min(spec.depth, _maxIndentDepth);
-    final guideCount = min(spec.depth, _maxIndentDepth);
     final height = spec.subtitle != null ? density.subtitleRowHeight : density.rowHeight;
 
     final colors = _resolveColors(theme, density);
@@ -511,9 +525,9 @@ class _ProtoRow extends StatelessWidget {
             Positioned.fill(
               child: DecoratedBox(decoration: decoration),
             ),
-          for (var k = 0; k < guideCount; k++)
+          for (var k = 0; k < spec.depth; k++)
             Positioned(
-              left: density.edgeInset + k * density.indentStep + density.indentStep / 2 - 0.5,
+              left: density.edgeInset + _indentOffset(k, density) + density.indentStep / 2 - 0.5,
               top: 0,
               bottom: 0,
               width: 1,
@@ -522,7 +536,7 @@ class _ProtoRow extends StatelessWidget {
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(
-                left: density.edgeInset + visualDepth * density.indentStep,
+                left: density.edgeInset + _indentOffset(spec.depth, density),
                 right: density.edgeInset,
               ),
               child: Row(
@@ -531,11 +545,7 @@ class _ProtoRow extends StatelessWidget {
                     width: density.indentStep,
                     child: Center(child: _Chevron(spec: spec, colors: colors, density: density)),
                   ),
-                  if (spec.depth > _maxIndentDepth) ...[
-                    _DepthOverflowChip(count: spec.depth - _maxIndentDepth),
-                    SizedBox(width: density.gapAfterChevron),
-                  ] else
-                    SizedBox(width: density.gapAfterChevron),
+                  SizedBox(width: density.gapAfterChevron),
                   if (spec.leading != null) ...[
                     spec.leading!,
                     SizedBox(width: density.gapLeadingLabel),
@@ -618,37 +628,34 @@ class _ProtoRow extends StatelessWidget {
 
   _RowColors _resolveColors(LdTheme theme, _Density density) {
     if (spec.disabled) {
-      final muted = theme.textMuted.withAlpha(170);
+      final muted = theme.neutralShade(5);
       return _RowColors(
         label: muted,
-        icon: muted.withAlpha(155),
-        chevron: muted.withAlpha(135),
-        muted: muted.withAlpha(190),
+        icon: muted,
+        chevron: muted,
+        muted: muted,
         selected: false,
       );
     }
-    if (spec.selected) {
-      final status = LdTouchableStatus(active: true, hovering: spec.hovered, onSurface: true);
-      final bundle = ghostColor(theme.primary, theme, status);
-      return _RowColors(
-        label: bundle.text,
-        icon: bundle.icon,
-        chevron: bundle.icon,
-        muted: bundle.text.withAlpha(190),
-        selected: true,
-      );
-    }
+    // Mirrors LdListItem: label, leading and trailing icons stay theme.text;
+    // only the row surface reacts to hover/active/focus (neutralGhostColor).
+    final highlighted = spec.hovered || spec.focused || spec.pressed || spec.selected;
     return _RowColors(
       label: theme.text,
-      icon: spec.hovered || spec.focused || spec.pressed ? theme.text : theme.textMuted,
-      chevron: spec.hovered || spec.focused || spec.pressed ? theme.text : theme.textMuted,
+      icon: theme.text,
+      chevron: highlighted ? theme.text : theme.textMuted,
       muted: theme.textMuted,
-      selected: false,
+      selected: spec.selected,
     );
   }
 
   BoxDecoration? _resolveDecoration(LdTheme theme, _RowColors colors) {
-    if (spec.disabled) return null;
+    if (spec.disabled) {
+      return BoxDecoration(
+        color: theme.neutralShade(1).withAlpha(23),
+        borderRadius: theme.radius(LdSize.s),
+      );
+    }
     if (spec.dragging) {
       return BoxDecoration(
         color: theme.surface,
@@ -663,50 +670,29 @@ class _ProtoRow extends StatelessWidget {
         border: Border.all(color: theme.primaryColor, width: 2),
       );
     }
-    if (spec.selected) {
-      final status = LdTouchableStatus(active: true, hovering: spec.hovered, onSurface: true);
-      final bundle = ghostColor(theme.primary, theme, status);
-      return BoxDecoration(
-        color: bundle.surface,
-        borderRadius: theme.radius(LdSize.s),
-        border: Border.all(
-          color: spec.focused ? theme.primaryColor : bundle.border,
-          width: spec.focused ? 2 : theme.borderWidth,
-        ),
-      );
-    }
-    if (spec.focused) {
-      final bundle = neutralGhostColor(
-        theme,
-        LdTouchableStatus(focus: true, onSurface: true),
-      );
-      return BoxDecoration(
-        color: bundle.surface,
-        borderRadius: theme.radius(LdSize.s),
-        border: Border.all(color: theme.primaryColor, width: 2),
-      );
-    }
-    if (spec.pressed) {
-      final bundle = neutralGhostColor(
-        theme,
-        LdTouchableStatus(pressed: true, onSurface: true),
-      );
-      return BoxDecoration(
-        color: bundle.surface,
-        borderRadius: theme.radius(LdSize.s),
-      );
-    }
-    if (spec.hovered) {
-      final bundle = neutralGhostColor(
-        theme,
-        LdTouchableStatus(hovering: true, onSurface: true),
-      );
-      return BoxDecoration(
-        color: bundle.surface,
-        borderRadius: theme.radius(LdSize.s),
-      );
-    }
-    return null;
+
+    // Copy LdListItem exactly: hand the state to neutralGhostColor.
+    // Precedence in neutralGhostColor: focus/pressed -> active -> hovering -> idle.
+    final status = LdTouchableStatus(
+      active: spec.selected,
+      hovering: spec.hovered,
+      focus: spec.focused,
+      pressed: spec.pressed,
+      disabled: false,
+      isOdd: false,
+      onSurface: true,
+    );
+    final bundle = neutralGhostColor(theme, status);
+    final hasSurface = spec.selected || spec.hovered || spec.pressed || spec.focused;
+    if (!hasSurface) return null;
+    return BoxDecoration(
+      color: bundle.surface,
+      borderRadius: theme.radius(LdSize.s),
+      border: Border.all(
+        color: spec.focused ? theme.primaryColor : bundle.border,
+        width: spec.focused ? 2 : theme.borderWidth,
+      ),
+    );
   }
 }
 
@@ -741,35 +727,6 @@ class _Chevron extends StatelessWidget {
           color: spec.disabled ? colors.chevron : theme.errorColor,
         ),
     };
-  }
-}
-
-class _DepthOverflowChip extends StatelessWidget {
-  const _DepthOverflowChip({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = LdTheme.of(context, listen: true);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(
-        color: theme.neutralShade(2),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: theme.border, width: 1),
-      ),
-      child: Text(
-        '+$count',
-        style: ldBuildTextStyle(
-          theme,
-          LdTextType.label,
-          LdSize.xs,
-          color: theme.textMuted,
-          lineHeight: 1,
-        ),
-      ),
-    );
   }
 }
 
@@ -817,7 +774,7 @@ class _TrailingView extends StatelessWidget {
       _TrailingKind.icon => Icon(
           trailing.icon,
           size: density.iconSize,
-          color: colors.muted,
+          color: colors.icon,
         ),
       _TrailingKind.handle => SizedBox(
           width: density.iconSize + 8,
@@ -831,12 +788,12 @@ class _TrailingView extends StatelessWidget {
       _TrailingKind.check => Icon(
           LucideIcons.check,
           size: density.iconSize,
-          color: colors.selected ? colors.icon : theme.primaryColor,
+          color: theme.primaryColor,
         ),
       _TrailingKind.badge => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            color: colors.selected ? theme.primaryColor.withAlpha(32) : theme.neutralShade(2),
+            color: theme.neutralShade(2),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -845,7 +802,7 @@ class _TrailingView extends StatelessWidget {
               theme,
               LdTextType.label,
               LdSize.s,
-              color: colors.selected ? colors.label : theme.textMuted,
+              color: theme.textMuted,
               lineHeight: 1,
             ),
           ),
@@ -875,14 +832,12 @@ class _StatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LdTheme.of(context, listen: true);
     final density = _Density.of(theme);
-    final visualDepth = min(depth, _maxIndentDepth);
-    final guideCount = min(depth, _maxIndentDepth);
     final height = switch (kind) {
       _StatusKind.error => density.comfortable ? 48.0 : 36.0,
       _StatusKind.loading => density.statusHeight,
       _StatusKind.empty => density.statusHeight,
     };
-    final contentLeft = density.edgeInset + (visualDepth + 1) * density.indentStep;
+    final contentLeft = density.edgeInset + _indentOffset(depth, density) + density.indentStep + density.gapAfterChevron;
 
     final content = switch (kind) {
       _StatusKind.loading => Row(
@@ -943,9 +898,9 @@ class _StatusRow extends StatelessWidget {
                   ),
                 ),
               ),
-            for (var k = 0; k < guideCount; k++)
+            for (var k = 0; k < depth; k++)
               Positioned(
-                left: density.edgeInset + k * density.indentStep + density.indentStep / 2 - 0.5,
+                left: density.edgeInset + _indentOffset(k, density) + density.indentStep / 2 - 0.5,
                 top: 0,
                 bottom: 0,
                 width: 1,
@@ -982,9 +937,9 @@ class _FoundationsBoard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _Header(
-            title: 'LdTree — row anatomy, indentation & density',
+            title: 'LdTree - row anatomy, indentation & density',
             subtitle:
-                'Prototype v0.1  ·  compact / pointer density (LdThemeSize.s, desktop default)  ·  light theme  ·  rows are injected in states for inspection',
+                'Prototype v0.1  |  compact / pointer density (LdThemeSize.s, desktop default)  |  light theme  |  rows are injected in states for inspection',
             tag: '#287  ->  foundations',
           ),
           SizedBox(height: 18),
@@ -994,9 +949,9 @@ class _FoundationsBoard extends StatelessWidget {
               Expanded(
                 flex: 55,
                 child: _Panel(
-                  title: 'File tree — indentation guides, chevrons, deep nesting',
+                  title: 'File tree - indentation guides, chevrons, deep nesting',
                   subtitle:
-                      '1px guides sit at ancestor slot centres  ·  guide step = 20px  ·  visual depth capped at 6 (+N chip for deeper rows)',
+                      '1px guides sit at ancestor slot centres  |  full 20px step for the first 4 levels, then half step (10px)  |  no depth cap',
                   child: _FoundationsTree(),
                 ),
               ),
@@ -1006,13 +961,13 @@ class _FoundationsBoard extends StatelessWidget {
                 child: Column(
                   children: [
                     _SpecCard(
-                      title: 'Row metrics — compact / pointer',
+                      title: 'Row metrics - compact / pointer',
                       lines: [
                         ('Row height', '32px minimum (44px with subtitle); no row dividers'),
                         ('Outer inset', '4px left/right around the rounded row surface'),
                         ('Content padding', '8px left/right inside the row surface'),
-                        ('Radius', 'theme.radius(LdSize.s) = 8px  ·  surface only on hover/selected/focus'),
-                        ('Indent step', '20px per level (24px in comfortable/touch density)'),
+                        ('Radius', 'theme.radius(LdSize.s) = 8px  |  row surface comes from neutralGhostColor, same as LdListItem'),
+                        ('Indent step', '20px per level for depths 0-4, then 10px half step (24px / 12px comfortable); no cap'),
                         ('Slot layout', 'chevron slot 20px  ->  2px gap  ->  leading 16px  ->  8px gap  ->  label'),
                         ('Chevron', 'LucideIcons.chevronRight 16px, textMuted; rotates 90 deg when expanded'),
                         ('Leading', '16px Lucide icon or LdAvatar (24px); optional, builder-owned'),
@@ -1022,13 +977,14 @@ class _FoundationsBoard extends StatelessWidget {
                     ),
                     SizedBox(height: 12),
                     _SpecCard(
-                      title: 'Guides, depth cap & motion',
+                      title: 'Guides, indentation compression & motion',
                       lines: [
-                        ('Guide line', '1px theme.border at slot centre (edgeInset + k·step + step/2), full row height'),
-                        ('Depth cap', 'maxIndentDepth = 6 -> 6 guides max (120px) + chevron slot = 140px; deeper rows align at slot 6'),
-                        ('Overflow chip', 'small +N pill (label/xs, textMuted, neutralShade(2) fill) before the leading icon'),
+                        ('Guide line', '1px theme.border at each ancestor slot centre (edgeInset + indentOffset(k) + slot/2), full row height'),
+                        ('Compression', 'threshold depth 4, factor 0.5: offset(d) = d*step for d<=4, else 4*step + (d-4)*step/2'),
+                        ('Slot width', 'chevron slot stays 20px / 24px, so icon and hit target sizes never shrink'),
+                        ('Deep rows', 'depth 8 = 4*20 + 4*10 = 120px instead of 160px; guides stay aligned to every ancestor'),
                         ('Chevron motion', '0 to 90 deg over 150ms easeOutCubic; instant when ldDisableAnimations / reduced motion'),
-                        ('Row motion', 'none in v1 — expansion inserts/removes rows instantly (no height animation)'),
+                        ('Row motion', 'none in v1 - expansion inserts/removes rows instantly (no height animation)'),
                         ('Density switch', 'theme.themeSize == s -> compact; m/l -> comfortable: 44px rows, 24px indent, 12px inset'),
                       ],
                     ),
@@ -1168,9 +1124,9 @@ class _StatesBoard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _Header(
-            title: 'LdTree — row & branch states',
+            title: 'LdTree - row & branch states',
             subtitle:
-                'Prototype v0.1  ·  ${theme.isDark ? 'dark' : 'light'} theme  ·  compact / pointer density  ·  state colors reuse neutralGhostColor / ghostColor so the real LdTouchableSurface matches',
+                'Prototype v0.1  |  ${theme.isDark ? 'dark' : 'light'} theme  |  compact / pointer density  |  state colors reuse neutralGhostColor / ghostColor so the real LdTouchableSurface matches',
             tag: '#287  ->  states',
           ),
           const SizedBox(height: 18),
@@ -1196,7 +1152,7 @@ class _StatesBoard extends StatelessWidget {
                       ),
                       const _StateRow(
                         title: 'Hover / pointer',
-                        description: 'neutralShade(2) surface (onSurface), text + textMuted icons, handle + actions reveal.',
+                        description: 'neutralGhostColor hovering: neutralShade(2) surface; label theme.text, chevron strengthens, handle + actions reveal.',
                         spec: _RowSpec(
                           label: 'Guidelines',
                           depth: 1,
@@ -1220,7 +1176,7 @@ class _StatesBoard extends StatelessWidget {
                       ),
                       const _StateRow(
                         title: 'Selected',
-                        description: 'ghostColor(primary) active: primary-tinted surface + 1px primary border + primary text/icon.',
+                        description: 'neutralGhostColor active, same as LdListItem active: neutralShade(3) surface on light (neutralShade(-1) dark), transparent border, theme.text label/icons.',
                         spec: _RowSpec(
                           label: 'Budget.xlsx',
                           depth: 1,
@@ -1231,7 +1187,7 @@ class _StatesBoard extends StatelessWidget {
                       ),
                       const _StateRow(
                         title: 'Focus visible',
-                        description: 'neutralShade(3) surface + 2px theme.primaryColor ring; label stays theme.text.',
+                        description: 'neutralGhostColor focus: neutralShade(3) surface + 2px theme.primaryColor ring (keyboard affordance from #289); label stays theme.text.',
                         spec: _RowSpec(
                           label: 'Interviews',
                           depth: 1,
@@ -1242,7 +1198,7 @@ class _StatesBoard extends StatelessWidget {
                       ),
                       const _StateRow(
                         title: 'Selected + focus',
-                        description: 'Selected style + 2px primary ring so keyboard focus reads on top of selection.',
+                        description: 'Focus takes precedence in neutralGhostColor (neutralShade(3) + 2px primary ring); selection stays in the controller and reads on blur.',
                         spec: _RowSpec(
                           label: 'Synthesis.md',
                           depth: 1,
@@ -1253,7 +1209,7 @@ class _StatesBoard extends StatelessWidget {
                       ),
                       const _StateRow(
                         title: 'Disabled',
-                        description: 'No surface, no chevron action, textMuted @ 60%, focus/drag/drop blocked by the row widget.',
+                        description: 'neutralGhostColor disabled surface (neutralShade(1) @ 23 alpha), neutralShade(5) text/icons, no chevron action; focus/drag/drop blocked by the row widget.',
                         spec: _RowSpec(
                           label: 'Legacy export',
                           depth: 1,
@@ -1454,9 +1410,9 @@ class _UseCasesBoard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _Header(
-            title: 'LdTree — representative use cases',
+            title: 'LdTree - representative use cases',
             subtitle:
-                'Prototype v0.1  ·  ${theme.isDark ? 'dark' : 'light'} theme  ·  compact / pointer density  ·  one shared row primitive, consumer-supplied leading/trailing/builder',
+                'Prototype v0.1  |  ${theme.isDark ? 'dark' : 'light'} theme  |  compact / pointer density  |  one shared row primitive, consumer-supplied leading/trailing/builder',
             tag: '#287  ->  use cases',
           ),
           const SizedBox(height: 18),
@@ -1721,7 +1677,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Elena Rossi',
-              subtitle: 'CEO · 248 reports',
+              subtitle: 'CEO | 248 reports',
               depth: 0,
               branch: _Branch.expanded,
               leading: LdAvatar(
@@ -1736,7 +1692,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Marco Bianchi',
-              subtitle: 'VP Engineering · 4 teams',
+              subtitle: 'VP Engineering | 4 teams',
               depth: 1,
               branch: _Branch.expanded,
               leading: LdAvatar(
@@ -1765,7 +1721,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Luca Park',
-              subtitle: 'Staff Engineer · Platform',
+              subtitle: 'Staff Engineer | Platform',
               depth: 3,
               leading: LdAvatar(
                 size: LdSize.s,
@@ -1779,7 +1735,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Aisha Khan',
-              subtitle: 'Senior Engineer · Data',
+              subtitle: 'Senior Engineer | Data',
               depth: 3,
               leading: LdAvatar(
                 size: LdSize.s,
@@ -1792,7 +1748,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Jonas Weber',
-              subtitle: 'Senior Engineer · Web',
+              subtitle: 'Senior Engineer | Web',
               depth: 2,
               leading: LdAvatar(
                 size: LdSize.s,
@@ -1805,7 +1761,7 @@ class _UseCaseOrgHierarchy extends StatelessWidget {
           _ProtoRow(
             spec: _RowSpec(
               label: 'Priya Nair',
-              subtitle: 'VP Product · 32 people',
+              subtitle: 'VP Product | 32 people',
               depth: 1,
               branch: _Branch.collapsed,
               leading: LdAvatar(
@@ -1991,9 +1947,9 @@ class _DragDropBoard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _Header(
-            title: 'LdTree — drag & drop affordances',
+            title: 'LdTree - drag & drop affordances',
             subtitle:
-                'Prototype v0.1  ·  ${theme.isDark ? 'dark' : 'light'} theme  ·  compact / pointer density  ·  visual surfaces only (gesture thresholds live in #290)',
+                'Prototype v0.1  |  ${theme.isDark ? 'dark' : 'light'} theme  |  compact / pointer density  |  visual surfaces only (gesture thresholds live in #290)',
             tag: '#287  ->  drag & drop',
           ),
           const SizedBox(height: 18),
@@ -2005,13 +1961,13 @@ class _DragDropBoard extends StatelessWidget {
                 child: Column(
                   children: const [
                     _Panel(
-                      title: 'A · Drop between siblings',
+                      title: 'A | Drop between siblings',
                       subtitle: '2px primary insertion line sits in the seam at the target edge; source row fades to 38%; ghost stays under the pointer.',
                       child: _DropBetweenTree(),
                     ),
                     SizedBox(height: 12),
                     _Panel(
-                      title: 'B · Drop into a folder + auto-expand hint',
+                      title: 'B | Drop into a folder + auto-expand hint',
                       subtitle: 'Primary-tinted row with 2px primary border; a 2px progress bar along the bottom fills over the 600ms hold before expanding.',
                       child: _DropInsideTree(),
                     ),
@@ -2242,7 +2198,7 @@ class _DragGhostDemo extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          LdText.caption('Insertion line · 2px primary', size: LdSize.xs, color: theme.textMuted),
+          LdText.caption('Insertion line | 2px primary', size: LdSize.xs, color: theme.textMuted),
         ],
       ),
     );
@@ -2279,7 +2235,7 @@ class _TouchPickerBoard extends StatelessWidget {
                     LdText.h('Move to folder', color: theme.text),
                     const SizedBox(height: 4),
                     LdText.ps(
-                      'Comfortable / touch density  ·  LdThemeSize.m  ·  44px rows, 24px indent, 12px inset  ·  single-select picker',
+                      'Comfortable / touch density  |  LdThemeSize.m  |  44px rows, 24px indent, 12px inset  |  single-select picker',
                       color: theme.textMuted,
                     ),
                   ],

@@ -12,7 +12,7 @@ Open `index.html` for a contact sheet, or browse the PNGs:
 
 | Image | What it shows |
 | --- | --- |
-| `01-foundations-light.png` | Row anatomy, indent guides, depth cap (+N chip), loading / error / empty branches, spec cards |
+| `01-foundations-light.png` | Row anatomy, indent guides with half-step compression past depth 4, loading / error / empty branches, spec cards |
 | `02-states-light.png` | Row states (hover, pressed, selected, focus, disabled, dragging, drop-into) + branch / root states |
 | `03-states-dark.png` | Same state sheet in the dark theme |
 | `04-use-cases-light.png` | File browser, navigation tree, org hierarchy, category picker, inspector/layers (light) |
@@ -35,19 +35,21 @@ Open `index.html` for a contact sheet, or browse the PNGs:
 | Leading | 16px Lucide icon or `LdAvatar` (24px, `size: LdSize.s` compact); builder-owned, optional |
 | Label / subtitle | `LdText.l` label `LdSize.m`; subtitle `LdText.ps` with `textMuted`; single line + ellipsis |
 | Trailing | 6px gaps; 16px icon actions, `gripVertical` handle in a 24px hit area, subtle neutral pill for counts, `LdText.ls` metadata, check icon for pickers |
-| Guides | 1px `theme.border` at ancestor slot centres (`edgeInset + k*step + step/2`), full row height |
-| Depth cap | Visual depth capped at 6: max 6 guide lines + chevron slot = 140px indent; deeper rows stay at slot 6 and show a small `+N` pill before the leading icon |
-| Density switch | Derived from `LdTheme.themeSize`: `s` = compact (desktop default, 32px rows / 20px indent / 8px inset), `m`/`l` = comfortable (mobile default, 44px rows no subtitle, 56px with subtitle / 24px indent / 12px inset) |
+| Guides | 1px `theme.border` at each ancestor slot centre (`edgeInset + indentOffset(k) + slot/2`), full row height |
+| Indent compression | No depth cap. Full step for depths 0-4, then half step (compact: 20px then 10px; comfortable: 24px then 12px). `indentOffset(d) = d*step` for `d <= 4`, else `4*step + (d-4)*step/2`. The chevron slot stays 20px/24px so icon and hit-target size never shrink; depth 8 is 120px compact instead of 160px |
+| Density switch | Derived from `LdTheme.themeSize`: `s` = compact (desktop default, 32px rows / 20px full step / 8px inset), `m`/`l` = comfortable (mobile default, 44px rows no subtitle, 56px with subtitle / 24px full step / 12px inset) |
 
 ### States
 
-- **Default**: transparent row; `theme.text` label, `theme.textMuted` icon + chevron.
-- **Hover**: `neutralGhostColor` hovering surface (`neutralShade(2)` on surface); label/icons strengthen; handle + trailing actions reveal.
+Row surfaces follow `neutralGhostColor` exactly like `LdListItem` / `LdTouchableSurface`; label and leading/trailing icons stay `theme.text` (subtitle/meta stay `theme.textMuted`), only the state surface changes.
+
+- **Default**: transparent row (idle `neutralGhostColor` surface equals the panel `theme.surface`); `theme.text` label/icons, `theme.textMuted` chevron.
+- **Hover**: `neutralGhostColor` hovering surface (`neutralShade(2)` on surface); label/icons stay `theme.text`, chevron strengthens; handle + trailing actions reveal.
 - **Pressed**: `neutralGhostColor` pressed surface (`neutralShade(3)`).
-- **Selected**: `ghostColor(theme.primary, active)` — primary-tinted surface, 1px primary border, primary label/icon. Picker adds a trailing check.
-- **Focus visible**: `neutralShade(3)` surface + 2px `theme.primaryColor` ring; label stays `theme.text`.
-- **Selected + focus**: selected fill/border + 2px primary ring.
-- **Disabled**: row widget owns `ExcludeFocus` / `canRequestFocus: false`; no surface, no chevron action, text/icons at ~60–67% muted alpha, not a drop target.
+- **Selected**: `neutralGhostColor` active, identical to `LdListItem.active` — `neutralShade(3)` surface on a light surface (`neutralShade(-1)` in dark on surface), transparent 1px border, `theme.text` label/icons. Picker adds a primary trailing `check`.
+- **Focus visible**: `neutralGhostColor` focus surface (`neutralShade(3)`) + 2px `theme.primaryColor` keyboard ring (the ring is the accessible keyboard affordance from #289); label stays `theme.text`.
+- **Selected + focus**: `neutralGhostColor` gives focus precedence (same `neutralShade(3)` surface) plus the 2px primary ring; selection stays in the controller and reads on blur.
+- **Disabled**: row widget owns `ExcludeFocus` / `canRequestFocus: false`; `neutralGhostColor` disabled surface (`neutralShade(1)` at 23 alpha), `neutralShade(5)` text/icons, no chevron action, not a drop target; focus/drag/drop blocked by the row widget.
 - **Dragging source**: row at 38% opacity with its surface outline.
 - **Drop between**: 2px `primaryColor` line + 6px dot at the target seam, inset 12px.
 - **Drop into**: 2px `primaryColor` border + primary tint fill; leaves never accept "inside".
@@ -60,10 +62,10 @@ Open `index.html` for a contact sheet, or browse the PNGs:
 
 ### Drag & drop affordances
 
-- **Handle**: trailing `LucideIcons.gripVertical` 16px in a 24px hit area; revealed on row hover, focus or selected (and while dragging) on pointer platforms. Touch: long-press the row; an always-visible handle can be enabled in an explicit reorder mode.
+- **Handle**: trailing `LucideIcons.gripVertical` 16px in a 24px hit area, after all trailing actions; revealed on row hover, focus or selected and while dragging on pointer platforms. Touch: long-press the row (an explicit reorder mode may keep the handle visible). Trailing layout: 6px gaps, neutral pill badges, `LdText.ls` muted metadata, 16px icon actions.
 - **Ghost**: row snapshot (label + leading, no guides), max 240px wide, opacity 95%, `theme.surface`, `floatingBorder`, `ldShadowHover`, radius s; ignores pointer + semantics.
-- **Drop zones**: between siblings → before/after line on the target seam; over an expandable branch → inside (fill + border + auto-expand bar). Self, descendants and disabled rows show no indicator.
-- **Auto-expand**: 600ms hold; progress bar shows the remaining time; completion expands the branch (chevron rotates) and keeps the inside highlight.
+- **Drop zones**: between siblings -> 2px primary line + 6px dot at the target seam; over an expandable branch -> inside (primary ~10-15% fill + 2px primary border + auto-expand bar). Self, descendants and disabled rows show no indicator.
+- **Auto-expand**: 600ms hold; 2px primary progress bar along the row bottom shows the remaining time; completion expands the branch (chevron rotates) and keeps the inside highlight.
 
 ### Motion / accessibility hooks
 
@@ -72,14 +74,16 @@ Open `index.html` for a contact sheet, or browse the PNGs:
 - Handle/chevron hit targets grow with comfortable density; focus ring is the keyboard indicator; semantics labels/roles follow #289 (builder owns node labels, tree wrapper adds state semantics).
 - Prototype uses the touchable status color functions directly; production rows should be built on `LdTouchableSurface` + Flutter focus primitives (#284/#285/#289).
 
-## Open points for the review round
+## Review round outcome (agreed direction v1)
 
-1. **Depth cap**: cap at 6 levels with a `+N` pill (shown) vs uncapped indent vs a smaller step past N?
-2. **Selection style**: primary-tinted `ghostColor(active)` (shown) vs neutral gray selection?
-3. **Density switch**: derive from existing `LdThemeSize` (`s` compact, `m/l` comfortable) vs separate `LdTree.density` knob?
-4. **Handle**: reveal on hover/focus/selected (shown) vs always visible vs desktop always / touch long-press?
-5. **Drop-into + auto-expand**: 2px border + tint fill + bottom progress bar, 600ms hold (shown) — good?
-6. **Status rows**: spinner + skeleton placeholder, inline error row with retry button, muted `No items` row (shown) — good?
+The review round settled every open point; #288 encodes these tokens/behaviors:
+
+1. **Indentation**: no depth cap. Full step for depths 0-4, half step beyond (compact 20px -> 10px; comfortable 24px -> 12px); guides stay on each ancestor slot centre; chevron slot keeps its full 20px/24px size.
+2. **Row states**: copy `LdListItem` via `neutralGhostColor` — neutral gray active surface, theme.text label/icons, transparent border; focus adds the 2px primary ring from #289.
+3. **Density**: derived from `LdTheme.themeSize` (`s` compact, `m`/`l` comfortable). No separate density knob.
+4. **Handle & trailing**: trailing handle, revealed on hover/focus/selected (touch long-press); trailing layout and gap values as prototyped.
+5. **Drag/drop visuals**: ghost snapshot, insertion line + dot, tinted drop-into with 2px border and 600ms bottom progress bar.
+6. **Branch status rows**: spinner + skeleton placeholder, inline error row with Retry, muted `No items` row, root empty/error reuse `LdListEmpty`/retry language; no load-more row in v1.
 
 ## Re-rendering
 
