@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LdTree visual prototype (#287)</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #e9e9ee; color: #18181b; font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+      header { padding: 28px 32px 12px; max-width: 1560px; margin: 0 auto; }
+      h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; }
+      p { margin: 0; color: #52525b; max-width: 92ch; }
+      nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 32px 0; max-width: 1560px; margin: 0 auto; }
+      nav a { color: #0369a1; text-decoration: none; background: #fff; border: 1px solid #d4d4d8; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+      main { max-width: 1560px; margin: 0 auto; padding: 20px 32px 64px; display: grid; gap: 28px; }
+      section { background: #fff; border: 1px solid #d4d4d8; border-radius: 16px; padding: 16px; scroll-margin-top: 16px; }
+      h2 { font-size: 15px; margin: 0 0 4px; }
+      section p { font-size: 12px; margin-bottom: 12px; }
+      img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid #e4e4e7; background: #f9f9fc; }
+      .dark { background: #18181b; border-color: #3f3f46; }
+      .dark h2, .dark a { color: #e4e4e7; }
+      .dark p { color: #a1a1aa; }
+      .dark img { border-color: #3f3f46; background: #09090b; }
+      code { font-size: 12px; background: #f4f4f5; padding: 1px 4px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>LdTree — visual prototype v0.1</h1>
+      <p>
+        Ticket #287 · branch <code>prototype/ld-tree-rows</code>. Built with Liquid theme tokens and status color functions;
+        rows are state-injected mocks rendered by <code>packages/liquid_flutter/test/prototype/ld_tree_prototype_test.dart</code>.
+        See <code>README.md</code> for the written spec and the open review questions.
+      </p>
+    </header>
+    <nav>
+      <a href="#foundations">01 Foundations</a>
+      <a href="#states-light">02 States (light)</a>
+      <a href="#states-dark">03 States (dark)</a>
+      <a href="#use-cases-light">04 Use cases (light)</a>
+      <a href="#use-cases-dark">05 Use cases (dark)</a>
+      <a href="#drag">06 Drag &amp; drop</a>
+      <a href="#touch">07 Touch picker</a>
+    </nav>
+    <main>
+      <section id="foundations">
+        <h2>01 · Foundations — row anatomy, indentation, deep nesting, branch states</h2>
+        <p>Compact / pointer density (LdThemeSize.s). Guide step 20px; cap at 6 levels with +N overflow pill; loading skeleton, error retry row and empty branch row.</p>
+        <a href="01-foundations-light.png"><img src="01-foundations-light.png" alt="LdTree foundations board" /></a>
+      </section>
+      <section id="states-light">
+        <h2>02 · Row &amp; branch states — light</h2>
+        <p>Default, hover, pressed, selected, focus visible, selected + focus, disabled, dragging source, drop into (auto-expand); branch states and root empty.</p>
+        <a href="02-states-light.png"><img src="02-states-light.png" alt="LdTree states light" /></a>
+      </section>
+      <section id="states-dark" class="dark">
+        <h2>03 · Row &amp; branch states — dark</h2>
+        <p>Same state sheet on the dark palette.</p>
+        <a href="03-states-dark.png"><img src="03-states-dark.png" alt="LdTree states dark" /></a>
+      </section>
+      <section id="use-cases-light">
+        <h2>04 · Representative use cases — light</h2>
+        <p>File / folder browser, navigation tree, org / hierarchy browser, category picker, inspector / layers.</p>
+        <a href="04-use-cases-light.png"><img src="04-use-cases-light.png" alt="LdTree use cases light" /></a>
+      </section>
+      <section id="use-cases-dark" class="dark">
+        <h2>05 · Representative use cases — dark</h2>
+        <p>Same use cases on the dark palette.</p>
+        <a href="05-use-cases-dark.png"><img src="05-use-cases-dark.png" alt="LdTree use cases dark" /></a>
+      </section>
+      <section id="drag">
+        <h2>06 · Drag &amp; drop affordances — light</h2>
+        <p>Drop-between insertion line, drop-into highlight with 600ms auto-expand progress bar, ghost feedback and drag rules.</p>
+        <a href="06-drag-drop-light.png"><img src="06-drag-drop-light.png" alt="LdTree drag and drop board" /></a>
+      </section>
+      <section id="touch">
+        <h2>07 · Comfortable / touch density — mobile picker</h2>
+        <p>LdThemeSize.m: 44px rows, 24px indent, 12px inset; single-select picker with loading, error and disabled rows.</p>
+        <a href="07-touch-picker-light.png"><img src="07-touch-picker-light.png" alt="LdTree touch picker" /></a>
+      </section>
+    </main>
+  </body>
+</html>
