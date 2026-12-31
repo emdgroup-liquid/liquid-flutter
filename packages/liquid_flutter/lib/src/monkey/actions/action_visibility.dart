@@ -37,6 +37,7 @@ class LdMonkeyActionVisibility<T extends Identifiable<IdType>, IdType> {
         context,
         appContext: context,
         listen: true,
+        location: location,
       );
       if (!predicate(actionContext)) {
         return false;

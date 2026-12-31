@@ -641,6 +641,15 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   }
 
   @override
+  String get groups => 'Gruppen';
+
+  @override
+  String get commandPalette => 'Befehlspalette';
+
+  @override
+  String get openCommandPalette => 'Befehlspalette öffnen';
+
+  @override
   String get logConsoleTitle => 'Log-Konsole';
 
   @override

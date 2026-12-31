@@ -1,3 +1,38 @@
+## 0.0.1-13
+Released on: 12/30/2026, changelog automatically generated.
+
+
+### Bug Fixes
+
+- **liquid_flutter_ai:** let tool-call overrides declare activity grouping ([fe12026](commit/fe12026))
+
+### API Changes
+
+#### 💣 Breaking changes
+
+**`class` LdConversation** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- 🔄 Param type changed in default constructor: `grouper` (`List<LdConversationVisualGroup> Function(List<LdConversationItem>)?` → `List<LdConversationVisualGroup> Function(List<LdConversationItem>, bool Function(LdToolCallItem))?`), `toolCallOverride` (`Widget Function(BuildContext)? Function(LdToolCallItem)?` → `LdToolCallOverride? Function(LdToolCallItem)?`)
+- 🔄 Properties type changed: `grouper`, `toolCallOverride`
+- 🔄 Param type changed in method `defaultItemBuilder`: `toolCallOverride` (`Widget Function(BuildContext)? Function(LdToolCallItem)?` → `LdToolCallOverride? Function(LdToolCallItem)?`)
+
+**`typedef` LdToolCallOverride** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- 🔄 Typedef type changed: LdToolCallOverride
+
+**`typedef` LdToolCallOverrideResolver** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- 🔄 Typedef type changed: LdToolCallOverrideResolver
+
+#### ✨ Minor changes
+
+**`typedef` LdConversationGrouper** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Typedef added: `LdConversationGrouper`
+
+**`typedef` LdToolCallOverride** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Constructor added: `new`
+- ❇️ Properties added: `builder`, `pinned`
+
+**`typedef` LdToolCallRowBuilder** ([lib/src/conversation/conversation.dart](https://github.com/emdgroup-liquid/liquid-flutter/compare/liquid_flutter_ai/v0.0.1-12..liquid_flutter_ai/v0.0.1-13#diff-e5a35ca4d3d4595a399c2a4d1b948c8533ba246752c3f50870a39ebc58a19ed6))
+- ❇️ Typedef added: `LdToolCallRowBuilder`
+
 ## 0.0.1-12
 Released on: 12/30/2026, changelog automatically generated.
 

@@ -135,20 +135,23 @@ class _LdScrollEdgeFadeState extends State<LdScrollEdgeFade> {
       return;
     }
 
-    final isReversed = metrics.axisDirection == AxisDirection.up;
-
     final canScroll = metrics.maxScrollExtent > metrics.minScrollExtent + _scrollEpsilon;
+
+    // "More content" exists in the positive scroll direction. That direction is
+    // physical: down/right add content at the trailing edge (bottom/right),
+    // up/left at the leading edge (top/left). This matters for reversed
+    // horizontal lists, whose axisDirection is [AxisDirection.left].
+    final forwardIsTrailing =
+        metrics.axisDirection == AxisDirection.down || metrics.axisDirection == AxisDirection.right;
+    final moreForward = metrics.pixels < metrics.maxScrollExtent - _scrollEpsilon;
+    final moreBackward = metrics.pixels > metrics.minScrollExtent + _scrollEpsilon;
+
     bool showLeading = false;
     bool showTrailing = false;
 
     if (canScroll) {
-      if (isReversed) {
-        showLeading = metrics.pixels < metrics.maxScrollExtent - _scrollEpsilon;
-        showTrailing = metrics.pixels > metrics.minScrollExtent + _scrollEpsilon;
-      } else {
-        showTrailing = metrics.pixels < metrics.maxScrollExtent - _scrollEpsilon;
-        showLeading = metrics.pixels > metrics.minScrollExtent + _scrollEpsilon;
-      }
+      showTrailing = forwardIsTrailing ? moreForward : moreBackward;
+      showLeading = forwardIsTrailing ? moreBackward : moreForward;
     }
 
     if (showLeading == _showLeading && showTrailing == _showTrailing) {

@@ -1,6 +1,6 @@
 name: liquid_flutter_ai
 description: "AI conversation UI components for Liquid Flutter"
-version: 0.0.1-12
+version: 0.0.1-13
 repository: https://github.com/emdgroup-liquid/liquid-flutter
 
 environment:

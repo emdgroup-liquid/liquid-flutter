@@ -27,6 +27,9 @@ LdMonkeyAction<T, IdType> showFilterModal<T extends Identifiable<IdType>, IdType
           minSelectionCount: 0,
           maxSelectionCount: null,
         ),
+        LdMonkeyActionVisibility(
+          location: LdMonkeyActionLocation.palette,
+        ),
       },
       builder: (ctx, trigger) {
         final filterState = LdMonkeySortAndFilterState.of<T, IdType>(ctx.appContext);

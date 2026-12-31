@@ -12,9 +12,7 @@ class LdMonkeyActionScope<T extends Identifiable<IdType>, IdType> extends Change
     BuildContext context, {
     bool listen = false,
   }) {
-    return listen
-        ? context.watch<LdMonkeyActionScope<T, IdType>>()
-        : context.read<LdMonkeyActionScope<T, IdType>>();
+    return listen ? context.watch<LdMonkeyActionScope<T, IdType>>() : context.read<LdMonkeyActionScope<T, IdType>>();
   }
 
   LdSubmitController<Result, LdMonkeyActionContext<T, IdType>>? submitController<Result>(Object actionId) {

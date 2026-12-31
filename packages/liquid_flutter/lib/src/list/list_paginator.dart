@@ -48,7 +48,6 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   // Tracks whether the paginator is currently fetching an item
   bool _busy = false;
-  bool _disposed = false;
 
   LdException? _error;
 
@@ -62,6 +61,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
   /// True while [refreshList] is marking items [LdPaginatorItemState.pendingRefresh],
   /// fetching replacement pages in the background, and waiting to commit state.
   bool _isControlledRefresh = false;
+  bool _disposed = false;
 
   /// Cache exposed to [FetchPageParameters] during fetches.
   final LdListCache<T, IdType> listCache;
@@ -73,6 +73,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
   /// Requests that mounted [LdList] widgets scroll [id] into view.
   void requestScrollToItem(IdType id) {
+    if (_disposed) return;
     pendingScrollToItemId = id;
     if (hasListeners) {
       notifyListeners();
@@ -384,7 +385,7 @@ class LdPaginator<T extends Identifiable<IdType>, IdType> extends ChangeNotifier
 
     _fetchInProgress = true;
     try {
-      while (_offsetQueue.isNotEmpty && context.mounted && !_isControlledRefresh) {
+      while (_offsetQueue.isNotEmpty && context.mounted && !_isControlledRefresh && !_disposed) {
         final changed = await _fetchItems(context: context);
         if (_disposed) return;
         if (changed) {

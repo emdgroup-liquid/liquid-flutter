@@ -978,6 +978,24 @@ abstract class LiquidLocalizations {
   /// **'{count,plural, =1{second}other{seconds}}'**
   String durationUnitSeconds(int count);
 
+  /// No description provided for @groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get groups;
+
+  /// No description provided for @commandPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Command palette'**
+  String get commandPalette;
+
+  /// No description provided for @openCommandPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Open command palette'**
+  String get openCommandPalette;
+
   /// No description provided for @logConsoleTitle.
   ///
   /// In en, this message translates to:

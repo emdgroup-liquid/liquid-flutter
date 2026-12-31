@@ -168,6 +168,22 @@ approval is *added* when a pending approval piece is appended to the
 transcript.
 _Avoid_: Confirmation, permission prompt.
 
+**Activity group**: A collapsible cluster of consecutive agent activity
+**Pieces** — tool calls, reasoning, and completed approvals — shown as one
+transcript row. Pending approvals and **Pinned tool-call rows** stay outside
+activity groups. By default, tool calls participate in the normal activity
+group.
+_Avoid_: Tool group, tool cluster.
+
+**Pinned tool-call row**: A tool-call **Piece** rendered as its own row
+outside **Activity groups** instead of collapsing with surrounding activity.
+_Avoid_: Standalone tool call, singleton tool call.
+
+**Tool-call override**: A custom row that replaces the default tool-call card.
+It declares whether its tool call stays a **Pinned tool-call row** or
+participates in the normal **Activity group**.
+_Avoid_: Custom tool row.
+
 ## Feedback
 
 **Feedback cues**: Generic semantic events emitted by Liquid components through

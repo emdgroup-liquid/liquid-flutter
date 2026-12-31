@@ -44,12 +44,12 @@ Open the matching file when work touches that area (YAML frontmatter at the top 
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues. See `docs/agents/issue-tracker.md`.
+Issues and specs live as GitHub issues in `emdgroup-liquid/liquid-flutter`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Use the five default triage label strings. See `docs/agents/triage-labels.md`.
+Five canonical triage labels, using the default names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+Multi-context: `GLOSSARY-MAP.md` points to per-package `GLOSSARY.md` files; system-wide ADRs live in `docs/adr/`. See `docs/agents/domain.md`.
