@@ -234,6 +234,18 @@ abstract class LiquidLocalizations {
   /// **'Loading...'**
   String get loading;
 
+  /// No description provided for @loadingSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading suggestions'**
+  String get loadingSuggestions;
+
+  /// No description provided for @couldNotLoadSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load suggestions'**
+  String get couldNotLoadSuggestions;
+
   /// No description provided for @loadingRouteDefinitions.
   ///
   /// In en, this message translates to:

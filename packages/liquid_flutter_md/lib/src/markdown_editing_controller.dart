@@ -3,6 +3,7 @@ import 'package:liquid_flutter/liquid_flutter.dart';
 
 import 'markdown_format_state.dart';
 import 'markdown_footnote_scanning.dart';
+import 'markdown_trigger_scanning.dart';
 
 part 'markdown_inline_spans.dart';
 part 'markdown_block_commands.dart';
@@ -48,7 +49,51 @@ String _toggledCheckState(String checkState) => _isCheckedCheckState(checkState)
 /// `readOnly` flag, which crashes on iOS with semantics enabled. Link and
 /// hashtag actions are exposed through [LdMarkdownEditor]'s context menu.
 class LdMarkdownEditingController extends TextEditingController {
-  LdMarkdownEditingController({super.text});
+  LdMarkdownEditingController({
+    super.text,
+    List<LdTypeaheadTrigger> triggers = const [],
+    this.chipBuilder,
+  }) : _triggers = List.unmodifiable(triggers);
+
+  List<LdTypeaheadTrigger> _triggers;
+
+  /// Opt-in inline Trigger definitions parsed against the Markdown source.
+  ///
+  /// Trigger mentions stay part of the canonical flat Markdown text and are
+  /// only highlighted by [buildTextSpan]. Empty by default.
+  List<LdTypeaheadTrigger> get triggers => _triggers;
+
+  set triggers(List<LdTypeaheadTrigger> value) {
+    final next = List<LdTypeaheadTrigger>.unmodifiable(value);
+    if (_sameTriggers(_triggers, next)) return;
+    _triggers = next;
+    notifyListeners();
+  }
+
+  /// Optional opt-in hook that renders a Trigger Token as an inline chip.
+  ///
+  /// Return `null` to keep the default styled text span for that Token.
+  LdQueryChipBuilder? chipBuilder;
+
+  /// The Query parsed from the current canonical Markdown [text] using
+  /// [triggers].
+  ///
+  /// Trigger mention Tokens are derived from the Markdown-aware trigger scan,
+  /// so mentions inside code spans, links, images, fenced/indented code, and
+  /// table rows stay Free text just as they render and complete in the editor.
+  LdQuery get query => ldBuildMarkdownQuery(text, triggers);
+
+  static bool _sameTriggers(
+    List<LdTypeaheadTrigger> a,
+    List<LdTypeaheadTrigger> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
 
   /// Called when the user taps a link.
   void Function(String url, String title)? onLinkTap;
@@ -278,6 +323,13 @@ class LdMarkdownEditingController extends TextEditingController {
     final theme = LdTheme.of(context);
     final baseStyle = style ?? const TextStyle();
 
+    final triggerTokens = _triggers.isEmpty
+        ? const <LdQueryToken>[]
+        : ldScanMarkdownTriggerMentions(
+            source,
+            _triggers,
+          ).map((mention) => mention.toQueryToken()).toList(growable: false);
+
     // Determine focused line (the line the cursor is on).
     final cursorPos = value.selection.isValid ? value.selection.baseOffset : -1;
 
@@ -420,6 +472,7 @@ class LdMarkdownEditingController extends TextEditingController {
         sourceOffset: lineStarts[i],
         focused: lineIsFocused,
         footnoteContinuation: footnoteContinuation,
+        triggerTokens: triggerTokens,
       );
 
       if (!isLast) {
@@ -649,6 +702,12 @@ class LdMarkdownEditingController extends TextEditingController {
     final composing = current.composing;
     if (composing.isValid && !composing.isCollapsed) return false;
     return true;
+  }
+
+  /// Applies a programmatic editing result (for example accepting a Typeahead
+  /// Suggestion), records an undo entry, and notifies [onChanged] once.
+  void applyProgrammaticValue(TextEditingValue newValue) {
+    _applyProgrammaticValue(newValue);
   }
 
   /// Applies a single programmatic value mutation and notifies [onChanged]
@@ -970,6 +1029,7 @@ class LdMarkdownEditingController extends TextEditingController {
     required int sourceOffset,
     bool focused = false,
     bool footnoteContinuation = false,
+    List<LdQueryToken> triggerTokens = const [],
   }) {
     if (line.isEmpty) return;
 
@@ -1035,6 +1095,8 @@ class LdMarkdownEditingController extends TextEditingController {
         out,
         context,
         focused: focused,
+        sourceOffset: sourceOffset + marker.length,
+        triggerTokens: triggerTokens,
       );
       return;
     }
@@ -1072,7 +1134,16 @@ class LdMarkdownEditingController extends TextEditingController {
         theme,
         baseStyle,
       ).copyWith(fontStyle: FontStyle.italic, color: theme.textMuted);
-      _emitInline(content, baseStyle, contentStyle, theme, out, context);
+      _emitInline(
+        content,
+        baseStyle,
+        contentStyle,
+        theme,
+        out,
+        context,
+        sourceOffset: sourceOffset + marker.length,
+        triggerTokens: triggerTokens,
+      );
       return;
     }
 
@@ -1092,6 +1163,8 @@ class LdMarkdownEditingController extends TextEditingController {
           out,
           context,
           focused: focused,
+          sourceOffset: sourceOffset + prefix.length,
+          triggerTokens: triggerTokens,
         );
         return;
       }
@@ -1134,6 +1207,8 @@ class LdMarkdownEditingController extends TextEditingController {
         theme,
         out,
         context,
+        sourceOffset: sourceOffset + markerLen,
+        triggerTokens: triggerTokens,
       );
       return;
     }
@@ -1168,6 +1243,8 @@ class LdMarkdownEditingController extends TextEditingController {
         out,
         context,
         focused: focused,
+        sourceOffset: sourceOffset + indent.length + marker.length,
+        triggerTokens: triggerTokens,
       );
       return;
     }
@@ -1192,6 +1269,8 @@ class LdMarkdownEditingController extends TextEditingController {
         out,
         context,
         focused: focused,
+        sourceOffset: sourceOffset + marker.length,
+        triggerTokens: triggerTokens,
       );
       return;
     }
@@ -1205,6 +1284,8 @@ class LdMarkdownEditingController extends TextEditingController {
       out,
       context,
       focused: focused,
+      sourceOffset: sourceOffset,
+      triggerTokens: triggerTokens,
     );
   }
 
@@ -1230,6 +1311,8 @@ class LdMarkdownEditingController extends TextEditingController {
     List<InlineSpan> out,
     BuildContext context, {
     bool focused = false,
+    int sourceOffset = 0,
+    List<LdQueryToken> triggerTokens = const [],
   }) {
     int cursor = 0;
 
@@ -1258,6 +1341,38 @@ class LdMarkdownEditingController extends TextEditingController {
       tryPattern(_inlineCode, _InlineKind.code);
       tryPattern(_strikethrough, _InlineKind.strikethrough);
       tryPattern(_hashtag, _InlineKind.hashtag);
+
+      final absCursor = sourceOffset + cursor;
+      final absEnd = sourceOffset + text.length;
+      LdQueryToken? nextToken;
+      for (final token in triggerTokens) {
+        if (token.start < absCursor || token.end > absEnd) continue;
+        if (nextToken == null || token.start < nextToken.start) {
+          nextToken = token;
+        }
+      }
+      final tokenStart = nextToken == null
+          ? null
+          : nextToken.start - sourceOffset;
+      // Trigger tokens win ties with inline patterns (for example a `#`
+      // trigger sharing an offset with the hashtag pattern).
+      final tokenBeforePattern =
+          tokenStart != null &&
+          (earliest == null || tokenStart <= earliestStart);
+
+      if (tokenBeforePattern) {
+        if (tokenStart > cursor) {
+          out.add(
+            TextSpan(
+              text: text.substring(cursor, tokenStart),
+              style: lineStyle,
+            ),
+          );
+        }
+        _emitTriggerToken(nextToken!, lineStyle, theme, out, context);
+        cursor = nextToken.end - sourceOffset;
+        continue;
+      }
 
       if (earliest == null) {
         out.add(TextSpan(text: text.substring(cursor), style: lineStyle));
@@ -1293,6 +1408,8 @@ class LdMarkdownEditingController extends TextEditingController {
             out,
             context,
             focused: focused,
+            sourceOffset: sourceOffset + earliestStart + delim.length,
+            triggerTokens: triggerTokens,
           );
           _conceal(delim, lineStyle, theme, out, focused: focused);
 
@@ -1309,6 +1426,8 @@ class LdMarkdownEditingController extends TextEditingController {
             out,
             context,
             focused: focused,
+            sourceOffset: sourceOffset + earliestStart + delim.length,
+            triggerTokens: triggerTokens,
           );
           _conceal(delim, lineStyle, theme, out, focused: focused);
 
@@ -1325,6 +1444,8 @@ class LdMarkdownEditingController extends TextEditingController {
             out,
             context,
             focused: focused,
+            sourceOffset: sourceOffset + earliestStart + delim.length,
+            triggerTokens: triggerTokens,
           );
           _conceal(delim, lineStyle, theme, out, focused: focused);
 
@@ -1425,6 +1546,8 @@ class LdMarkdownEditingController extends TextEditingController {
             out,
             context,
             focused: focused,
+            sourceOffset: sourceOffset + earliestStart + delim.length,
+            triggerTokens: triggerTokens,
           );
           _conceal(delim, lineStyle, theme, out, focused: focused);
 
@@ -1445,6 +1568,52 @@ class LdMarkdownEditingController extends TextEditingController {
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
+
+  /// Emits a Trigger mention Token either as an inline chip from [chipBuilder]
+  /// or as the default secondary-color text span.
+  void _emitTriggerToken(
+    LdQueryToken token,
+    TextStyle lineStyle,
+    LdTheme theme,
+    List<InlineSpan> out,
+    BuildContext context,
+  ) {
+    final chip = chipBuilder?.call(context, token);
+    if (chip != null) {
+      out.add(chip);
+      if (token.raw.length > 1) _hide(token.raw.substring(1), out);
+      return;
+    }
+    var body = token.raw;
+    if (token.isNegated && body.startsWith('-')) {
+      out.add(
+        TextSpan(
+          text: '-',
+          style: lineStyle.copyWith(
+            color: theme.errorColor,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+      body = body.substring(1);
+    }
+    final triggerWeight = switch (lineStyle.fontWeight) {
+      FontWeight.w600 ||
+      FontWeight.w700 ||
+      FontWeight.w800 ||
+      FontWeight.w900 => lineStyle.fontWeight!,
+      _ => FontWeight.w500,
+    };
+    out.add(
+      TextSpan(
+        text: body,
+        style: lineStyle.copyWith(
+          color: theme.secondaryColor,
+          fontWeight: triggerWeight,
+        ),
+      ),
+    );
+  }
 
   /// Emits [text] invisible so it occupies buffer positions (preserves the
   /// char-count invariant) but contributes zero visual advance.

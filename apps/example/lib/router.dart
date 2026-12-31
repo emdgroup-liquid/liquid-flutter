@@ -76,6 +76,7 @@ import 'components/form_elements/checkbox.dart';
 
 import 'components/form_elements/input.dart';
 import 'components/form_elements/input_group.dart';
+import 'components/form_elements/typeahead.dart';
 
 import 'components/interaction/breadcrumb.dart';
 import 'components/layout/accordion.dart';
@@ -379,7 +380,8 @@ class AppRouter {
           ),
           GoRoute(
             path: "/components/tooltip",
-            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
+            pageBuilder: (context, state) =>
+                NoTransitionPage<void>(key: state.pageKey, child: const LdTooltipDocPage()),
           ),
           GoRoute(
             path: "/components/avatar",
@@ -408,6 +410,10 @@ class AppRouter {
           GoRoute(
             path: "/components/input-group",
             pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const InputGroupDemo()),
+          ),
+          GoRoute(
+            path: "/components/typeahead",
+            pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: const TypeaheadDemo()),
           ),
           GoRoute(
             path: "/components/spring",

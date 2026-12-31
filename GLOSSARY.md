@@ -204,3 +204,51 @@ the ancestor core backend. `soundsEnabled`, `hapticsEnabled`, and `volume` are
 read live; output is foreground-only. Core's default is the
 `HapticFeedbackBackend` installed by `LdThemeProvider`.
 _Avoid_: Feedback scope, sound manager.
+
+## Typeahead
+
+**Typeahead**: A text input that suggests completions while the user types. A
+Typeahead may complete **Free text**, structured **Tokens**, or inline
+mentions and commands opened by a **Trigger**.
+_Avoid_: Type head, type-ahead, autocomplete field.
+
+**Trigger**: A character or **Qualifier** context in a **Query** that opens a
+**Suggestion Menu** at the caret, such as `@` for a mention or `key:` for a
+**Qualifier**.
+_Avoid_: Shortcut, command key, activation character.
+
+**Query**: The full text of a Typeahead, including **Free text** and
+**Tokens**. Its plain text is the canonical, shareable form.
+_Avoid_: Search string, filter string.
+
+**Token**: One whitespace-separated unit of a **Query** — either **Free text**
+or a **Qualifier** with an optional **Value**. Tokens are combined with an
+implicit AND; negated Tokens are prefixed with `-`.
+_Avoid_: Segment, chip, keyword.
+
+**Qualifier**: A named filter key in a **Query** (such as `is`, `state`, or
+`label`) that the Typeahead knows how to complete and present.
+_Avoid_: Filter key, field, facet, attribute.
+
+**Value**: The part of a **Token** after a **Qualifier** (such as `open` in
+`state:open`). Values are opaque to the Query and may be quoted when they
+contain spaces.
+_Avoid_: Option, operand.
+
+**Free text**: A **Token** without a recognized **Qualifier**; it stays plain
+text for the host to interpret. Unknown `key:value` text is Free text.
+_Avoid_: Search term, plain term.
+
+**Suggestion**: One completable item in a **Suggestion Menu** — for example a
+**Qualifier**, a **Value**, a mention, or a command. A Suggestion may present
+rich content such as an icon, title, and subtitle.
+_Avoid_: Option, result, item.
+
+**Suggestion Group**: A titled cluster of **Suggestions** in a **Suggestion
+Menu**, optionally with a hint header.
+_Avoid_: Section, category.
+
+**Suggestion Menu**: The list of **Suggestion Groups** relevant to the
+cursor's current **Token** or **Trigger** context, presented anchored to the
+field, to the caret, or above the keyboard.
+_Avoid_: Dropdown, popup, autocomplete list.

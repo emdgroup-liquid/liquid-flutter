@@ -22,6 +22,8 @@
   "close": "Close",
   "clearError": "Clear error",
   "loading": "Loading...",
+  "loadingSuggestions": "Loading suggestions",
+  "couldNotLoadSuggestions": "Could not load suggestions",
   "loadingRouteDefinitions": "Loading filters and sort options...",
   "detailItemLoading": "Loading item...",
   "detailItemLoadError": "This item could not be loaded. It may have been deleted or you may not have access.",

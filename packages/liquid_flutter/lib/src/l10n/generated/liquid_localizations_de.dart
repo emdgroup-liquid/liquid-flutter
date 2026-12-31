@@ -82,6 +82,12 @@ class LiquidLocalizationsDe extends LiquidLocalizations {
   String get loading => 'Laden...';
 
   @override
+  String get loadingSuggestions => 'Vorschläge werden geladen...';
+
+  @override
+  String get couldNotLoadSuggestions => 'Vorschläge konnten nicht geladen werden.';
+
+  @override
   String get loadingRouteDefinitions => 'Filter und Sortierung werden geladen...';
 
   @override

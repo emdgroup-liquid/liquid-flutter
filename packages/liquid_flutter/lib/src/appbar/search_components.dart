@@ -147,18 +147,10 @@ class _LdSearchInputState extends State<LdSearchInput> {
   void _updateInputRect() {
     if (!mounted) return;
     final box = _inputKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-
-    // Express the input's position in the overlay's own coordinate space so
-    // that Positioned inside the OverlayEntry Stack uses the right origin.
-    // Using localToGlobal without an ancestor would give screen-root coords,
-    // which diverge from overlay-local coords whenever the Overlay is itself
-    // offset (nested Navigator, embedded view, transformed ancestor, etc.).
-    final overlayBox = Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlayBox == null) return;
-
-    final pos = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    _inputRectNotifier.value = Rect.fromLTWH(pos.dx, pos.dy, box.size.width, box.size.height);
+    final rect = ldRectInOverlay(context, box);
+    if (rect != null) {
+      _inputRectNotifier.value = rect;
+    }
   }
 
   void _openOverlay() {
@@ -302,115 +294,32 @@ class LdSearchSuggestionsOverlay extends StatefulWidget {
   State<LdSearchSuggestionsOverlay> createState() => _LdSearchSuggestionsOverlayState();
 }
 
-class _LdSearchSuggestionsOverlayState extends State<LdSearchSuggestionsOverlay> with SingleTickerProviderStateMixin {
-  late final AnimationController _fadeController;
-  late final CurvedAnimation _fadeAnimation;
-
+class _LdSearchSuggestionsOverlayState extends State<LdSearchSuggestionsOverlay> {
   // Stale-while-revalidate: the last successful list stays visible while a
   // re-fetch is in flight so the overlay never flashes empty.
   List<dynamic>? _lastSuggestions;
 
   @override
-  void initState() {
-    super.initState();
-    _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 150),
-      vsync: this,
-    );
-    _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
-    _fadeController.forward();
-    widget.inputRectNotifier.addListener(_onInputRectChanged);
-  }
-
-  @override
-  void dispose() {
-    _fadeAnimation.dispose();
-    _fadeController.dispose();
-    widget.inputRectNotifier.removeListener(_onInputRectChanged);
-    super.dispose();
-  }
-
-  void _onInputRectChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void _onBarrierTapped() {
-    // Fade out first so the animation is visible, then notify the parent.
-    _fadeController.reverse().then((_) {
-      if (mounted) widget.onBarrierDismiss();
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final inputRect = widget.inputRectNotifier.value;
-    if (inputRect == null) return const SizedBox.shrink();
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FadeTransition(
-          opacity: _fadeAnimation,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: ModalBarrier(
-                  dismissible: true,
-                  onDismiss: _onBarrierTapped,
-                  color: Colors.transparent,
-                ),
-              ),
-              _placeOverlay(
-                inputRect,
-                FocusScope(
-                  node: widget.suggestionsFocusNode,
-                  child: _buildContent(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return LdSuggestionOverlay(
+      anchorRectListenable: widget.inputRectNotifier,
+      anchor: LdSuggestionAnchor.field,
+      positionBuilder: widget.isBottomNavigationBar
+          ? (context, inputRect) => LdSuggestionMenuPosition.bottomNavigationBar(
+                anchorRect: inputRect,
+                screenHeight: MediaQuery.of(context).size.height,
+                topInset: MediaQuery.of(context).viewPadding.top,
+              )
+          : null,
+      onBarrierDismiss: widget.onBarrierDismiss,
+      suggestionsFocusNode: widget.suggestionsFocusNode,
+      builder: (context) => _buildContent(context),
     );
-  }
-
-  Widget _placeOverlay(Rect inputRect, Widget child) {
-    const double maxHeight = 300;
-    const double padding = 16;
-
-    if (!widget.isBottomNavigationBar) {
-      // height is set explicitly so the Positioned has a non-zero layout box
-      // for hit-testing — without it taps fall through to the ModalBarrier.
-      return Positioned(
-        left: inputRect.left,
-        top: inputRect.bottom + 4,
-        width: inputRect.width,
-        height: maxHeight,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: maxHeight),
-            child: child,
-          ),
-        ),
-      );
-    } else {
-      final screenHeight = MediaQuery.of(context).size.height;
-      return Positioned(
-        left: padding,
-        right: padding,
-        bottom: screenHeight - inputRect.top + 2 * padding,
-        top: MediaQuery.of(context).viewPadding.top,
-        child: child,
-      );
-    }
   }
 
   Widget _buildContent(BuildContext context) {
     final controller = context.watch<LdSubmitController<List<dynamic>, String>>();
     final state = controller.state;
-    final theme = LdTheme.of(context);
 
     // Stale-while-revalidate: only advance the visible list on a fresh result.
     if (state.type == LdSubmitStateType.result) {
@@ -422,14 +331,8 @@ class _LdSearchSuggestionsOverlayState extends State<LdSearchSuggestionsOverlay>
     final bool hasContent = hasItems || state.type == LdSubmitStateType.error;
     if (!hasContent) return const SizedBox.shrink();
 
-    return Container(
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: theme.surface.withAlpha(255),
-        borderRadius: theme.radius(LdSize.m),
-        border: Border.all(color: theme.border, width: theme.borderWidth),
-        boxShadow: [ldShadowSticky],
-      ),
+    return LdSuggestionMenu(
+      maxHeight: widget.isBottomNavigationBar ? null : LdSuggestionMenu.defaultMaxHeight,
       child: NotificationListener<LdSearchAcceptSuggestion>(
         onNotification: (notification) {
           widget.onSuggestionAccepted(notification.suggestion.toString());

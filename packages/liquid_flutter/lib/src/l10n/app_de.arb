@@ -9,6 +9,8 @@
   "failed": "Fehlgeschlagen",
   "formatError": "Ein Fehler beim Verarbeiten der Anfrage ist aufgetreten. Bitte versuchen Sie es erneut.",
   "loading": "Laden...",
+  "loadingSuggestions": "Vorschläge werden geladen...",
+  "couldNotLoadSuggestions": "Vorschläge konnten nicht geladen werden.",
   "loadingRouteDefinitions": "Filter und Sortierung werden geladen...",
   "detailItemLoading": "Element wird geladen...",
   "detailItemLoadError": "Dieses Element konnte nicht geladen werden. Es wurde möglicherweise gelöscht oder Sie haben keinen Zugriff.",
