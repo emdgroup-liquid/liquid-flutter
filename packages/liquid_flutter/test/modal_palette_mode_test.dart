@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 
 final _contentKey = GlobalKey();
 
-Widget _harness({Size size = const Size(1000, 700)}) {
+Widget _harness() {
   return ldFrame(
     size: LdThemeSize.m,
     brightnessMode: LdThemeBrightnessMode.light,
